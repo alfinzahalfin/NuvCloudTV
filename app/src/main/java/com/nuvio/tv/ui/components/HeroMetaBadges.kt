@@ -90,10 +90,11 @@ internal fun HeroCombinedMetaBadge(
     textStyle: TextStyle,
     contentColor: Color
 ) {
-    val dividerColor = contentColor.copy(alpha = 0.55f)
+    val dividerColor = AppleGlass.ChipBorder
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
+            .background(AppleGlass.ChipFill, RoundedCornerShape(6.dp))
             .border(
                 border = BorderStroke(NuvioTheme.spacing.hairline, dividerColor),
                 shape = RoundedCornerShape(6.dp)
@@ -135,8 +136,9 @@ internal fun HeroMetaBadge(
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
+            .background(AppleGlass.ChipFill, RoundedCornerShape(6.dp))
             .border(
-                border = BorderStroke(NuvioTheme.spacing.hairline, contentColor.copy(alpha = 0.55f)),
+                border = BorderStroke(NuvioTheme.spacing.hairline, AppleGlass.ChipBorder),
                 shape = RoundedCornerShape(6.dp)
             )
             .padding(horizontal = NuvioTheme.spacing.sm, vertical = NuvioTheme.spacing.xs),

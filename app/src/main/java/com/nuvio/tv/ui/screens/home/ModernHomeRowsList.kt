@@ -178,6 +178,7 @@ internal fun ModernHomeRowsList(
         landscapeCatalogCardWidth,
         landscapeCatalogCardHeight
     ) {
+        if (!com.nuvio.tv.core.runtime.DeviceMemoryProfile.allowVerticalImagePrefetch) return@LaunchedEffect
         val prefetchAheadRows = 1
         val prefetchItemsPerRow = 1
         snapshotFlow {

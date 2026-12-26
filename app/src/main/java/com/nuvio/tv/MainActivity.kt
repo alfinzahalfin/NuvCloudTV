@@ -969,7 +969,7 @@ open class MainActivity : ComponentActivity() {
                     val sidebarCollapsed = mainUiPrefs.sidebarCollapsed
                     val modernSidebarEnabled = mainUiPrefs.modernSidebarEnabled
                     val modernSidebarBlurEnabled =
-                        mainUiPrefs.modernSidebarBlurPref && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+                        mainUiPrefs.modernSidebarBlurPref && com.nuvio.tv.core.runtime.DeviceMemoryProfile.allowLiveBlur
                     val hideBuiltInHeadersForFloatingPill = modernSidebarEnabled && !sidebarCollapsed
 
                     val startDestination = when {
@@ -2503,11 +2503,14 @@ private fun CollapsedSidebarPill(
     val borderBase = colors.Border
     val mediaColors = colors.media
     val pillBackgroundBrush = remember(blurEnabled) {
-        val alpha = if (blurEnabled) 0.65f else 0.96f
-        Brush.verticalGradient(listOf(
-            Color(0xFF1C1C1E).copy(alpha = alpha),
-            Color(0xFF1C1C1E).copy(alpha = alpha)
-        ))
+        if (blurEnabled) {
+            Brush.verticalGradient(listOf(
+                Color(0xFF1C1C22).copy(alpha = 0.62f),
+                Color(0xFF14141A).copy(alpha = 0.68f)
+            ))
+        } else {
+            com.nuvio.tv.ui.components.AppleGlass.PillBrush
+        }
     }
 
     Row(
@@ -2536,6 +2539,11 @@ private fun CollapsedSidebarPill(
                     }
                 )
                 .background(brush = pillBackgroundBrush, shape = pillShape)
+                .border(
+                    width = NuvioStrokes.tokens.hairline,
+                    brush = com.nuvio.tv.ui.components.AppleGlass.SpecularBorderBrush,
+                    shape = pillShape
+                )
         ) {
             Row(
                 modifier = Modifier

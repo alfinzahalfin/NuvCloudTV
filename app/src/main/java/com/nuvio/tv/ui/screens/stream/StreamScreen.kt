@@ -187,7 +187,7 @@ fun StreamScreen(
     }
 
     val streamHazeState = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) HazeState() else null
+        if (com.nuvio.tv.core.runtime.DeviceMemoryProfile.allowLiveBlur) HazeState() else null
     }
 
     LaunchedEffect(restoreSourceSelection) {
@@ -950,11 +950,18 @@ private fun RightStreamSection(
                         }
                     )
                     .background(
-                        if (hazeState != null) {
-                            Color(0xFF1C1C1E).copy(alpha = 0.65f)
+                        brush = if (hazeState != null) {
+                            Brush.verticalGradient(
+                                listOf(Color(0xFF1C1C22).copy(alpha = 0.62f), Color(0xFF14141A).copy(alpha = 0.68f))
+                            )
                         } else {
-                            NuvioTheme.colors.BackgroundCard.copy(alpha = 0.5f)
+                            com.nuvio.tv.ui.components.AppleGlass.SurfaceBrush
                         }
+                    )
+                    .border(
+                        width = NuvioTheme.spacing.hairline,
+                        brush = com.nuvio.tv.ui.components.AppleGlass.SpecularBorderBrush,
+                        shape = RoundedCornerShape(NuvioTheme.radii.xl)
                     )
                     .padding(NuvioTheme.spacing.lg)
             ) {

@@ -1006,16 +1006,19 @@ fun ModernHomeContent(
                 }
             }
             val contentFocusRequester = LocalContentFocusRequester.current
-            val heroMediaWidthPx = remember(screenWidth, localDensity, fullScreenBackdrop) {
+            val heroScale = com.nuvio.tv.core.runtime.DeviceMemoryProfile.heroBackdropScaleFactor
+            val heroMediaWidthPx = remember(screenWidth, localDensity, fullScreenBackdrop, heroScale) {
                 with(localDensity) {
-                    if (fullScreenBackdrop) screenWidth.roundToPx()
+                    val rawPx = if (fullScreenBackdrop) screenWidth.roundToPx()
                     else (screenWidth * MODERN_HERO_MEDIA_WIDTH_FRACTION).roundToPx()
+                    (rawPx * heroScale).roundToInt()
                 }.coerceAtLeast(1)
             }
-            val heroMediaHeightPx = remember(heroBackdropHeight, screenHeight, localDensity, fullScreenBackdrop) {
+            val heroMediaHeightPx = remember(heroBackdropHeight, screenHeight, localDensity, fullScreenBackdrop, heroScale) {
                 with(localDensity) {
-                    if (fullScreenBackdrop) screenHeight.roundToPx()
+                    val rawPx = if (fullScreenBackdrop) screenHeight.roundToPx()
                     else heroBackdropHeight.roundToPx()
+                    (rawPx * heroScale).roundToInt()
                 }.coerceAtLeast(1)
             }
 

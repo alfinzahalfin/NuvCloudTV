@@ -87,8 +87,18 @@ object ThemeColors {
         onSecondary = NuvioPrimitives.neutral925,
         onSecondaryVariant = NuvioPrimitives.neutral925,
         focusRing = NuvioPrimitives.white,
-        focusBackground = Color(0xFF303030),
-        backgroundCard = NuvioPrimitives.neutral850
+        focusBackground = Color(0xFF2C2C36),
+        background = NuvioPrimitives.neutral950,
+        backgroundElevated = NuvioPrimitives.neutral900,
+        backgroundCard = Color(0xFF1C1C23),
+        surface = NuvioPrimitives.neutral875,
+        surfaceVariant = NuvioPrimitives.neutral800,
+        panel = NuvioPrimitives.neutral900,
+        overlay = Color(0xD9040406),
+        field = NuvioPrimitives.neutral850,
+        menu = NuvioPrimitives.neutral875,
+        modal = NuvioPrimitives.neutral900,
+        playerOverlay = Color(0xCC040406)
     )
 
     fun getColorPalette(

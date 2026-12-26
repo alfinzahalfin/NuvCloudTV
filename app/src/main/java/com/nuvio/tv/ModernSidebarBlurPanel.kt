@@ -51,6 +51,7 @@ import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
+import com.nuvio.tv.ui.components.AppleGlass
 import com.nuvio.tv.ui.components.AutoResizeText
 import com.nuvio.tv.ui.components.BrandWordmark
 import com.nuvio.tv.ui.components.ProfileAvatarCircle
@@ -114,19 +115,21 @@ internal fun ModernSidebarBlurPanel(
     val borderBase = colors.Border
     val isAmoledBlack = bgElevated == Color.Black
     val panelBackgroundBrush = remember(blurEnabled, isAmoledBlack, bgElevated, bgCard) {
-        val baseColor = if (isAmoledBlack) Color.Black else Color(0xFF161618)
-        val alpha = when {
-            blurEnabled -> 0.65f
-            isAmoledBlack -> 1f
-            else -> 0.97f
+        when {
+            isAmoledBlack && !blurEnabled -> Brush.verticalGradient(listOf(Color.Black, Color.Black))
+            blurEnabled -> Brush.verticalGradient(
+                listOf(Color(0xFF16161C).copy(alpha = 0.62f), Color(0xFF101015).copy(alpha = 0.68f))
+            )
+            else -> AppleGlass.PanelBrush
         }
-        Brush.verticalGradient(listOf(
-            baseColor.copy(alpha = alpha),
-            baseColor.copy(alpha = alpha)
-        ))
     }
-    val panelBorderColor = remember(isAmoledBlack, blurEnabled, borderBase) {
-        if (!blurEnabled && isAmoledBlack) borderBase.copy(alpha = 0.9f) else Color.Transparent
+    val panelBorderBrush = remember(isAmoledBlack, blurEnabled, borderBase) {
+        when {
+            !blurEnabled && isAmoledBlack -> Brush.verticalGradient(
+                listOf(borderBase.copy(alpha = 0.9f), borderBase.copy(alpha = 0.9f))
+            )
+            else -> AppleGlass.SpecularBorderBrush
+        }
     }
 
     Column(
@@ -143,13 +146,7 @@ internal fun ModernSidebarBlurPanel(
             .clip(panelShape)
             .then(expandedPanelBlurModifier)
             .background(brush = panelBackgroundBrush, shape = panelShape)
-            .then(
-                if (panelBorderColor != Color.Transparent) {
-                    Modifier.border(width = NuvioStrokes.tokens.hairline, color = panelBorderColor, shape = panelShape)
-                } else {
-                    Modifier
-                }
-            )
+            .border(width = NuvioStrokes.tokens.hairline, brush = panelBorderBrush, shape = panelShape)
             .padding(horizontal = NuvioTheme.spacing.md, vertical = NuvioTheme.spacing.lg - NuvioTheme.spacing.xxs)
     ) {
         if (showProfileSelector && activeProfileName.isNotEmpty()) {
@@ -248,9 +245,9 @@ private fun SidebarNavigationItem(
     val palette = NuvioTheme.palette
     val accentColor = palette.secondary
     val backgroundColorTarget = when {
-        isFocused && selected -> accentColor.copy(alpha = 0.28f)
-        isFocused -> Color.White.copy(alpha = 0.12f)
-        selected -> accentColor.copy(alpha = 0.15f)
+        isFocused && selected -> accentColor.copy(alpha = 0.26f)
+        isFocused -> AppleGlass.FocusPillFill
+        selected -> accentColor.copy(alpha = 0.14f)
         else -> Color.Transparent
     }
     val animatedBackgroundColor by animateColorAsState(
@@ -285,7 +282,7 @@ private fun SidebarNavigationItem(
     )
     val iconTint = if (selected && !isFocused) iconTintTarget else animatedIconTint
     val itemScale by animateFloatAsState(
-        targetValue = if (isFocused) 1.1f else 1f,
+        targetValue = if (isFocused) 1.04f else 1f,
         animationSpec = tween(durationMillis = NuvioMotion.tokens.durations.fast, easing = NuvioMotion.tokens.easings.standard),
         label = "sidebarItemScale"
     )
@@ -310,7 +307,7 @@ private fun SidebarNavigationItem(
         border = CardDefaults.border(
             border = androidx.tv.material3.Border.None,
             focusedBorder = androidx.tv.material3.Border(
-                border = androidx.compose.foundation.BorderStroke(NuvioStrokes.tokens.thin, Color.Transparent),
+                border = androidx.compose.foundation.BorderStroke(NuvioStrokes.tokens.hairline, AppleGlass.ChipBorder),
                 shape = shape
             )
         ),
@@ -408,7 +405,7 @@ private fun SidebarProfileItem(
         border = CardDefaults.border(
             border = androidx.tv.material3.Border.None,
             focusedBorder = androidx.tv.material3.Border(
-                border = androidx.compose.foundation.BorderStroke(NuvioStrokes.tokens.thin, Color.Transparent),
+                border = androidx.compose.foundation.BorderStroke(NuvioStrokes.tokens.hairline, AppleGlass.ChipBorder),
                 shape = shape
             )
         ),

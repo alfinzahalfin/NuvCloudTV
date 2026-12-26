@@ -2,6 +2,7 @@ package com.nuvio.tv.ui.screens.home
 
 import android.util.Log
 import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.core.runtime.DeviceMemoryProfile
 import com.nuvio.tv.data.local.LayoutPreferenceDataStore
 import com.nuvio.tv.data.mediaserver.ServerCatalog
 import com.nuvio.tv.domain.model.Addon
@@ -86,7 +87,8 @@ class HomeCatalogPrefetcher @Inject constructor(
                     addons = addons,
                     disabledHomeCatalogKeys = disabledKeys,
                     heroCatalogKeys = heroKeys,
-                    homeLayout = layout
+                    homeLayout = layout,
+                    eagerCount = DeviceMemoryProfile.eagerHomeCatalogCount
                 )
                 eagerCatalogs.forEach { (addon, catalog) ->
                     if (ServerCatalog.isServerAddon(addon.baseUrl)) return@forEach

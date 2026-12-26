@@ -889,15 +889,15 @@ fun ContinueWatchingCard(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(1.5.dp))
-                                .height(3.dp)
-                                .background(Color.Black.copy(alpha = 0.3f))
+                                .clip(RoundedCornerShape(999.dp))
+                                .height(3.5.dp)
+                                .background(Color.White.copy(alpha = 0.24f))
                         ) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth(progressFraction)
-                                    .clip(RoundedCornerShape(1.5.dp))
-                                    .height(3.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .height(3.5.dp)
                                     .background(NuvioTheme.colors.Secondary)
                             )
                         }
@@ -995,18 +995,26 @@ private fun WideCardContent(
             if (effectiveImageModel.isNullOrBlank()) {
                 MonochromePosterPlaceholder()
             } else {
+                val allowLiveCwBlur = shouldBlur && com.nuvio.tv.core.runtime.DeviceMemoryProfile.allowLiveBlur
                 AsyncImage(
                     model = imageRequest,
                     contentDescription = null,
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(if (shouldBlur) Modifier.blur(12.dp) else Modifier),
+                        .then(if (allowLiveCwBlur) Modifier.blur(12.dp) else Modifier),
                     placeholder = backgroundPainter,
                     error = backgroundPainter,
                     fallback = backgroundPainter,
                     contentScale = ContentScale.Crop,
                     onError = { onImageError() }
                 )
+                if (shouldBlur && !allowLiveCwBlur) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.62f))
+                    )
+                }
             }
             if (shufflePlayback) EpisodeShuffleBadge(Modifier.align(Alignment.TopStart))
         }

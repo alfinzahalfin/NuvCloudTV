@@ -394,7 +394,7 @@ class HomeViewModel @Inject constructor(
     internal var startupAuthNoticeJob: Job? = null
 
     // Lazy catalog loading
-    internal val eagerCatalogLoadCount: Int = HOME_EAGER_CATALOG_COUNT
+    internal val eagerCatalogLoadCount: Int = com.nuvio.tv.core.runtime.DeviceMemoryProfile.eagerHomeCatalogCount
     internal val lazyLoadRequestedKeys: MutableSet<String> = ConcurrentHashMap.newKeySet()
     internal val pendingLazyCatalogs = linkedMapOf<String, Pair<Addon, CatalogDescriptor>>()
     /** All placeholder descriptors for homeRow construction. */

@@ -29,12 +29,10 @@ fun MonochromePosterPlaceholder(
     contentDescription: String? = null
 ) {
     val base = NuvioTheme.colors.BackgroundCard
-    val strokeColor = NuvioTheme.colors.TextTertiary.copy(alpha = 0.28f)
-    val centerButtonBorder = NuvioTheme.colors.TextTertiary.copy(alpha = 0.18f)
     val backgroundGradient = remember(base) {
         Brush.verticalGradient(
             colors = listOf(
-                base.copy(alpha = 0.92f),
+                Color(0xFF202028),
                 base.copy(alpha = 0.98f)
             )
         )
@@ -53,22 +51,15 @@ fun MonochromePosterPlaceholder(
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
-                .size(46.dp)
-                .border(width = NuvioTheme.spacing.hairline, color = strokeColor, shape = CircleShape)
-        )
-
-        Box(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .size(42.dp)
-                .background(Color.White.copy(alpha = 0.92f), CircleShape)
-                .border(BorderStroke(NuvioTheme.spacing.hairline, centerButtonBorder), CircleShape),
+                .size(44.dp)
+                .background(AppleGlass.ChipFill, CircleShape)
+                .border(BorderStroke(NuvioTheme.spacing.hairline, AppleGlass.ChipBorder), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Filled.PlayArrow,
                 contentDescription = null,
-                tint = NuvioTheme.colors.BackgroundCard.copy(alpha = 0.8f),
+                tint = Color.White.copy(alpha = 0.88f),
                 modifier = Modifier
                     .size(NuvioTheme.spacing.xl)
                     .offset(x = NuvioTheme.spacing.hairline)
