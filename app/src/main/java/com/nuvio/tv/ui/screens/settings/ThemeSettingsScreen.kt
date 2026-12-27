@@ -114,7 +114,7 @@ fun ThemeSettingsContent(
 
     val strLanguageSystem = stringResource(R.string.appearance_language_system)
     val supportedLocales = remember(strLanguageSystem) {
-        val tags = listOf(
+        val tags = if (com.nuvio.tv.BuildConfig.COMPACT_TV) listOf("en", "in") else listOf(
             "en", "ru", "ar", "bg", "bs", "da", "de", "el", "es", "es-419", "hu", "fr", "in", "it",
             "no", "pl", "pt-PT", "pt-BR", "tr", "uk", "cs", "sk", "sl", "sq", "sr-Latn", "sv", "ta", "ro", "ja",
             "nl", "vi", "hi", "lt", "he", "zh-CN", "zh-TW", "bn", "hr"

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Nuvio</string>
+    <string name="app_name">NuvCloudTV</string>
     <string name="tv_channel_continue_watching">Continuă vizionarea</string>
     <string name="type_movie">Film</string>
     <string name="type_movies">Filme</string>
@@ -379,7 +379,7 @@
     <string name="appearance_settings_style">Stil setări</string>
     <string name="appearance_settings_style_subtitle">Alege cum sunt afișate ecranele de setări</string>
     <string name="appearance_launcher_artwork">Grafică launcher</string>
-    <string name="appearance_launcher_artwork_subtitle">Alege cum apare Nuvio pe ecranul principal al TV-ului</string>
+    <string name="appearance_launcher_artwork_subtitle">Alege cum apare NuvCloudTV pe ecranul principal al TV-ului</string>
     <string name="ambient_mode_title">Mod ambiental</string>
     <string name="ambient_mode_subtitle">Afișează imagini din cataloagele tale când TV-ul este inactiv</string>
     <string name="ambient_mode_enabled_subtitle">Umple ecranul cu fundaluri după o perioadă fără activitate pe telecomandă</string>
@@ -400,7 +400,7 @@
     <string name="appearance_app_icon_picker_title">Alege pictograma &amp; bannerul</string>
     <string name="appearance_app_icon_picker_subtitle">Fiecare stil include o pictogramă pătrată și un banner TV potrivite</string>
     <string name="appearance_app_icon_confirmation_title">Schimbi pictograma aplicației?</string>
-    <string name="appearance_app_icon_confirmation_message">Schimbarea la %1$s va închide Nuvio. Bannerul TV poate necesita repornirea dispozitivului pentru a se actualiza. Selectează OK pentru a continua.</string>
+    <string name="appearance_app_icon_confirmation_message">Schimbarea la %1$s va închide NuvCloudTV. Bannerul TV poate necesita repornirea dispozitivului pentru a se actualiza. Selectează OK pentru a continua.</string>
     <string name="appearance_app_icon_change_failed">Pictograma și bannerul nu au putut fi schimbate. Încearcă din nou.</string>
     <string name="appearance_app_icon_original">Original</string>
     <string name="appearance_app_icon_arctic_blue">Albastru arctic</string>
@@ -447,7 +447,7 @@
     <string name="about_licenses_attributions">Licențe &amp; Atribuiri</string>
     <string name="about_licenses_attributions_subtitle">Surse de date, mulțumiri și licențe Android</string>
     <string name="licenses_attributions_title">Licențe &amp; Atribuiri</string>
-    <string name="licenses_attributions_subtitle">Furnizori de date, credite pentru servicii și licențe de redare Android folosite de Nuvio TV.</string>
+    <string name="licenses_attributions_subtitle">Furnizori de date, credite pentru servicii și licențe de redare Android folosite de NuvCloudTV.</string>
     <string name="licenses_attributions_section_app">LICENȚĂ APLICAȚIE</string>
     <string name="licenses_attributions_section_data">DATE &amp; SERVICII</string>
     <string name="licenses_attributions_section_playback">LICENȚE DE REDARE ANDROID</string>
@@ -2491,7 +2491,7 @@
     <string name="catalog_see_all_empty_title">Nu există elemente disponibile</string>
     <string name="catalog_see_all_empty_subtitle">Încearcă un alt catalog sau revino mai târziu</string>
 
-    <string name="layout_selection_welcome">Bun venit în Nuvio</string>
+    <string name="layout_selection_welcome">Bun venit în NuvCloudTV</string>
     <string name="layout_selection_subtitle">Alege aranjamentul ecranului Acasă</string>
     <string name="layout_selection_continue">Continuă</string>
 
@@ -2693,7 +2693,7 @@
     <string name="cd_trailer_controls">Controale trailer</string>
     <string name="cd_seek_bar">Bară de derulare</string>
     <string name="cd_unlink">Dezasociază</string>
-    <string name="cd_nuvio_logo">NuvioTV</string>
+    <string name="cd_nuvio_logo">NuvCloudTV</string>
     <string name="cd_trakt_logo">Logo Trakt</string>
     <string name="cd_trakt_qr">QR activare Trakt</string>
     <string name="cd_imdb">IMDb</string>
@@ -2705,7 +2705,7 @@
     <string name="cd_expand">Extinde %1$s</string>
     <string name="cd_collapse">Restrânge %1$s</string>
     <string name="cd_qr_login">Cod QR de conectare</string>
-    <string name="cd_nuvio">Nuvio</string>
+    <string name="cd_nuvio">NuvCloudTV</string>
 
     <string name="debug_signin_success">Conectare reușită</string>
     <string name="debug_generate_description">Element %1$s generat pentru debug #%2$d</string>
@@ -3041,7 +3041,7 @@
     <string name="autoplay_regex_preset_no_remux_hdr">Fără REMUX/HDR</string>
 
     <!-- Playback settings sections -->
-    <string name="playback_player_internal_desc">Folosește playerul integrat al NuvioTV</string>
+    <string name="playback_player_internal_desc">Folosește playerul integrat al NuvCloudTV</string>
 
     <!-- Player runtime: torrent overlay + tracks -->
     <string name="player_torrent_peer_info">%1$d seeds · %2$d peers</string>

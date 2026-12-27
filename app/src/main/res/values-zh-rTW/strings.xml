@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Nuvio</string>
+    <string name="app_name">NuvCloudTV</string>
     <string name="tv_channel_continue_watching">繼續觀看</string>
     <string name="type_movie">電影</string>
     <string name="type_movies">電影</string>
@@ -368,13 +368,13 @@
     <string name="appearance_settings_style">設定樣式</string>
     <string name="appearance_settings_style_subtitle">選擇設定介面的呈現方式</string>
     <string name="appearance_launcher_artwork">啟動器圖示</string>
-    <string name="appearance_launcher_artwork_subtitle">選擇 Nuvio 在電視主畫面上的顯示方式</string>
+    <string name="appearance_launcher_artwork_subtitle">選擇 NuvCloudTV 在電視主畫面上的顯示方式</string>
     <string name="appearance_app_icon_and_banner">應用程式圖示與橫幅</string>
     <string name="appearance_app_icon_and_banner_subtitle">變更應用程式圖示和橫幅</string>
     <string name="appearance_app_icon_picker_title">選擇應用程式圖示與橫幅</string>
     <string name="appearance_app_icon_picker_subtitle">每種樣式都包含匹配的方形圖示和電視橫幅</string>
     <string name="appearance_app_icon_confirmation_title">變更應用程式圖示？</string>
-    <string name="appearance_app_icon_confirmation_message">切換到 %1$s 將關閉 Nuvio。電視橫幅可能需要重新啟動裝置才能更新。選擇「確定」以繼續。</string>
+    <string name="appearance_app_icon_confirmation_message">切換到 %1$s 將關閉 NuvCloudTV。電視橫幅可能需要重新啟動裝置才能更新。選擇「確定」以繼續。</string>
     <string name="appearance_app_icon_change_failed">無法變更圖示和橫幅。請重試。</string>
     <string name="appearance_app_icon_original">原始</string>
     <string name="appearance_app_icon_arctic_blue">極地藍</string>
@@ -415,7 +415,7 @@
     <string name="about_licenses_attributions">授權與出處</string>
     <string name="about_licenses_attributions_subtitle">資料來源、致謝與 Android 授權</string>
     <string name="licenses_attributions_title">授權與出處</string>
-    <string name="licenses_attributions_subtitle">Nuvio TV 使用的資料提供者、服務致謝與 Android 播放授權。</string>
+    <string name="licenses_attributions_subtitle">NuvCloudTV 使用的資料提供者、服務致謝與 Android 播放授權。</string>
     <string name="licenses_attributions_section_app">應用程式授權</string>
     <string name="licenses_attributions_section_data">資料與服務</string>
     <string name="licenses_attributions_section_playback">Android 播放授權</string>
@@ -2233,7 +2233,7 @@
     <string name="catalog_see_all_empty_title">沒有可用的項目</string>
     <string name="catalog_see_all_empty_subtitle">請嘗試其他目錄或稍後再查看</string>
 
-    <string name="layout_selection_welcome">歡迎使用 Nuvio</string>
+    <string name="layout_selection_welcome">歡迎使用 NuvCloudTV</string>
     <string name="layout_selection_subtitle">選擇您的首頁畫面佈局</string>
     <string name="layout_selection_continue">繼續</string>
 
@@ -2417,7 +2417,7 @@
     <string name="cd_preview">預覽</string>
     <string name="cd_test">測試</string>
     <string name="cd_unlink">取消連結</string>
-    <string name="cd_nuvio_logo">NuvioTV</string>
+    <string name="cd_nuvio_logo">NuvCloudTV</string>
     <string name="cd_trakt_logo">Trakt 標誌</string>
     <string name="cd_trakt_qr">Trakt 啟用 QR</string>
     <string name="cd_imdb">IMDb</string>
@@ -2429,7 +2429,7 @@
     <string name="cd_expand">展開 %1$s</string>
     <string name="cd_collapse">摺疊 %1$s</string>
     <string name="cd_qr_login">QR 碼登入</string>
-    <string name="cd_nuvio">Nuvio</string>
+    <string name="cd_nuvio">NuvCloudTV</string>
 
     <string name="debug_signin_success">登入成功</string>
     <string name="debug_generate_description">除錯產生的 %1$s 項目 #%2$d</string>
@@ -2753,7 +2753,7 @@
     <string name="autoplay_regex_preset_no_remux_hdr">無 REMUX/HDR</string>
 
     <!-- 播放設定區段 -->
-    <string name="playback_player_internal_desc">使用 NuvioTV 的內建播放器</string>
+    <string name="playback_player_internal_desc">使用 NuvCloudTV 的內建播放器</string>
 
     <!-- 播放器執行時期：torrent 覆蓋層 + 音軌 -->
     <string name="player_torrent_peer_info">%1$d 個種子 · %2$d 個對等節點</string>

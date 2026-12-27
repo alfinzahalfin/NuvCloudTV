@@ -575,6 +575,13 @@ private fun AddRepositoryInline(
                 style = MaterialTheme.typography.titleMedium,
                 color = NuvioTheme.colors.TextPrimary
             )
+            if (com.nuvio.tv.BuildConfig.FLAVOR == "full") {
+                Text(
+                    text = stringResource(R.string.cloudstream_repository_help),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = NuvioTheme.colors.TextSecondary
+                )
+            }
             Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
             Row(
                 modifier = Modifier.fillMaxWidth(),

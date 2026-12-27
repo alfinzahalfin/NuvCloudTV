@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Nuvio</string>
+    <string name="app_name">NuvCloudTV</string>
     <string name="tv_channel_continue_watching">Continuer à regarder</string>
     <string name="type_movie">Film</string>
     <string name="type_movies">Films</string>
@@ -386,7 +386,7 @@
     <string name="appearance_settings_style">Style des paramètres</string>
     <string name="appearance_settings_style_subtitle">Choisir la présentation des écrans de paramètres.</string>
     <string name="appearance_launcher_artwork">Visuel du lanceur</string>
-    <string name="appearance_launcher_artwork_subtitle">Choisissez l’apparence de Nuvio sur l’écran d’accueil de votre TV.</string>
+    <string name="appearance_launcher_artwork_subtitle">Choisissez l’apparence de NuvCloudTV sur l’écran d’accueil de votre TV.</string>
     <string name="ambient_mode_title">Mode ambiance</string>
     <string name="ambient_mode_subtitle">Afficher les visuels de vos catalogues lorsque la TV est inactive.</string>
     <string name="ambient_mode_enabled_subtitle">Remplir l’écran d’arrière-plans après une période sans action sur la télécommande.</string>
@@ -406,7 +406,7 @@
     <string name="appearance_app_icon_picker_title">Choisir l’icône et la bannière de l’application</string>
     <string name="appearance_app_icon_picker_subtitle">Chaque style comprend une icône carrée et une bannière TV assorties.</string>
     <string name="appearance_app_icon_confirmation_title">Changer l’icône de l’application&#160;?</string>
-    <string name="appearance_app_icon_confirmation_message">Passer à %1$s fermera Nuvio. La bannière TV peut nécessiter un redémarrage de l’appareil pour être mise à jour. Sélectionnez OK pour continuer.</string>
+    <string name="appearance_app_icon_confirmation_message">Passer à %1$s fermera NuvCloudTV. La bannière TV peut nécessiter un redémarrage de l’appareil pour être mise à jour. Sélectionnez OK pour continuer.</string>
     <string name="appearance_app_icon_change_failed">Impossible de modifier l’icône et la bannière. Veuillez réessayer.</string>
     <string name="appearance_app_icon_original">Original</string>
     <string name="appearance_app_icon_arctic_blue">Bleu arctique</string>
@@ -453,7 +453,7 @@
     <string name="about_licenses_attributions">Licences et attributions</string>
     <string name="about_licenses_attributions_subtitle">Sources de données, remerciements et licences Android</string>
     <string name="licenses_attributions_title">Licences et attributions</string>
-    <string name="licenses_attributions_subtitle">Fournisseurs de données, crédits des services et licences de lecture Android utilisés par Nuvio TV</string>
+    <string name="licenses_attributions_subtitle">Fournisseurs de données, crédits des services et licences de lecture Android utilisés par NuvCloudTV</string>
     <string name="licenses_attributions_section_app">LICENCE DE L’APPLICATION</string>
     <string name="licenses_attributions_section_data">DONNÉES ET SERVICES</string>
     <string name="licenses_attributions_section_playback">LICENCES DE LECTURE ANDROID</string>
@@ -2555,7 +2555,7 @@
     <string name="catalog_see_all_empty_title">Aucun élément disponible</string>
     <string name="catalog_see_all_empty_subtitle">Essayez un autre catalogue ou revenez plus tard.</string>
 
-    <string name="layout_selection_welcome">Bienvenue sur Nuvio</string>
+    <string name="layout_selection_welcome">Bienvenue sur NuvCloudTV</string>
     <string name="layout_selection_subtitle">Choisissez la disposition de votre écran d’accueil.</string>
     <string name="layout_selection_continue">Continuer</string>
 
@@ -2762,7 +2762,7 @@
     <string name="cd_trailer_controls">Commandes de la bande-annonce</string>
     <string name="cd_seek_bar">Barre de progression</string>
     <string name="cd_unlink">Dissocier</string>
-    <string name="cd_nuvio_logo">NuvioTV</string>
+    <string name="cd_nuvio_logo">NuvCloudTV</string>
     <string name="cd_trakt_logo">Logo Trakt</string>
     <string name="cd_trakt_qr">Code QR d’activation Trakt</string>
     <string name="cd_imdb">IMDb</string>
@@ -2774,7 +2774,7 @@
     <string name="cd_expand">Développer %1$s</string>
     <string name="cd_collapse">Réduire %1$s</string>
     <string name="cd_qr_login">Code QR de connexion</string>
-    <string name="cd_nuvio">Nuvio</string>
+    <string name="cd_nuvio">NuvCloudTV</string>
 
     <string name="debug_signin_success">Connexion réussie</string>
     <string name="debug_generate_description">Élément %1$s n°&#160;%2$d généré en mode débogage.</string>
@@ -3110,7 +3110,7 @@
     <string name="autoplay_regex_preset_no_remux_hdr">Sans REMUX/HDR</string>
 
     <!-- Playback settings sections -->
-    <string name="playback_player_internal_desc">Utiliser le lecteur intégré de NuvioTV.</string>
+    <string name="playback_player_internal_desc">Utiliser le lecteur intégré de NuvCloudTV.</string>
 
     <!-- Player runtime: torrent overlay + tracks -->
     <string name="player_torrent_peer_info">%1$d seeders · %2$d pairs</string>

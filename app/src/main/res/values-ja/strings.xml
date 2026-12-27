@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Nuvio</string>
+    <string name="app_name">NuvCloudTV</string>
     <string name="tv_channel_continue_watching">視聴を続ける</string>
     <string name="type_movie">映画</string>
     <string name="type_movies">映画</string>
@@ -386,7 +386,7 @@
     <string name="appearance_settings_style">設定スタイル</string>
     <string name="appearance_settings_style_subtitle">設定画面の表示方法を選択</string>
     <string name="appearance_launcher_artwork">ランチャーアートワーク</string>
-    <string name="appearance_launcher_artwork_subtitle">TVのホーム画面にNuvioを表示する方法を選択</string>
+    <string name="appearance_launcher_artwork_subtitle">TVのホーム画面にNuvCloudTVを表示する方法を選択</string>
     <string name="ambient_mode_title">アンビエントモード</string>
     <string name="ambient_mode_subtitle">TVがアイドル状態のときにカタログのアートワークを表示</string>
     <string name="ambient_mode_enabled_subtitle">リモコン入力がない状態が続くとバックドロップで画面を埋める</string>
@@ -406,7 +406,7 @@
     <string name="appearance_app_icon_picker_title">アプリアイコンとバナーを選択</string>
     <string name="appearance_app_icon_picker_subtitle">各スタイルには対応する正方形アイコンとTVバナーがあります</string>
     <string name="appearance_app_icon_confirmation_title">アプリアイコンを変更しますか？</string>
-    <string name="appearance_app_icon_confirmation_message">%1$sに変更するとNuvioが閉じます。TVバナーの更新にはデバイスの再起動が必要な場合があります。続けるにはOKを選択してください。</string>
+    <string name="appearance_app_icon_confirmation_message">%1$sに変更するとNuvCloudTVが閉じます。TVバナーの更新にはデバイスの再起動が必要な場合があります。続けるにはOKを選択してください。</string>
     <string name="appearance_app_icon_change_failed">アイコンとバナーを変更できませんでした。もう一度お試しください。</string>
     <string name="appearance_app_icon_original">オリジナル</string>
     <string name="appearance_app_icon_arctic_blue">アークティックブルー</string>
@@ -453,7 +453,7 @@
     <string name="about_licenses_attributions">ライセンス &amp; 帰属</string>
     <string name="about_licenses_attributions_subtitle">データソース、謝辞、Androidライセンス</string>
     <string name="licenses_attributions_title">ライセンス &amp; 帰属</string>
-    <string name="licenses_attributions_subtitle">Nuvio TVが使用するデータプロバイダー、サービス、Android再生ライセンス</string>
+    <string name="licenses_attributions_subtitle">NuvCloudTVが使用するデータプロバイダー、サービス、Android再生ライセンス</string>
     <string name="licenses_attributions_section_app">アプリライセンス</string>
     <string name="licenses_attributions_section_data">データ &amp; サービス</string>
     <string name="licenses_attributions_section_playback">Android再生ライセンス</string>
@@ -2555,7 +2555,7 @@
     <string name="catalog_see_all_empty_title">利用可能なアイテムがありません</string>
     <string name="catalog_see_all_empty_subtitle">別のカタログを試すか、後でもう一度ご確認ください</string>
 
-    <string name="layout_selection_welcome">Nuvioへようこそ</string>
+    <string name="layout_selection_welcome">NuvCloudTVへようこそ</string>
     <string name="layout_selection_subtitle">ホーム画面のレイアウトを選択</string>
     <string name="layout_selection_continue">続ける</string>
 
@@ -2762,7 +2762,7 @@
     <string name="cd_trailer_controls">予告編コントロール</string>
     <string name="cd_seek_bar">シークバー</string>
     <string name="cd_unlink">リンク解除</string>
-    <string name="cd_nuvio_logo">NuvioTV</string>
+    <string name="cd_nuvio_logo">NuvCloudTV</string>
     <string name="cd_trakt_logo">Traktロゴ</string>
     <string name="cd_trakt_qr">Trakt認証QR</string>
     <string name="cd_imdb">IMDb</string>
@@ -2774,7 +2774,7 @@
     <string name="cd_expand">%1$sを展開</string>
     <string name="cd_collapse">%1$sを折りたたむ</string>
     <string name="cd_qr_login">QRログインコード</string>
-    <string name="cd_nuvio">Nuvio</string>
+    <string name="cd_nuvio">NuvCloudTV</string>
 
     <string name="debug_signin_success">サインイン成功</string>
     <string name="debug_generate_description">デバッグ生成 %1$s アイテム #%2$d</string>
@@ -3110,7 +3110,7 @@
     <string name="autoplay_regex_preset_no_remux_hdr">REMUX/HDRなし</string>
 
     <!-- Playback settings sections -->
-    <string name="playback_player_internal_desc">NuvioTVの内蔵プレーヤーを使用</string>
+    <string name="playback_player_internal_desc">NuvCloudTVの内蔵プレーヤーを使用</string>
 
     <!-- Player runtime: torrent overlay + tracks -->
     <string name="player_torrent_peer_info">%1$dシード · %2$dピア</string>

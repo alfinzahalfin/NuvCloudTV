@@ -113,6 +113,7 @@ fun truthy(value: String?): Boolean {
         value.equals("yes", ignoreCase = true)
 }
 
+val compactTv = providers.gradleProperty("compactTv").map { it.toBoolean() }.orElse(false).get()
 val buildingAppBundle = gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }
 val useDebugReleaseSigning = env("CI_USE_DEBUG_SIGNING").equals("true", ignoreCase = true)
 val useLocalFfmpegDecoder = truthy(
@@ -135,6 +136,12 @@ android {
     ndkVersion = "29.0.14206865"
 
     defaultConfig {
+        manifestPlaceholders["appLocaleConfig"] = if (compactTv) "@xml/locale_config_compact" else "@xml/locale_config"
+        buildConfigField("boolean", "COMPACT_TV", compactTv.toString())
+        if (compactTv) {
+            // Optional bilingual build for Indonesian TVs. Android uses "in" for Bahasa Indonesia.
+            resourceConfigurations += listOf("en", "in")
+        }
         applicationId = "com.nuvio.tv"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 24
@@ -179,7 +186,7 @@ android {
         buildConfigField("String", "SENTRY_DSN", buildConfigString(sentryDsn))
 
         // In-app updater (GitHub Releases)
-        buildConfigField("String", "GITHUB_OWNER", "\"NuvioMedia\"")
+        buildConfigField("String", "GITHUB_OWNER", "\"alfinzahalfin\"")
         buildConfigField("String", "GITHUB_REPO", "\"NuvioTV\"")
     }
 
@@ -303,8 +310,9 @@ android {
         abi {
             isEnable = !buildingAppBundle
             reset()
-            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
-            isUniversalApk = true
+            include("armeabi-v7a", "arm64-v8a")
+            if (!compactTv) include("x86", "x86_64")
+            isUniversalApk = !compactTv
         }
     }
 

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Nuvio</string>
+    <string name="app_name">NuvCloudTV</string>
     <string name="tv_channel_continue_watching">Lanjutkan Menonton</string>
     <string name="type_movie">Film</string>
     <string name="type_movies">Film</string>
@@ -360,7 +360,7 @@
     <string name="about_licenses_attributions">Lisensi &amp; Atribusi</string>
     <string name="about_licenses_attributions_subtitle">Sumber data, pengakuan, dan lisensi Android</string>
     <string name="licenses_attributions_title">Lisensi &amp; Atribusi</string>
-    <string name="licenses_attributions_subtitle">Penyedia data, kredit layanan, dan lisensi pemutaran Android yang digunakan oleh Nuvio TV.</string>
+    <string name="licenses_attributions_subtitle">Penyedia data, kredit layanan, dan lisensi pemutaran Android yang digunakan oleh NuvCloudTV.</string>
     <string name="licenses_attributions_section_app">LISENSI APLIKASI</string>
     <string name="licenses_attributions_section_data">DATA &amp; LAYANAN</string>
     <string name="licenses_attributions_section_playback">LISENSI PEMUTARAN ANDROID</string>
@@ -749,7 +749,7 @@
     <string name="layout_collapse_sidebar">Ciutkan Bilah Sisi</string>
     <string name="layout_collapse_sidebar_sub">Setelan bawaan membunyikan bilah sisi; tampilkan saat difokuskan.</string>
     <string name="layout_modern_sidebar">Bilah Sisi Modern</string>
-    <string name="layout_modern_sidebar_sub">Aktifkan navigasi bilah sisi mengambang.</string>
+    <string name="layout_modern_sidebar_sub">Gunakan bilah samping mengambang sebagai pengganti menu atas.</string>
     <string name="layout_modern_sidebar_blur">Blur Bilah Sisi Modern</string>
     <string name="layout_modern_sidebar_blur_sub">Aktifkan efek blur untuk permukaan bilah sisi modern.</string>
     <string name="layout_fullscreen_hero_backdrop">Latar Belakang Hero Layar Penuh</string>
@@ -764,8 +764,8 @@
     <string name="layout_discover_location_dialog_title">Lokasi Penemuan</string>
     <string name="layout_discover_location_in_search">Tampilkan di Pencarian</string>
     <string name="layout_discover_location_in_search_desc">Penemuan muncul di dalam tab Pencarian.</string>
-    <string name="layout_discover_location_in_sidebar">Tampilkan di Panel Sisi</string>
-    <string name="layout_discover_location_in_sidebar_desc">Penemuan mendapat item tersendiri di panel sisi.</string>
+    <string name="layout_discover_location_in_sidebar">Menu utama</string>
+    <string name="layout_discover_location_in_sidebar_desc">Tampilkan Discover di menu utama.</string>
     <string name="layout_poster_labels">Tampilkan Label Poster</string>
     <string name="layout_poster_labels_sub">Tampilkan judul di bawah poster di baris, grid, dan lihat-semua.</string>
     <string name="layout_addon_name">Tampilkan Nama Addon</string>
@@ -1714,7 +1714,7 @@
     <string name="catalog_see_all_empty_subtitle">Coba katalog lain atau periksa kembali nanti</string>
 
     <!-- LayoutSelectionScreen -->
-    <string name="layout_selection_welcome">Selamat datang di Nuvio</string>
+    <string name="layout_selection_welcome">Selamat datang di NuvCloudTV</string>
     <string name="layout_selection_subtitle">Pilih tata letak layar beranda Anda</string>
     <string name="layout_selection_continue">Lanjutkan</string>
 
@@ -1929,7 +1929,7 @@
     <string name="cd_preview">Pratinjau</string>
     <string name="cd_test">Tes</string>
     <string name="cd_unlink">Putuskan Tautan</string>
-    <string name="cd_nuvio_logo">NuvioTV</string>
+    <string name="cd_nuvio_logo">NuvCloudTV</string>
     <string name="cd_trakt_logo">Logo Trakt</string>
     <string name="cd_trakt_qr">QR aktivasi Trakt</string>
     <string name="cd_imdb">IMDb</string>
@@ -1940,7 +1940,7 @@
     <string name="cd_expand">Luaskan %1$s</string>
     <string name="cd_collapse">Ciutkan %1$s</string>
     <string name="cd_qr_login">Kode login QR</string>
-    <string name="cd_nuvio">Nuvio</string>
+    <string name="cd_nuvio">NuvCloudTV</string>
 
     <!-- Debug -->
     <string name="debug_signin_success">Berhasil masuk</string>
@@ -2256,7 +2256,7 @@
     <string name="autoplay_regex_preset_no_remux_hdr">Tanpa REMUX/HDR</string>
 
     <!-- Playback settings sections -->
-    <string name="playback_player_internal_desc">Gunakan pemutar bawaan NuvioTV</string>
+    <string name="playback_player_internal_desc">Gunakan pemutar bawaan NuvCloudTV</string>
 
     <!-- Player runtime: torrent overlay + tracks -->
     <string name="player_torrent_peer_info">%1$d seed · %2$d peer</string>
@@ -2474,7 +2474,7 @@
     <string name="appearance_settings_style">Gaya Pengaturan</string>
     <string name="appearance_settings_style_subtitle">Pilih cara layar pengaturan ditampilkan</string>
     <string name="appearance_launcher_artwork">Gambar Peluncur</string>
-    <string name="appearance_launcher_artwork_subtitle">Pilih bagaimana Nuvio tampil di layar utama TV Anda</string>
+    <string name="appearance_launcher_artwork_subtitle">Pilih bagaimana NuvCloudTV tampil di layar utama TV Anda</string>
     <string name="ambient_mode_title">Mode Ambien</string>
     <string name="ambient_mode_subtitle">Tampilkan gambar dari katalog Anda saat TV sedang tidak digunakan</string>
     <string name="ambient_mode_enabled_subtitle">Isi layar dengan latar belakang setelah beberapa saat tanpa input remote</string>
@@ -2490,7 +2490,7 @@
     <string name="appearance_app_icon_picker_title">Pilih Ikon &amp; Banner Aplikasi</string>
     <string name="appearance_app_icon_picker_subtitle">Setiap gaya menyertakan ikon persegi dan banner TV yang serasi</string>
     <string name="appearance_app_icon_confirmation_title">Ubah Ikon Aplikasi?</string>
-    <string name="appearance_app_icon_confirmation_message">Mengubah ke %1$s akan menutup Nuvio. Banner TV mungkin perlu mulai ulang perangkat sebelum diperbarui. Pilih OK untuk melanjutkan.</string>
+    <string name="appearance_app_icon_confirmation_message">Mengubah ke %1$s akan menutup NuvCloudTV. Banner TV mungkin perlu mulai ulang perangkat sebelum diperbarui. Pilih OK untuk melanjutkan.</string>
     <string name="appearance_app_icon_change_failed">Ikon dan banner tidak dapat diubah. Silakan coba lagi.</string>
     <string name="appearance_app_icon_original">Asli</string>
     <string name="appearance_app_icon_arctic_blue">Biru Arktik</string>
@@ -2755,8 +2755,8 @@
     <string name="autoplay_post_play_movie_threshold_sub">Pilih kapan rekomendasi film muncul. Episode mengikuti pengaturan Ambang Episode Berikutnya.</string>
     <string name="autoplay_next_episode_fallback">Fallback saat binge group gagal</string>
     <string name="autoplay_next_episode_fallback_sub">Pilih otomatis stream pertama yang tersedia jika binge group tidak ditemukan. Jika nonaktif, pemilih stream akan ditampilkan.</string>
-    <string name="layout_section_sidebar">Bilah Samping &amp; Navigasi</string>
-    <string name="layout_section_sidebar_desc">Gaya bilah samping dan lokasi Discover.</string>
+    <string name="layout_section_sidebar">Navigasi</string>
+    <string name="layout_section_sidebar_desc">Pilih tampilan menu dan posisi Discover.</string>
     <string name="layout_section_card_depth_desc">Cahaya tepi dan kilau pada kartu gambar.</string>
     <string name="layout_section_custom_poster_desc">Gunakan gambar dari layanan poster eksternal.</string>
     <string name="layout_hide_floating_pill">Sembunyikan Pil Melayang</string>
@@ -3466,4 +3466,5 @@
         <item quantity="other">Masih memuat setelah %1$d detik</item>
     </plurals>
 
+    <string name="cloudstream_repository_help">Masukkan URL repo.json atau plugins.json CloudStream. Ekstensi menjalankan kode di aplikasi. Gunakan sumber tepercaya.</string>
 </resources>

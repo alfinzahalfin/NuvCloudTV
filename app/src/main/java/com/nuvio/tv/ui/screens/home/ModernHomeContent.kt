@@ -732,7 +732,7 @@ fun ModernHomeContent(
 
     val localConfiguration = LocalConfiguration.current
     val screenWidth = localConfiguration.screenWidthDp.dp
-    val screenHeight = localConfiguration.screenHeightDp.dp
+    val screenHeight = localConfiguration.screenHeightDp.dp - com.nuvio.tv.LocalTopBarHeight.current
 
     val backgroundTrailerController = LocalBackgroundTrailerController.current
     val rootBackgroundColor = NuvioTheme.colors.Background

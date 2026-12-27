@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Nuvio</string>
+    <string name="app_name">NuvCloudTV</string>
     <string name="tv_channel_continue_watching">Nadaljuj z ogledom</string>
     <string name="type_movie">Film</string>
     <string name="type_movies">Filmi</string>
@@ -392,7 +392,7 @@
     <string name="appearance_settings_style">Slog nastavitev</string>
     <string name="appearance_settings_style_subtitle">Izberite, kako so prikazani zasloni z nastavitvami</string>
     <string name="appearance_launcher_artwork">Grafika zaganjalnika</string>
-    <string name="appearance_launcher_artwork_subtitle">Izberite, kako se Nuvio prikaže na začetnem zaslonu televizorja</string>
+    <string name="appearance_launcher_artwork_subtitle">Izberite, kako se NuvCloudTV prikaže na začetnem zaslonu televizorja</string>
     <string name="ambient_mode_title">Ambientalni način</string>
     <string name="ambient_mode_subtitle">Prikaži naslovnice iz katalogov, ko televizor miruje</string>
     <string name="ambient_mode_enabled_subtitle">Zapolni zaslon z ozadji po določenem času brez uporabe daljinskega upravljalnika</string>
@@ -414,7 +414,7 @@
     <string name="appearance_app_icon_picker_title">Izberite ikono in pasico aplikacije</string>
     <string name="appearance_app_icon_picker_subtitle">Vsak slog vključuje ujemajočo se kvadratno ikono in TV-pasico</string>
     <string name="appearance_app_icon_confirmation_title">Spremenim ikono aplikacije?</string>
-    <string name="appearance_app_icon_confirmation_message">Preklop na %1$s bo zaprl Nuvio. Za posodobitev TV-pasice bo morda potreben ponovni zagon naprave. Izberite V redu za nadaljevanje.</string>
+    <string name="appearance_app_icon_confirmation_message">Preklop na %1$s bo zaprl NuvCloudTV. Za posodobitev TV-pasice bo morda potreben ponovni zagon naprave. Izberite V redu za nadaljevanje.</string>
     <string name="appearance_app_icon_change_failed">Ikone in pasice ni bilo mogoče spremeniti. Poskusite znova.</string>
     <string name="appearance_app_icon_original">Izvirna</string>
     <string name="appearance_app_icon_arctic_blue">Arktično modra</string>
@@ -461,7 +461,7 @@
     <string name="about_licenses_attributions">Licence in avtorstvo</string>
     <string name="about_licenses_attributions_subtitle">Viri podatkov, zahvale in licence za Android</string>
     <string name="licenses_attributions_title">Licence in avtorstvo</string>
-    <string name="licenses_attributions_subtitle">Ponudniki podatkov, zasluge za storitve in licence za predvajanje v sistemu Android, ki jih uporablja Nuvio TV.</string>
+    <string name="licenses_attributions_subtitle">Ponudniki podatkov, zasluge za storitve in licence za predvajanje v sistemu Android, ki jih uporablja NuvCloudTV.</string>
     <string name="licenses_attributions_section_app">LICENCA APLIKACIJE</string>
     <string name="licenses_attributions_section_data">PODATKI IN STORITVE</string>
     <string name="licenses_attributions_section_playback">LICENCE ZA PREDVAJANJE V ANDROIDU</string>
@@ -2552,7 +2552,7 @@
     <string name="catalog_see_all_empty_title">Ni elementov na voljo</string>
     <string name="catalog_see_all_empty_subtitle">Poskusite z drugim katalogom ali preverite kasneje</string>
 
-    <string name="layout_selection_welcome">Dobrodošli v Nuvio</string>
+    <string name="layout_selection_welcome">Dobrodošli v NuvCloudTV</string>
     <string name="layout_selection_subtitle">Izberite postavitev vašega domačega zaslona</string>
     <string name="layout_selection_continue">Nadaljuj</string>
 
@@ -2759,7 +2759,7 @@
     <string name="cd_trailer_controls">Kontrole napovednika</string>
     <string name="cd_seek_bar">Vrstica za premikanje</string>
     <string name="cd_unlink">Odstrani povezavo</string>
-    <string name="cd_nuvio_logo">NuvioTV</string>
+    <string name="cd_nuvio_logo">NuvCloudTV</string>
     <string name="cd_trakt_logo">Logotip Trakt</string>
     <string name="cd_trakt_qr">QR za aktivacijo Trakt</string>
     <string name="cd_imdb">IMDb</string>
@@ -2771,7 +2771,7 @@
     <string name="cd_expand">Razširi %1$s</string>
     <string name="cd_collapse">Strni %1$s</string>
     <string name="cd_qr_login">QR koda za prijavo</string>
-    <string name="cd_nuvio">Nuvio</string>
+    <string name="cd_nuvio">NuvCloudTV</string>
 
     <string name="debug_signin_success">Prijava uspešna</string>
     <string name="debug_generate_description">Sistem debug je ustvaril %1$s element #%2$d</string>
@@ -3107,7 +3107,7 @@
     <string name="autoplay_regex_preset_no_remux_hdr">Brez REMUX/HDR</string>
 
     <!-- Playback settings sections -->
-    <string name="playback_player_internal_desc">Uporabi vgrajeni predvajalnik NuvioTV</string>
+    <string name="playback_player_internal_desc">Uporabi vgrajeni predvajalnik NuvCloudTV</string>
 
     <!-- Player runtime: torrent overlay + tracks -->
     <string name="player_torrent_peer_info">%1$d sejalcev · %2$d vrstnikov</string>

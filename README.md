@@ -1,32 +1,43 @@
 <div align="center">
-
-  <img src="assets/brand/app_logo_wordmark.png" alt="Nuvio" width="300" />
-
-  <p>
-    A free, open-source media app for your phone, your desktop, and the TV you already own.
-    <br />
-    Bring your own sources. Nuvio turns them into a library with artwork, ratings, subtitles, and your place saved on every screen.
-  </p>
-
-  [Website](https://nuvio.tv) · [GitHub releases](https://github.com/NuvioMedia/NuvioTV/releases/latest) · [Support Nuvio](https://nuvio.tv/support)
-
+  <img src="app/src/main/res/mipmap-xhdpi/banner.png" alt="NuvCloudTV" width="320" />
 </div>
 
-## Get Nuvio TV
+# NuvCloudTV
 
-- [Android TV on Google Play](https://play.google.com/store/apps/details?id=com.nuvio.app)
-- [Android TV APK](https://github.com/NuvioMedia/NuvioTV/releases/latest)
+Pemutar media sumber terbuka untuk Android TV. Akses beranda, pencarian, koleksi, kalender, dan pengaturan dari menu horizontal di atas layar. NuvCloudTV tidak menyertakan katalog berbayar atau sumber video bawaan. Gunakan sumber yang Anda berhak akses.
 
-## Build from source
+## Fitur
+
+- **Navigasi remote** — Tekan Atas dari baris pertama atau tahan Kembali di layar utama untuk menuju menu. Pilih tab dengan Kiri dan Kanan, tekan OK untuk membuka, lalu Bawah untuk kembali ke konten. Tab aktif berwarna hijau kebiruan dan fokus remote berwarna putih.
+- **Beranda sinematik** — Poster, latar lebar, rekomendasi, dan Lanjutkan Menonton. Sidebar mengambang tetap tersedia lewat pengaturan tata letak.
+- **TV dengan RAM 1–2 GB** — Profil memori membatasi cache gambar, pemrosesan paralel, buffer trailer, dan efek blur sesuai perangkat.
+- **Profil dan koleksi** — Beralih profil, kelola daftar tontonan, dan lanjutkan pemutaran dari posisi terakhir.
+- **CloudStream** — Varian `full` dapat memuat ekstensi penyedia yang kompatibel dari repositori eksternal.
+
+## Menambahkan ekstensi
+
+1. Buka **Pengaturan → Plugin → Tambah repositori** pada varian `full`.
+2. Masukkan URL HTTPS manifest `repo.json` dengan `pluginLists`, atau URL daftar `plugins.json` secara langsung.
+3. Aktifkan penyedia yang diinginkan dan periksa sumber di halaman pemutaran.
+
+Ekstensi `.cs3` menjalankan kode di dalam aplikasi. Tambahkan hanya repositori tepercaya. Kompatibilitas bergantung pada API yang digunakan penyedia. Varian Play Store tidak memuat ekstensi ini.
+
+## APK dan build
+
+[Build pengujian di GitHub Actions](../../actions/workflows/nuvcloud-compact.yml) menghasilkan dua APK terpisah jika proses berhasil. Gunakan `arm64-v8a` untuk Android ARM 64-bit atau `armeabi-v7a` untuk Android ARM 32-bit. Paket Compact menyediakan bahasa Indonesia dan Inggris. APK CI menggunakan kunci pengujian sementara sehingga pembaruan di atas instalasi dengan tanda tangan berbeda akan gagal.
+
+Untuk build lokal, gunakan JDK 17, Android SDK 36, dan NDK 29.0.14206865. Lihat [contoh konfigurasi](local.example.properties) untuk layanan opsional. Contoh berikut menggunakan Bash dan kunci debug untuk pengujian.
 
 ```bash
-git clone https://github.com/NuvioMedia/NuvioTV.git
+Invoke-ProjectGit clone -b feat/lite-appletv-ui https://github.com/alfinzahalfin/NuvioTV.git
 cd NuvioTV
-./gradlew :app:assembleFullDebug
+python3 native/usenet/scripts/fetch_prebuilts.py
+python3 native/usenet/scripts/check_prebuilts.py
+CI_USE_DEBUG_SIGNING=true ./gradlew -PcompactTv=true :app:assembleFullRelease
 ```
 
-Nuvio TV is built with Kotlin, Jetpack Compose, TV Material 3, and Media3. Development requires Android Studio, a JDK, and the Android SDK.
+APK berada di `app/build/outputs/apk/full/release/`. Hapus `-PcompactTv=true` untuk membangun seluruh pilihan bahasa, x86, dan APK universal. Untuk distribusi, gunakan kunci rilis sendiri secara konsisten.
 
-## License
+## Asal proyek dan lisensi
 
-[GNU General Public License v3.0](./LICENSE)
+NuvCloudTV merupakan fork independen dari [Nuvio TV](https://github.com/NuvioMedia/NuvioTV) dengan perubahan pada antarmuka, penggunaan memori, dan dukungan repositori ekstensi. Terima kasih kepada para kontributor proyek asal. Kode sumber tersedia di bawah [GNU GPL v3](LICENSE).

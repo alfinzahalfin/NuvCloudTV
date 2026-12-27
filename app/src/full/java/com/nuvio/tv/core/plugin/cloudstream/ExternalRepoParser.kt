@@ -12,6 +12,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import com.nuvio.tv.core.network.IPv4FirstDns
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import javax.inject.Inject
@@ -55,7 +56,7 @@ class ExternalRepoParser @Inject constructor(
      * Returns null if the content doesn't match any known external format.
      */
     suspend fun tryParse(url: String): ExternalRepoParseResult? = withContext(Dispatchers.IO) {
-        val body = fetchBody(url) ?: return@withContext null
+        val (documentUrl, body) = fetchBody(url) ?: return@withContext null
         val trimmed = body.trim()
 
         // Try as repo manifest (has "pluginLists" key)
@@ -67,7 +68,7 @@ class ExternalRepoParser @Inject constructor(
                     val allPlugins = coroutineScope {
                         manifest.pluginLists.map { listUrl ->
                             async {
-                                val resolvedUrl = resolveUrl(url, listUrl)
+                                val resolvedUrl = resolveExtensionUrl(documentUrl, listUrl) ?: return@async emptyList<ExternalPluginEntry>()
                                 fetchPluginList(resolvedUrl) ?: emptyList()
                             }
                         }.awaitAll().flatten()
@@ -86,7 +87,7 @@ class ExternalRepoParser @Inject constructor(
         // Try as direct plugins array (has "internalName" or "tvTypes")
         if (trimmed.startsWith("[")) {
             try {
-                val plugins = pluginListAdapter.fromJson(trimmed)
+                val plugins = parseEntries(documentUrl, trimmed)
                 if (!plugins.isNullOrEmpty() && plugins.first().internalName.isNotBlank()) {
                     Log.d(TAG, "Parsed as direct plugins list: ${plugins.size} plugins")
                     val repoName = inferRepoName(url)
@@ -105,20 +106,26 @@ class ExternalRepoParser @Inject constructor(
     }
 
     private suspend fun fetchPluginList(url: String): List<ExternalPluginEntry>? = withContext(Dispatchers.IO) {
-        val body = fetchBody(url) ?: return@withContext null
+        val (documentUrl, body) = fetchBody(url) ?: return@withContext null
         try {
-            pluginListAdapter.fromJson(body.trim())
+            parseEntries(documentUrl, body.trim())
         } catch (e: Exception) {
             Log.e(TAG, "Failed to parse plugin list from $url: ${e.message}")
             null
         }
     }
 
-    private fun fetchBody(url: String): String? {
+    private fun parseEntries(documentUrl: String, json: String): List<ExternalPluginEntry>? =
+        pluginListAdapter.fromJson(json)?.mapNotNull { entry ->
+            val download = resolveExtensionUrl(documentUrl, entry.url) ?: return@mapNotNull null
+            entry.copy(url = download)
+        }
+
+    private fun fetchBody(url: String): Pair<String, String>? {
         return try {
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "NuvioTV/${BuildConfig.VERSION_NAME.ifBlank { "dev" }}")
+                .header("User-Agent", "NuvCloudTV/${BuildConfig.VERSION_NAME.ifBlank { "dev" }}")
                 .header("Cache-Control", "no-cache")
                 .build()
             httpClient.newCall(request).execute().use { response ->
@@ -126,20 +133,12 @@ class ExternalRepoParser @Inject constructor(
                     Log.e(TAG, "HTTP ${response.code} for $url")
                     return null
                 }
-                response.body?.string()
+                response.body?.string()?.let { response.request.url.toString() to it }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to fetch $url: ${e.message}")
             null
         }
-    }
-
-    private fun resolveUrl(baseUrl: String, relativeUrl: String): String {
-        if (relativeUrl.startsWith("http://") || relativeUrl.startsWith("https://")) {
-            return relativeUrl
-        }
-        val base = baseUrl.substringBeforeLast("/")
-        return "$base/$relativeUrl"
     }
 
     private fun inferRepoName(url: String): String {
@@ -148,4 +147,13 @@ class ExternalRepoParser @Inject constructor(
         val segments = path.split("/").filter { it.isNotBlank() }
         return segments.lastOrNull()?.removeSuffix(".json") ?: "External Repository"
     }
+}
+
+// Resolve against the final response URL, including after short-link redirects.
+internal fun resolveExtensionUrl(documentUrl: String, reference: String): String? {
+    if (reference.isBlank()) return null
+    val base = documentUrl.toHttpUrlOrNull() ?: return null
+    val target = base.resolve(reference.trim()) ?: return null
+    if (base.isHttps && !target.isHttps) return null
+    return target.toString()
 }
