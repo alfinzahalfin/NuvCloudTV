@@ -47,6 +47,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -275,7 +277,7 @@ private data class MainUiPrefs(
     val smoothBringIntoViewEnabled: Boolean = true,
     val fastHorizontalNavigationEnabled: Boolean = false,
     val composeHighlighterEnabled: Boolean = false,
-    val settingsUiStyle: SettingsUiStyle = SettingsUiStyle.CLASSIC,
+    val settingsUiStyle: SettingsUiStyle = SettingsUiStyle.ZEN,
     val cardDepthStyle: CardDepthStyle = CardDepthStyle(),
     val landscapePosterMode: Boolean = false,
     val alwaysBackdropWithLogo: Boolean = false
@@ -1612,7 +1614,7 @@ private fun CloudNavigation(
     val content = remember { FocusRequester() }
     val focus = LocalFocusManager.current
     var inBar by remember { mutableStateOf(false) }
-    val barHeight = if (visible) 52.dp else 0.dp
+    val barHeight = if (visible) 56.dp else 0.dp
     fun enterContent() {
         if (!runCatching { content.requestFocus() }.getOrDefault(false)) {
             focus.moveFocus(FocusDirection.Down)
@@ -1630,34 +1632,61 @@ private fun CloudNavigation(
         } else false
     }) {
         if (visible) {
-            Row(
-                Modifier.fillMaxWidth().height(barHeight).background(Color(0xFF090D18))
-                    .padding(horizontal = 22.dp)
-                    .onFocusChanged { inBar = it.hasFocus }
-                    .onPreviewKeyEvent { event ->
-                        if (event.key == Key.DirectionDown && event.type == KeyEventType.KeyDown) {
-                            enterContent()
-                            true
-                        } else false
-                    }
-                    .focusGroup(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            val capsule = RoundedCornerShape(50)
+            val ordered = remember(drawerItems) {
+                drawerItems.sortedBy { it.route == Screen.Search.route }
+            }
+            Box(
+                Modifier.fillMaxWidth().height(barHeight)
+                    .background(Brush.verticalGradient(listOf(Color(0xFF141A26), NuvioTheme.colors.Background)))
+                    .padding(horizontal = 18.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Text("NuvCloud", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black)
-                Text("TV", color = Color(0xFF55E5DA), fontSize = 18.sp, fontWeight = FontWeight.Black)
-                Spacer(Modifier.width(10.dp))
-                drawerItems.forEach { item ->
-                    val active = item.route == selectedDrawerRoute
-                    CloudTab(item.label, active, Modifier.weight(1f).focusRequester(tabs.getValue(item.route))) {
-                        if (!active) onNavigate(item.route)
-                        navigateToDrawerRoute(navController, currentRoute, item.route)
-                        if (active) enterContent()
+                Row(
+                    Modifier.widthIn(max = 760.dp)
+                        .clip(capsule)
+                        .background(Brush.verticalGradient(listOf(Color(0xFF30343E), Color(0xFF1B1E26))))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), capsule)
+                        .padding(3.dp)
+                        .onFocusChanged { inBar = it.hasFocus }
+                        .onPreviewKeyEvent { event ->
+                            if (event.key == Key.DirectionDown && event.type == KeyEventType.KeyDown) {
+                                enterContent()
+                                true
+                            } else false
+                        }
+                        .focusGroup(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally)
+                ) {
+                    ordered.forEach { item ->
+                        val active = item.route == selectedDrawerRoute
+                        val icon = when (item.route) {
+                            Screen.Search.route -> Icons.Default.Search
+                            Screen.Settings.route -> Icons.Default.Settings
+                            else -> null
+                        }
+                        val slot = if (icon == null) Modifier.weight(1f, fill = false) else Modifier.width(48.dp)
+                        CloudTab(
+                            label = item.label,
+                            active = active,
+                            barFocused = inBar,
+                            icon = icon,
+                            modifier = slot.focusRequester(tabs.getValue(item.route))
+                        ) {
+                            navigateToDrawerRoute(navController, currentRoute, item.route)
+                            if (active) enterContent() else onNavigate(item.route)
+                        }
                     }
-                }
-                if (showProfileSelector) {
-                    CloudTab(if (activeProfileName.isBlank()) stringResource(R.string.profile_title) else activeProfileName,
-                        false, Modifier.weight(1f), onSwitchProfile)
+                    if (showProfileSelector) {
+                        CloudTab(
+                            label = if (activeProfileName.isBlank()) stringResource(R.string.profile_title) else activeProfileName,
+                            active = false,
+                            barFocused = inBar,
+                            modifier = Modifier.weight(1f, fill = false),
+                            onClick = onSwitchProfile
+                        )
+                    }
                 }
             }
         }
@@ -1686,25 +1715,40 @@ private fun CloudNavigation(
 }
 
 @Composable
-private fun CloudTab(label: String, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun CloudTab(
+    label: String,
+    active: Boolean,
+    barFocused: Boolean,
+    modifier: Modifier,
+    icon: ImageVector? = null,
+    onClick: () -> Unit
+) {
     var focused by remember { mutableStateOf(false) }
-    val mint = Color(0xFF55E5DA)
+    val lit = focused || (active && !barFocused)
     val surface by animateColorAsState(
-        if (focused) Color.White else if (active) Color(0xFF183539) else Color.Transparent,
-        animationSpec = tween(120), label = "cloudTab"
+        if (lit) Color(0xFFF4F5FA) else if (active) Color(0x24FFFFFF) else Color.Transparent,
+        animationSpec = tween(140), label = "cloudTabSurface"
+    )
+    val ink by animateColorAsState(
+        if (lit) Color(0xFF101218) else if (active) Color.White else Color(0xFFCFD2DC),
+        animationSpec = tween(110), label = "cloudTabInk"
     )
     Box(
-        modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).background(surface)
+        modifier.height(34.dp).clip(RoundedCornerShape(50)).background(surface)
             .onFocusChanged { focused = it.isFocused }
             .semantics { selected = active }
-            .clickable(role = Role.Tab, onClick = onClick).padding(horizontal = 5.dp),
+            .clickable(role = Role.Tab, onClick = onClick)
+            .padding(horizontal = if (icon == null) 17.dp else 6.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            label, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (focused) Color(0xFF090D18) else if (active) mint else Color(0xFFC1C9D7)
-        )
+        if (icon != null) {
+            Icon(icon, contentDescription = label, modifier = Modifier.size(18.dp), tint = ink)
+        } else {
+            Text(
+                label, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold, color = ink
+            )
+        }
     }
 }
 

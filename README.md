@@ -32,11 +32,17 @@ Di TV kelas 1 GB, aplikasi membatasi pencarian sumber ke tiga penyedia dan unduh
 | ARM 64-bit | `NuvCloudTV-arm64-v8a-test.apk` |
 | ARM 32-bit | `NuvCloudTV-armeabi-v7a-test.apk` |
 
+Mulai revisi antarmuka kedua, Compact memakai ID `com.alfinzahalfin.nuvcloudtv` agar dapat dipasang bersama Nuvio TV. Data lokal dari ID lama tidak dipindahkan otomatis.
+
 Compact menyediakan bahasa Indonesia dan Inggris. Artefak pengujian tersedia selama tujuh hari. APK memakai kunci pengujian sementara dan hanya dapat memperbarui instalasi dengan tanda tangan yang sama.
 
 ## Menggunakan remote
 
-Tekan **Atas** dari baris pertama atau tahan **Kembali** di layar utama untuk menuju menu atas. Gunakan **Kiri** dan **Kanan** untuk berpindah tab, **OK** untuk membuka tab, dan **Bawah** untuk kembali ke konten. Warna putih menandai fokus remote dan hijau kebiruan menandai tab aktif.
+Tekan **Atas** dari baris pertama atau tahan **Kembali** di layar utama untuk menuju menu atas. Gunakan **Kiri** dan **Kanan** untuk berpindah tab, **OK** untuk membuka tab, dan **Bawah** untuk kembali ke konten. Kapsul putih menandai fokus remote. Saat fokus kembali ke konten, kapsul putih menandai halaman aktif.
+
+## Login akun Nuvio
+
+Build Compact mengambil konfigurasi klien publik dari [server resmi Nuvio](https://api.nuvio.tv/.well-known/nuvio). Buka halaman akun di TV, pindai QR dengan ponsel, dan setujui login di situs resmi Nuvio. Bila pemindaian gagal, gunakan alamat dan kode yang ditampilkan di TV. Jangan bagikan QR atau kode login.
 
 ## Menambahkan ekstensi
 
@@ -55,6 +61,8 @@ Untuk build lokal, gunakan JDK 17, Android SDK 36, dan NDK 29.0.14206865. Lihat 
 ```bash
 git clone -b feat/lite-appletv-ui https://github.com/alfinzahalfin/NuvCloudTV.git
 cd NuvCloudTV
+# Untuk checkout baru tanpa local.properties
+python3 scripts/configure_tv_login.py
 python3 native/usenet/scripts/fetch_prebuilts.py
 python3 native/usenet/scripts/check_prebuilts.py
 CI_USE_DEBUG_SIGNING=true ./gradlew -PcompactTv=true :app:assembleFullRelease
