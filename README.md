@@ -10,13 +10,13 @@ Pemutar media sumber terbuka untuk Android TV. Akses beranda, pencarian, koleksi
 
 - **Navigasi remote** — Tekan Atas dari baris pertama atau tahan Kembali di layar utama untuk menuju menu. Pilih tab dengan Kiri dan Kanan, tekan OK untuk membuka, lalu Bawah untuk kembali ke konten. Tab aktif berwarna hijau kebiruan dan fokus remote berwarna putih.
 - **Beranda sinematik** — Poster, latar lebar, rekomendasi, dan Lanjutkan Menonton. Sidebar mengambang tetap tersedia lewat pengaturan tata letak.
-- **TV dengan RAM 1–2 GB** — Profil memori membatasi cache gambar, pemrosesan paralel, buffer trailer, dan efek blur sesuai perangkat.
+- **TV dengan RAM 1–2 GB** — Profil memori membatasi cache gambar, pemrosesan paralel, buffer trailer, dan efek blur sesuai perangkat. TV kelas 1 GB menjalankan maksimal tiga penyedia dan dua unduhan ekstensi secara paralel. Batas pada kelas 2 GB adalah lima penyedia dan tiga unduhan.
 - **Profil dan koleksi** — Beralih profil, kelola daftar tontonan, dan lanjutkan pemutaran dari posisi terakhir.
 - **CloudStream** — Varian `full` dapat memuat ekstensi penyedia yang kompatibel dari repositori eksternal.
 
 ## Menambahkan ekstensi
 
-1. Buka **Pengaturan → Plugin → Tambah repositori** pada varian `full`.
+1. Pada varian `full`, gunakan mode **Lanjutan**. Buka **Pengaturan → Konten & Penemuan → Plugin → Tambah repositori**.
 2. Masukkan URL HTTPS manifest `repo.json` dengan `pluginLists`, atau URL daftar `plugins.json` secara langsung.
 3. Aktifkan penyedia yang diinginkan dan periksa sumber di halaman pemutaran.
 
