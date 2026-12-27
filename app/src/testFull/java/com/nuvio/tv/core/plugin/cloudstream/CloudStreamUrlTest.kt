@@ -1,5 +1,9 @@
 package com.nuvio.tv.core.plugin.cloudstream
 
+import com.squareup.moshi.Moshi
+import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -14,6 +18,24 @@ class CloudStreamUrlTest {
         assertEquals("https://example.org/demo.cs3", resolveExtensionUrl(list, "/demo.cs3"))
         val absolute = "https://cdn.example.org/demo.cs3?v=1"
         assertEquals(absolute, resolveExtensionUrl(list, absolute))
+    }
+
+    @Test fun resolvesRedirectedManifestAndList() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", "/tv/repo.json"))
+            server.enqueue(MockResponse().setBody("""{"name":"Demo","pluginLists":["lists/plugins.json"]}"""))
+            server.enqueue(MockResponse().setBody("""[{"name":"Demo","internalName":"demo","url":"../files/demo.cs3"}]"""))
+            val parser = ExternalRepoParser(Moshi.Builder().build())
+            val parsed = requireNotNull(parser.tryParse(server.url("/short").toString()))
+            assertEquals(server.url("/tv/files/demo.cs3").toString(), parsed.plugins.single().url)
+            assertEquals("/short", server.takeRequest().path)
+            assertEquals("/tv/repo.json", server.takeRequest().path)
+            assertEquals("/tv/lists/plugins.json", server.takeRequest().path)
+        } finally {
+            server.shutdown()
+        }
     }
 
     @Test fun rejectsInvalidOrDowngradedReferences() {

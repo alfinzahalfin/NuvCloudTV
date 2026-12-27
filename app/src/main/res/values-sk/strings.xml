@@ -379,15 +379,15 @@
     <string name="licenses_attributions_nuvio_title">Nuvio TV</string>
     <string name="licenses_attributions_nuvio_body">Zdrojový kód a licenčné podmienky sú dostupné v repozitári projektu. Licencované pod GNU General Public License v3.0.</string>
     <string name="licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>
-    <string name="licenses_attributions_tmdb_body">Nuvio používa TMDB API pre metadáta filmov a TV, grafiku, trailery, obsadenie, produkčné detaily, kolekcie a odporúčania. Tento produkt používa TMDB API, ale nie je schválený ani certifikovaný TMDB.</string>
+    <string name="licenses_attributions_tmdb_body">NuvCloudTV používa TMDB API pre metadáta filmov a TV, grafiku, trailery, obsadenie, produkčné detaily, kolekcie a odporúčania. Tento produkt používa TMDB API, ale nie je schválený ani certifikovaný TMDB.</string>
     <string name="licenses_attributions_trakt_title">Trakt</string>
-    <string name="licenses_attributions_trakt_body">Nuvio sa pripája k Trakt pre autentifikáciu účtu, históriu sledovania, synchronizáciu postupu, dáta knižnice, hodnotenia, zoznamy a komentáre. Nuvio nie je pridružený k Trakt ani ním schválený.</string>
+    <string name="licenses_attributions_trakt_body">NuvCloudTV sa pripája k Trakt pre autentifikáciu účtu, históriu sledovania, synchronizáciu postupu, dáta knižnice, hodnotenia, zoznamy a komentáre. NuvCloudTV nie je pridružený k Trakt ani ním schválený.</string>
     <string name="licenses_attributions_mdblist_title">MDBList</string>
-    <string name="licenses_attributions_mdblist_body">Nuvio používa MDBList pre hodnotenia a dáta externých poskytovateľov skóre. Nuvio nie je pridružený k MDBList ani ním schválený.</string>
+    <string name="licenses_attributions_mdblist_body">NuvCloudTV používa MDBList pre hodnotenia a dáta externých poskytovateľov skóre. NuvCloudTV nie je pridružený k MDBList ani ním schválený.</string>
     <string name="licenses_attributions_introdb_title">IntroDB</string>
-    <string name="licenses_attributions_introdb_body">Nuvio používa IntroDB API pre komunitou poskytované časové značky intra, rekapitulácie, kreditov a náhľadov používané ovládacími prvkami preskočenia. Nuvio nie je pridružený k IntroDB ani ním schválený.</string>
+    <string name="licenses_attributions_introdb_body">NuvCloudTV používa IntroDB API pre komunitou poskytované časové značky intra, rekapitulácie, kreditov a náhľadov používané ovládacími prvkami preskočenia. NuvCloudTV nie je pridružený k IntroDB ani ním schválený.</string>
     <string name="licenses_attributions_imdb_title">IMDb nekomerčné datasety</string>
-    <string name="licenses_attributions_imdb_body">Nuvio používa IMDb nekomerčné datasety, vrátane title.ratings.tsv.gz, pre hodnotenia IMDb a počty hlasov. Informácie s láskavým dovolením IMDb (https://www.imdb.com). Použité s povolením. Dáta IMDb sú určené pre osobné a nekomerčné použitie podľa podmienok IMDb.</string>
+    <string name="licenses_attributions_imdb_body">NuvCloudTV používa IMDb nekomerčné datasety, vrátane title.ratings.tsv.gz, pre hodnotenia IMDb a počty hlasov. Informácie s láskavým dovolením IMDb (https://www.imdb.com). Použité s povolením. Dáta IMDb sú určené pre osobné a nekomerčné použitie podľa podmienok IMDb.</string>
     <string name="licenses_attributions_exoplayer_title">AndroidX Media3 ExoPlayer 1.8.0</string>
     <string name="licenses_attributions_exoplayer_body">Používaný ako Android engine prehrávania. Licencovaný pod Apache License, Version 2.0.</string>
     <string name="licenses_attributions_libmpv_title">libmpv / libmpv-android</string>
@@ -409,7 +409,7 @@
     <string name="settings_advanced_subtitle">Výkon, navigácia, cache a diagnostika</string>
     <string name="experience_mode_essential">Základná</string>
     <string name="experience_mode_advanced">Pokročilá</string>
-    <string name="experience_mode_choose_title">Vyberte svoju skúsenosť s Nuvio</string>
+    <string name="experience_mode_choose_title">Vyberte svoju skúsenosť s NuvCloudTV</string>
     <string name="experience_mode_choose_subtitle">Začnite jednoducho alebo odomknite každé prispôsobenie. Môžete prepínať kedykoľvek.</string>
     <string name="experience_mode_essential_card_subtitle">Zameraná konfigurácia, doplnky, základy prehrávania, Trakt a nastavenia účtu.</string>
     <string name="experience_mode_advanced_card_subtitle">Úplné nastavenia, ovládanie rozloženia, poradie katalógov, kolekcie, pluginy a diagnostika.</string>
@@ -489,8 +489,8 @@
     <string name="advanced_section_cache">Cache</string>
     <string name="advanced_fast_horizontal_navigation">Rýchla horizontálna navigácia</string>
     <string name="advanced_fast_horizontal_navigation_subtitle">Zvýšiť rýchlosť opakovania D-padu v radoch pri zachovaní obmedzovania opakovania.</string>
-    <string name="advanced_nuvio_focus_scroll">Nuvio rolovanie zamerania</string>
-    <string name="advanced_nuvio_focus_scroll_subtitle">Použiť vlastnú globálnu animáciu rolovania zamerania a polohovanie Nuvio.</string>
+    <string name="advanced_nuvio_focus_scroll">NuvCloudTV rolovanie zamerania</string>
+    <string name="advanced_nuvio_focus_scroll_subtitle">Použiť vlastnú globálnu animáciu rolovania zamerania a polohovanie NuvCloudTV.</string>
     <string name="advanced_memory_only_vertical_scroll">Iba pamäťové vertikálne rolovanie</string>
     <string name="advanced_memory_only_vertical_scroll_subtitle">Preskočiť požiadavky na obrázky z disku a siete počas vertikálneho rolovania domácich radov.</string>
     <string name="advanced_compose_highlighter">Zvýrazňovač Compose</string>
@@ -609,8 +609,8 @@
     <string name="playback_player_ask_desc">Vybrať prehrávač pri každom prehratí</string>
     <string name="playback_player_auto">Automaticky (Najlepšie pre obsah)</string>
     <string name="playback_player_auto_desc">ExoPlayer pre filmy a seriály · MPV pre anime</string>
-    <string name="playback_engine_exoplayer_desc">Najlepšia kompatibilita s aktuálnymi funkciami Nuvio.</string>
-    <string name="playback_engine_mvplayer_desc">Používa libmpv s ovládaním Nuvio OSD. Experimentálne.</string>
+    <string name="playback_engine_exoplayer_desc">Najlepšia kompatibilita s aktuálnymi funkciami NuvCloudTV.</string>
+    <string name="playback_engine_mvplayer_desc">Používa libmpv s ovládaním NuvCloudTV OSD. Experimentálne.</string>
 
     
     <string name="audio_trailer_section">Trailer</string>
@@ -1300,7 +1300,7 @@
     <string name="stream_type_torrent">Torrent</string>
     <string name="stream_type_youtube">YouTube</string>
     <string name="p2p_consent_title">P2P streamovanie</string>
-    <string name="p2p_consent_body">Tento stream používa peer-to-peer (P2P) technológiu. Povolením P2P beriete na vedomie a súhlasíte s tým, že:\n\n\u2022 Vaša IP adresa bude viditeľná pre ostatných účastníkov siete\n\u2022 Ste výhradne zodpovední za obsah, ku ktorému pristupujete\n\u2022 Potvrdzujete, že máte zákonné právo streamovať tento obsah vo vašej jurisdikcii\n\u2022 Nuvio nehostuje, nedistribuuje ani nekontroluje žiadny P2P obsah\n\u2022 Nuvio nenesie žiadnu zodpovednosť za právne dôsledky vyplývajúce z vášho používania P2P streamovania\n\nTúto funkciu používate výhradne na vlastné riziko. P2P je možné kedykoľvek zakázať v Nastaveniach.</string>
+    <string name="p2p_consent_body">Tento stream používa peer-to-peer (P2P) technológiu. Povolením P2P beriete na vedomie a súhlasíte s tým, že:\n\n\u2022 Vaša IP adresa bude viditeľná pre ostatných účastníkov siete\n\u2022 Ste výhradne zodpovední za obsah, ku ktorému pristupujete\n\u2022 Potvrdzujete, že máte zákonné právo streamovať tento obsah vo vašej jurisdikcii\n\u2022 NuvCloudTV nehostuje, nedistribuuje ani nekontroluje žiadny P2P obsah\n\u2022 NuvCloudTV nenesie žiadnu zodpovednosť za právne dôsledky vyplývajúce z vášho používania P2P streamovania\n\nTúto funkciu používate výhradne na vlastné riziko. P2P je možné kedykoľvek zakázať v Nastaveniach.</string>
     <string name="p2p_consent_enable">Povoliť P2P</string>
     <string name="p2p_consent_cancel">Zrušiť</string>
     <string name="settings_p2p_title">P2P streamovanie</string>
@@ -2096,7 +2096,7 @@
     <string name="collections_editor_tmdb_list_helper">Príklad: https://www.themoviedb.org/list/8504994 alebo 8504994.</string>
     <string name="collections_editor_tmdb_person_id">ID osoby</string>
     <string name="collections_editor_tmdb_person_helper">Príklad: https://www.themoviedb.org/person/31-tom-hanks alebo 31.</string>
-    <string name="collections_editor_tmdb_title_helper">Zobrazí sa ako názov riadku/karty. Ak zostane prázdne, Nuvio ho vytvorí zo zdroja.</string>
+    <string name="collections_editor_tmdb_title_helper">Zobrazí sa ako názov riadku/karty. Ak zostane prázdne, NuvCloudTV ho vytvorí zo zdroja.</string>
     <string name="collections_editor_tmdb_quick_genres">Rýchle žánre</string>
     <string name="collections_editor_tmdb_quick_languages">Rýchle jazyky</string>
     <string name="collections_editor_tmdb_quick_countries">Rýchle krajiny</string>
@@ -3478,7 +3478,7 @@
     <string name="autoplay_fallback_next_source_blocked_by_engine_switch">Ak to chcete použiť, vypnite automatické prepínanie enginu pri chybe spustenia.</string>
     <string name="player_error_source_startup_timeout">Zdroj sa nespustil do %1$d sekúnd.</string>
     <string name="playback_release_decoder_on_background">Uvoľniť dekodér na pozadí</string>
-    <string name="playback_release_decoder_on_background_sub">Uvoľniť video dekodér, keď sa Nuvio presunie na pozadie. Zapnite, ak prehrávanie zlyhá s chybou dekodéra po návrate do aplikácie. Prehrávač sa po návrate znova načítava, a to aj po šetriči obrazovky.</string>
+    <string name="playback_release_decoder_on_background_sub">Uvoľniť video dekodér, keď sa NuvCloudTV presunie na pozadie. Zapnite, ak prehrávanie zlyhá s chybou dekodéra po návrate do aplikácie. Prehrávač sa po návrate znova načítava, a to aj po šetriči obrazovky.</string>
     <string name="playback_chapter_title_title">Zobrazovať názov kapitoly</string>
     <string name="playback_chapter_title_sub">Zobrazovať názov aktuálnej kapitoly nad časovou osou.</string>
     <string name="sub_appearance">Vzhľad titulkov</string>
@@ -3525,7 +3525,7 @@
     <string name="about_update_optimize_install_subtitle">Rýchlejšie prvé spustenie po aktualizácii, ale aplikácia sa počas inštalácie na približne minútu zatvorí. Vypnite, ak chcete radšej použiť inštalačnú obrazovku systému Android</string>
     <string name="sub_outline_width">Šírka obrysu</string>
     <string name="addon_tracking_consent_title">Doplnok na sledovanie</string>
-    <string name="addon_tracking_consent_body">%1$s je doplnok na sledovanie. Nuvio mu bude odosielať vašu aktivitu: čo prehrávate, pozastavíte a zastavíte s pozíciou prehrávania, čo pridáte do knižnice alebo z nej odstránite, a čo označíte ako pozreté alebo nepozreté. Tieto údaje opúšťajú Nuvio a spracúva ich vývojár doplnku a služba, ku ktorej sa pripája.</string>
+    <string name="addon_tracking_consent_body">%1$s je doplnok na sledovanie. NuvCloudTV mu bude odosielať vašu aktivitu: čo prehrávate, pozastavíte a zastavíte s pozíciou prehrávania, čo pridáte do knižnice alebo z nej odstránite, a čo označíte ako pozreté alebo nepozreté. Tieto údaje opúšťajú NuvCloudTV a spracúva ich vývojár doplnku a služba, ku ktorej sa pripája.</string>
     <string name="addon_tracking_consent_checkbox">Súhlasím so zdieľaním aktivity sledovania a knižnice s týmto doplnkom</string>
     <string name="addon_tracking_consent_checked">Začiarknuté</string>
     <string name="addon_tracking_consent_unchecked">Nezačiarknuté</string>

@@ -16,6 +16,8 @@ class DeviceMemoryProfileTest {
             isLowRamDeviceFlag = false
         )
         assertEquals(DeviceMemoryProfile.Tier.ULTRA_LOW, profile.tier)
+        assertEquals(3, profile.tier.providerLimit)
+        assertEquals(2, profile.tier.extensionDownloadLimit)
         assertTrue(profile.isUltraLowRam)
         assertTrue(profile.isLowRam)
         assertFalse(profile.allowLiveBlur)
@@ -38,6 +40,8 @@ class DeviceMemoryProfileTest {
             isLowRamDeviceFlag = false
         )
         assertEquals(DeviceMemoryProfile.Tier.LOW, profile.tier)
+        assertEquals(5, profile.tier.providerLimit)
+        assertEquals(3, profile.tier.extensionDownloadLimit)
         assertFalse(profile.isUltraLowRam)
         assertTrue(profile.isLowRam)
         assertFalse(profile.allowLiveBlur)
@@ -57,6 +61,8 @@ class DeviceMemoryProfileTest {
             isLowRamDeviceFlag = true
         )
         assertEquals(DeviceMemoryProfile.Tier.ULTRA_LOW, profile.tier)
+        assertEquals(3, profile.tier.providerLimit)
+        assertEquals(2, profile.tier.extensionDownloadLimit)
         assertTrue(profile.isLowRam)
         assertFalse(profile.allowLiveBlur)
     }
@@ -68,6 +74,8 @@ class DeviceMemoryProfileTest {
             isLowRamDeviceFlag = false
         )
         assertEquals(DeviceMemoryProfile.Tier.MID, profile.tier)
+        assertEquals(8, profile.tier.providerLimit)
+        assertEquals(6, profile.tier.extensionDownloadLimit)
         assertFalse(profile.isLowRam)
         assertTrue(profile.allowLiveBlur)
         assertEquals(64, profile.trailerTargetBufferMb)

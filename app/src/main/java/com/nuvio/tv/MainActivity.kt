@@ -1675,7 +1675,7 @@ private fun CloudNavigation(
                 NuvioNavHost(
                     navController = navController,
                     startDestination = startDestination,
-                    hideBuiltInHeaders = true,
+                    hideBuiltInHeaders = false,
                     discoverIsRoot = Screen.Discover.route in rootRoutes
                 )
             }

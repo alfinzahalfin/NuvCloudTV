@@ -21,15 +21,15 @@ object DeviceMemoryProfile {
 
     private const val MB = 1024L * 1024L
 
-    enum class Tier {
+    enum class Tier(val providerLimit: Int, val extensionDownloadLimit: Int) {
         /** 1 GB RAM class TV sticks / boxes (or low-RAM flagged devices ≤ 1.45 GiB). */
-        ULTRA_LOW,
+        ULTRA_LOW(3, 2),
         /** 1.5–2 GB RAM class TVs and budget streaming sticks. */
-        LOW,
+        LOW(5, 3),
         /** 3 GB RAM class devices (e.g., Shield Tube). */
-        MID,
+        MID(8, 6),
         /** 4 GB+ RAM devices or unknown RAM fallback. */
-        STANDARD
+        STANDARD(10, 10)
     }
 
     data class Snapshot(
