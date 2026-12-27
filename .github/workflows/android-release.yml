@@ -159,7 +159,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: nuviotv-${{ steps.release.outputs.version }}-${{ inputs.mode }}-release-notes
+          name: nuvcloudtv-${{ steps.release.outputs.version }}-${{ inputs.mode }}-release-notes
           path: |
             release-notes.md
             release-note-quality.md
@@ -231,7 +231,7 @@ jobs:
         if: inputs.mode != 'dry-run'
         uses: actions/upload-artifact@v6
         with:
-          name: nuviotv-${{ steps.release.outputs.version }}-full-release
+          name: nuvcloudtv-${{ steps.release.outputs.version }}-full-release
           path: app/build/outputs/apk/full/release/*.apk
           if-no-files-found: error
 
