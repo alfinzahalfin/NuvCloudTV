@@ -35,7 +35,7 @@ Di TV kelas 1 GB, aplikasi membatasi pencarian sumber ke tiga penyedia dan unduh
 ## Memasang APK Compact
 
 1. Masuk ke GitHub dan buka [NuvCloudTV Compact](https://github.com/alfinzahalfin/NuvCloudTV/actions/workflows/nuvcloud-compact.yml). Pilih build terbaru yang berhasil dan masih memiliki artefak.
-2. Di **Artifacts**, unduh `NuvCloudTV-ARM-test` dan ekstrak ZIP.
+2. Di **Artifacts**, pilih `NuvCloudTV-ARM-test` untuk fitur lengkap atau `NuvCloudTV-ARM-small-test` untuk ukuran lebih kecil, lalu ekstrak ZIP. Paket kecil menghilangkan pengenal suara untuk sinkronisasi subtitle berbasis audio. Pengaturan waktu manual dan SRT kedua tetap tersedia.
 3. Pasang satu APK sesuai arsitektur sistem Android TV Anda.
 
 | Sistem Android TV | APK |
@@ -87,7 +87,7 @@ python3 native/usenet/scripts/check_prebuilts.py
 CI_USE_DEBUG_SIGNING=true ./gradlew -PcompactTv=true :app:assembleFullRelease
 ```
 
-APK berada di `app/build/outputs/apk/full/release/`. Hapus `-PcompactTv=true` untuk membangun seluruh pilihan bahasa, x86, dan APK universal. Untuk distribusi, gunakan kunci rilis sendiri secara konsisten.
+APK berada di `app/build/outputs/apk/full/release/`. Tambahkan `-PomitSpeechSync=true` untuk paket kecil. Hapus `-PcompactTv=true` untuk membangun seluruh pilihan bahasa, x86, dan APK universal. Untuk distribusi, gunakan kunci rilis sendiri secara konsisten.
 
 ## Asal proyek dan lisensi
 

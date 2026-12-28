@@ -113,6 +113,7 @@ fun truthy(value: String?): Boolean {
         value.equals("yes", ignoreCase = true)
 }
 
+val omitSpeechSync = providers.gradleProperty("omitSpeechSync").map { it.toBoolean() }.orElse(false).get()
 val compactTv = providers.gradleProperty("compactTv").map { it.toBoolean() }.orElse(false).get()
 val buildingAppBundle = gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }
 val useDebugReleaseSigning = env("CI_USE_DEBUG_SIGNING").equals("true", ignoreCase = true)
@@ -138,6 +139,7 @@ android {
     defaultConfig {
         manifestPlaceholders["appLocaleConfig"] = if (compactTv) "@xml/locale_config_compact" else "@xml/locale_config"
         buildConfigField("boolean", "COMPACT_TV", compactTv.toString())
+        buildConfigField("boolean", "SPEECH_SYNC", (!omitSpeechSync).toString())
         if (compactTv) {
             // Optional bilingual build for Indonesian TVs. Android uses "in" for Bahasa Indonesia.
             resourceConfigurations += listOf("en", "in")
@@ -354,6 +356,9 @@ android {
             keepDebugSymbols += "**/libnuvio_usenet.so"
             // Audio Sync uses the JNI API; these unused native APIs duplicate runtime code.
             excludes += listOf("lib/*/libsherpa-onnx-c-api.so", "lib/*/libsherpa-onnx-cxx-api.so")
+            if (omitSpeechSync) {
+                excludes += listOf("lib/*/libonnxruntime.so", "lib/*/libsherpa-onnx-jni.so")
+            }
             // Keep one consistent native set across dependencies.
             pickFirsts += listOf(
                 "lib/*/libc++_shared.so",
