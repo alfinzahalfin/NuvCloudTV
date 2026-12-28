@@ -78,6 +78,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
@@ -1661,10 +1662,17 @@ private fun CloudNavigation(
             Box(
                 Modifier.fillMaxWidth().height(56.dp).zIndex(2f)
                     .graphicsLayer { alpha = reveal; translationY = (reveal - 1f) * size.height }
-                    .background(Brush.verticalGradient(listOf(Color(0xFF111E33), NuvioTheme.colors.Background)))
+                    .background(Brush.verticalGradient(listOf(NuvioTheme.colors.BackgroundElevated, NuvioTheme.colors.Background)))
                     .padding(horizontal = 18.dp),
                 contentAlignment = Alignment.Center
             ) {
+                if (com.nuvio.tv.core.runtime.DeviceMemoryProfile.allowLiveBlur &&
+                    NuvioTheme.currentTheme != AppTheme.OBSIDIAN) {
+                    // Blur the accent behind the controls, leaving labels and D-pad focus sharp.
+                    Box(Modifier.fillMaxWidth(0.62f).height(50.dp).blur(16.dp)
+                        .background(Brush.horizontalGradient(listOf(Color.Transparent,
+                            NuvioTheme.palette.secondary.copy(alpha = 0.34f), Color.Transparent)), capsule))
+                }
                 Row(
                     Modifier.padding(horizontal = 76.dp).widthIn(max = 720.dp)
                         .clip(capsule)

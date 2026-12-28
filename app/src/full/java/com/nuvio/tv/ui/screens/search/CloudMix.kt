@@ -57,14 +57,19 @@ internal fun CloudMix(model: CloudBrowserModel, prefs: SharedPreferences, source
         val limit = if (DeviceMemoryProfile.isLowRam) 1 else 3
         val gate = Semaphore(limit)
         val pages = mutableListOf<List<Match>>()
+        results = null
+        val loadGate = Semaphore(1)
         done = 0
         failed = 0
         selected.map { item -> async {
             gate.withPermit {
-                val apis = providerCall {
-                    model.loader.ensureExtractorsLoaded(listOf(item.id))
-                    model.loader.loadExtension(item.id)
-                }.orEmpty()
+                // Provider registration mutates the shared CloudStream registry.
+                val apis = loadGate.withPermit {
+                    providerCall {
+                        model.loader.ensureExtractorsLoaded(listOf(item.id))
+                        model.loader.loadExtension(item.id)
+                    }.orEmpty()
+                }
                 var ok = false
                 for (api in apis) {
                     val page = providerCall { withTimeoutOrNull(16000) { browseCloud(api, query, 0, 1) } }

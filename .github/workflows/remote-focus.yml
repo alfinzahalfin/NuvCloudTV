@@ -70,3 +70,7 @@ jobs:
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
           ./gradlew -Pdebuggable=true --max-workers=2 :app:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.nuvio.tv.ui.components.RemoteTextFieldTest
+      - name: Report failed navigation step
+        if: failure()
+        run: |
+          find app/build/outputs/androidTest-results -name '*.xml' -exec grep -A20 '<failure' {} + | head -60

@@ -139,7 +139,7 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
     }
     if (mix) CloudMix(model, prefs, sources, "", id, { mix = false }, onPlay)
     if (picker) {
-        ProviderDrawer(sources, repos.associate { it.id to it.name }, source, ordinary, id, model,
+        ProviderDrawer(sources, repos.associate { it.id to it.name }, source, ordinary, id, model, prefs,
             onDismiss = { picker = false }, onManage = { picker = false; onManage() }, onSelect = ::select)
     }
 }
@@ -156,8 +156,9 @@ private fun ProviderLogo(item: ScraperInfo?) {
 
 @Composable
 private fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, String>, current: ScraperInfo?,
-    ordinary: String, id: Boolean, model: CloudBrowserModel, onDismiss: () -> Unit, onManage: () -> Unit,
+    ordinary: String, id: Boolean, model: CloudBrowserModel, prefs: android.content.SharedPreferences, onDismiss: () -> Unit, onManage: () -> Unit,
     onSelect: (String, Int) -> Unit) {
+    val pins = prefs.getStringSet("pins", emptySet()).orEmpty()
     var chosen by remember { mutableStateOf<ScraperInfo?>(null) }
     var names by remember(chosen) { mutableStateOf<List<String>?>(null) }
     val selection = chosen
@@ -210,8 +211,8 @@ private fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, String
                             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             ProviderLogo(item)
                             Column(Modifier.weight(1f)) {
-                                Text(item?.name ?: ordinary, color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                if (item != null) Text(listOfNotNull(repos[item.repositoryId], item.contentLanguage.firstOrNull())
+                                Text(if (item != null && item.id in pins) "★  ${item.name}" else item?.name ?: ordinary, color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                if (item != null) Text(listOfNotNull(prefs.health(item.id), repos[item.repositoryId], item.contentLanguage.firstOrNull())
                                     .joinToString("  ·  "), color = if (focus) Color.DarkGray else secondary, maxLines = 1, fontSize = 11.sp)
                             }
                             Text(if (active) "✓" else "›", color = if (focus) Color.Black else ice)

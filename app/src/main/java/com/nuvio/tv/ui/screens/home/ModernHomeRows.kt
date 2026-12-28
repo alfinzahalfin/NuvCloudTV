@@ -1564,7 +1564,7 @@ private fun ModernCarouselCard(
             if (rank != null) {
                 Text(
                     text = rank.toString(), color = Color.White, fontWeight = FontWeight.Black,
-                    fontSize = 24.sp,
+                    fontSize = 30.sp,
                     modifier = Modifier.align(Alignment.TopStart).padding(5.dp)
                         .background(Color(0xCB08101E), RoundedCornerShape(9.dp))
                         .padding(horizontal = 8.dp, vertical = 2.dp).zIndex(2f)

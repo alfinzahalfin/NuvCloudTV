@@ -6,7 +6,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.Key
+import android.view.KeyEvent
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -30,23 +31,33 @@ class RemoteTextFieldTest {
                 Box(Modifier.size(56.dp).testTag("below").focusable())
             }
         }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP)
         compose.runOnIdle { start.requestFocus() }
-        fun press(tag: String, key: Key) {
-            compose.onNodeWithTag(tag).assertIsFocused().performKeyInput { pressKey(key) }
+        fun press(tag: String, key: Int) {
+            try {
+                compose.onNodeWithTag(tag).assertIsFocused()
+            } catch (failure: AssertionError) {
+                throw AssertionError("Expected focus on $tag before ${KeyEvent.keyCodeToString(key)}", failure)
+            }
+            instrumentation.sendKeyDownUpSync(key)
             compose.waitForIdle()
         }
-        press("above", Key.DirectionDown)
+        press("above", KeyEvent.KEYCODE_DPAD_DOWN)
         compose.onNode(hasSetTextAction()).assertDoesNotExist()
-        press("field", Key.DirectionDown)
-        press("below", Key.DirectionUp)
-        press("field", Key.DirectionRight)
-        press("right", Key.DirectionLeft)
-        press("field", Key.DirectionCenter)
+        press("field", KeyEvent.KEYCODE_DPAD_DOWN)
+        press("below", KeyEvent.KEYCODE_DPAD_UP)
+        press("field", KeyEvent.KEYCODE_DPAD_RIGHT)
+        press("right", KeyEvent.KEYCODE_DPAD_LEFT)
+        press("field", KeyEvent.KEYCODE_DPAD_CENTER)
+        compose.waitUntil(5000) { compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().size == 1 }
         compose.onNode(hasSetTextAction()).performTextInput("0751")
         compose.onNode(hasSetTextAction()).performImeAction()
         compose.waitForIdle()
+        compose.waitUntil(5000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("0751").assertIsDisplayed()
-        press("field", Key.DirectionCenter)
+        press("field", KeyEvent.KEYCODE_DPAD_CENTER)
+        compose.waitUntil(5000) { compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().size == 1 }
         compose.onNode(hasSetTextAction()).assertIsFocused()
     }
 }
