@@ -71,7 +71,7 @@ fun rememberArtworkBackedFocusGlow(
     }
 }
 
-private fun sampleCoverGlow(bitmap: Bitmap): Color? {
+internal fun sampleCoverGlow(bitmap: Bitmap): Color? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || bitmap.config != Bitmap.Config.HARDWARE) {
         return sampledGlowColor(bitmap)
     }

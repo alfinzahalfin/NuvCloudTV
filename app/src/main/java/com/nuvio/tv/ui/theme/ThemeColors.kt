@@ -101,6 +101,30 @@ object ThemeColors {
         playerOverlay = Color(0xCC040406)
     )
 
+    val Midnight = White.copy(
+        background = Color(0xFF070E1B), backgroundElevated = Color(0xFF101C30),
+        backgroundCard = Color(0xFF162439), focusBackground = Color(0xFF28405A),
+        focusRingGradient = listOf(Color.White, Color(0xFF8CEBFF))
+    )
+    val Obsidian = White.copy(
+        background = Color.Black, backgroundElevated = Color(0xFF090909),
+        backgroundCard = Color(0xFF141414), panel = Color(0xFF0D0D0D), menu = Color(0xFF101010)
+    )
+    val Aurora = Midnight.copy(
+        secondary = Color(0xFF7BE6FF), secondaryVariant = Color(0xFFBCA2FF),
+        accentGradient = listOf(Color(0xFF7BE6FF), Color(0xFFBCA2FF)),
+        focusRingGradient = listOf(Color(0xFF74EEFF), Color(0xFFBD9EFF)),
+        background = Color(0xFF100D20), backgroundCard = Color(0xFF261D3A)
+    )
+    val Frost = White.copy(
+        background = Color(0xFF151E29), backgroundElevated = Color(0xFF263340),
+        backgroundCard = Color(0xFF344455), focusBackground = Color(0xFF43576B),
+        secondary = Color(0xFFE1F6FF), accentGradient = listOf(Color.White, Color(0xFFB9E8FC))
+    )
+    val Dynamic = Midnight.copy(
+        secondary = Color(0xFF82F4F2), accentGradient = listOf(Color(0xFF82F4F2), Color.White)
+    )
+
     fun getColorPalette(
         theme: AppTheme,
         customColors: CustomThemeColors = CustomThemeColors.Default
@@ -119,6 +143,11 @@ object ThemeColors {
             AppTheme.AMBER -> Amber
             AppTheme.ROSE -> Rose
             AppTheme.WHITE -> White
+            AppTheme.MIDNIGHT -> Midnight
+            AppTheme.OBSIDIAN -> Obsidian
+            AppTheme.AURORA -> Aurora
+            AppTheme.FROST -> Frost
+            AppTheme.DYNAMIC -> Dynamic
         }
     }
 }

@@ -13,10 +13,11 @@ Pemutar media sumber terbuka untuk Android TV dengan menu horizontal, navigasi r
 | Fitur | Kegunaan |
 | --- | --- |
 | Menu atas | Akses Beranda, Pencarian, Pustaka, dan Pengaturan. Penemuan dan Kalender bisa ditampilkan sesuai preferensi. |
-| Beranda sinematik | Jelajahi poster, latar lebar, rekomendasi, trailer, dan baris Lanjutkan Menonton. Sidebar mengambang tersedia sebagai pilihan. |
+| Beranda sinematik | Jelajahi poster, latar lebar, rekomendasi, trailer, dan baris Lanjutkan Menonton. Menu menghilang saat Anda turun ke baris berikutnya. Baris populer yang didukung menampilkan peringkat 1–10. |
+| Personalisasi | Pilih Midnight, Obsidian, Aurora, Frost, Emerald, atau Dynamic. Warna latar beranda mengikuti gambar pada TV yang mendukungnya. |
 | Profil dan pustaka | Beralih profil, kelola koleksi, dan lanjutkan pemutaran dari posisi terakhir. |
 | Sumber media | Hubungkan server media, tambahkan add-on, atau gunakan ekstensi CloudStream yang kompatibel pada varian `full`. |
-| Pemutaran | Pilih trek audio dan subtitle. Gunakan pemutar internal atau pemutar eksternal yang kompatibel. |
+| Pemutaran | Pilih trek audio dan subtitle. Pada TV yang mendukungnya, pemutar internal menampilkan cuplikan adegan yang baru ditonton saat Anda memundurkan video. |
 | TV dengan RAM terbatas | Aplikasi menyesuaikan cache gambar, pemrosesan poster, buffer trailer, dan efek blur. |
 
 Di TV kelas 1 GB, aplikasi membatasi pencarian sumber ke tiga penyedia dan unduhan ekstensi ke dua berkas sekaligus. Pada kelas 2 GB, batasnya lima penyedia dan tiga unduhan.
@@ -49,7 +50,7 @@ Build Compact mengambil konfigurasi klien publik dari [server resmi Nuvio](https
 1. Pada varian `full`, gunakan mode **Lanjutan**. Buka **Pengaturan → Konten & Penemuan → Plugin → Tambah repositori**.
 2. Masukkan URL HTTPS manifest `repo.json` dengan `pluginLists`, atau URL daftar `plugins.json` secara langsung.
 3. Aktifkan plugin dan penyedia di pengaturan. Anda juga dapat memasukkan satu kode singkat per repositori. Pertahankan angka nol di awal.
-4. Buka **Pencarian → CloudStream → Pilih provider**. Pilih ekstensi lalu salah satu provider jika ekstensi mendaftarkan lebih dari satu. Pilihan disimpan per profil.
+4. Buka **Pencarian → CloudStream → Pilih provider**. Cari nama ekstensi atau repositori, lalu pilih ekstensi dan salah satu provider jika ekstensi mendaftarkan lebih dari satu. Pilihan disimpan per profil.
 5. Kosongkan kata kunci untuk melihat kategori provider jika tersedia. Ketik judul untuk mencari langsung. Pilih poster, episode, lalu sumber pemutaran. Pilih **Katalog biasa** untuk kembali ke pencarian add-on.
 
 Sebagian plugin hanya menemukan tautan dari ID film dan tidak menawarkan katalog atau pencarian judul. Untuk plugin seperti ini, buka detail film dari katalog biasa lalu pilih sumber pemutaran.

@@ -227,6 +227,7 @@ private fun ModernContinueWatchingRowItem(
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun ModernCatalogRowItem(
+    rank: Int?,
     item: ModernCarouselItem,
     payload: ModernPayload,
     rowKey: String,
@@ -407,6 +408,7 @@ private fun ModernCatalogRowItem(
     }
 
     ModernCarouselCard(
+        rank = rank,
         item = item,
         useLandscapeOverlayTreatment = useLandscapePosters,
         alwaysShowLandscapeClearlogo = alwaysShowLandscapeClearlogo,
@@ -1036,6 +1038,7 @@ internal fun ModernRowSection(
                             }
                             val placeholderFocusBlock = isPlaceholder && index > 0
                             ModernCatalogRowItem(
+                                rank = if (index < 10 && !isPlaceholder && isRankedCatalog(row.title)) index + 1 else null,
                                 item = item,
                                 payload = payload,
                                 rowKey = row.key,
@@ -1092,6 +1095,7 @@ internal fun ModernRowSection(
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun ModernCarouselCard(
+    rank: Int?,
     item: ModernCarouselItem,
     useLandscapeOverlayTreatment: Boolean,
     alwaysShowLandscapeClearlogo: Boolean = false,
@@ -1557,6 +1561,15 @@ private fun ModernCarouselCard(
                 )
             }
 
+            if (rank != null) {
+                Text(
+                    text = rank.toString(), color = Color.White, fontWeight = FontWeight.Black,
+                    fontSize = 24.sp,
+                    modifier = Modifier.align(Alignment.TopStart).padding(5.dp)
+                        .background(Color(0xCB08101E), RoundedCornerShape(9.dp))
+                        .padding(horizontal = 8.dp, vertical = 2.dp).zIndex(2f)
+                )
+            }
             if (isWatched) {
                 WatchedMarker(
                     modifier = Modifier
@@ -1634,6 +1647,11 @@ private fun ModernCarouselCard(
  * the Expanded Card collapse and re-expand (and restart trailers) while the menu
  * was opening (#2574).
  */
+private fun isRankedCatalog(title: String): Boolean {
+    val name = title.trim().lowercase()
+    return name.startsWith("top 10") || name.contains("trending") || name.contains("sedang tren")
+}
+
 private fun shouldResetBackdropTimer(key: Key): Boolean {
     return when (key) {
         Key.DirectionUp,

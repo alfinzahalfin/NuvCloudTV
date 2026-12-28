@@ -159,6 +159,7 @@ fun ModernHomeContent(
     val fullScreenBackdrop = uiState.modernHeroFullScreenBackdropEnabled
     val trailerPlaybackTarget = uiState.focusedPosterBackdropTrailerPlaybackTarget
     val effectiveAutoplayEnabled =
+        !com.nuvio.tv.core.runtime.DeviceMemoryProfile.isUltraLowRam &&
         uiState.focusedPosterBackdropTrailerEnabled &&
             (useLandscapePosters || uiState.focusedPosterBackdropExpandEnabled)
     val landscapeExpandedCardMode =
@@ -252,6 +253,18 @@ fun ModernHomeContent(
         }
     }
     val activeRowKey = remember { mutableStateOf<String?>(null) }
+    val menuHidden = com.nuvio.tv.LocalCloudMenuHidden.current
+    val topRow = carouselRows.list.firstOrNull()?.key
+    androidx.compose.runtime.DisposableEffect(menuHidden) {
+        onDispose { menuHidden?.value = false }
+    }
+    LaunchedEffect(menuHidden, topRow) {
+        if (menuHidden != null) {
+            snapshotFlow { activeRowKey.value }.collect { row ->
+                menuHidden.value = row != null && topRow != null && row != topRow
+            }
+        }
+    }
     val activeItemIndex = remember { mutableIntStateOf(0) }
     var initialAutoSelectedKey by remember { mutableStateOf<String?>(null) }
     val pendingRowFocusKey = remember { mutableStateOf<String?>(null) }
@@ -939,7 +952,7 @@ fun ModernHomeContent(
                         heroBackdrop = heroBackdrop,
                         preview = preview,
                         enrichmentActive = enrichmentActive,
-                        shouldPlayTrailer = shouldPlayHeroTrailerState.value,
+                        shouldPlayTrailer = !com.nuvio.tv.core.runtime.DeviceMemoryProfile.isUltraLowRam && shouldPlayHeroTrailerState.value,
                         trailerFirstFrameRendered = heroTrailerFirstFrameRendered,
                         trailerUrl = heroMediaUrl,
                         trailerAudioUrl = heroMediaAudioUrl,

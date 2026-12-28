@@ -3661,4 +3661,7 @@
     </plurals>
     <string name="cloudstream_repository_help">Enter a CloudStream repo.json or plugins.json URL. Extensions run code in the app. Only add trusted sources.</string>
     <string name="qr_login_missing_config">TV login is unavailable in this build. Install a NuvCloudTV build with official login configured.</string>
+    <string name="cloud_morning">Good morning</string>
+    <string name="cloud_afternoon">Good afternoon</string>
+    <string name="cloud_evening">Good evening</string>
 </resources>

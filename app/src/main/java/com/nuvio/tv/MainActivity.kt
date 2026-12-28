@@ -78,6 +78,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -1352,6 +1356,7 @@ open class MainActivity : ComponentActivity() {
                                         drawerItems = drawerItems,
                                         selectedDrawerRoute = selectedDrawerRoute,
                                         activeProfileName = activeProfile?.name ?: "",
+                                        avatarUrl = activeProfileAvatarImageUrl,
                                         showProfileSelector = profiles.size > 1,
                                         onSwitchProfile = handleSwitchProfile,
                                         onNavigate = { optimisticRoute = it },
@@ -1590,6 +1595,7 @@ private fun SidebarFocusRecoveryEffect(
     }
 }
 
+val LocalCloudMenuHidden = compositionLocalOf<MutableState<Boolean>?> { null }
 val LocalTopBarHeight = compositionLocalOf { 0.dp }
 val LocalTopTab = compositionLocalOf { FocusRequester.Default }
 
@@ -1603,6 +1609,7 @@ private fun CloudNavigation(
     drawerItems: List<DrawerItem>,
     selectedDrawerRoute: String?,
     activeProfileName: String,
+    avatarUrl: String?,
     showProfileSelector: Boolean,
     onSwitchProfile: () -> Unit,
     onNavigate: (String) -> Unit,
@@ -1614,7 +1621,10 @@ private fun CloudNavigation(
     val content = remember { FocusRequester() }
     val focus = LocalFocusManager.current
     var inBar by remember { mutableStateOf(false) }
-    val barHeight = if (visible) 56.dp else 0.dp
+    val menuHidden = remember(currentRoute) { mutableStateOf(false) }
+    val collapsed = visible && currentRoute == Screen.Home.route && menuHidden.value && !inBar
+    val barHeight = if (visible && !collapsed) 56.dp else 0.dp
+    val reveal by animateFloatAsState(if (collapsed) 0f else 1f, tween(180), label = "menuReveal")
     fun enterContent() {
         if (!runCatching { content.requestFocus() }.getOrDefault(false)) {
             focus.moveFocus(FocusDirection.Down)
@@ -1622,7 +1632,7 @@ private fun CloudNavigation(
     }
 
     BackHandler(enabled = visible && !inBar) { currentTab.requestFocus() }
-    Column(Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+    Box(Modifier.fillMaxSize().onPreviewKeyEvent { event ->
         if (visible && !inBar && event.key == Key.Back &&
             event.type == KeyEventType.KeyDown && event.nativeKeyEvent.isLongPress
         ) {
@@ -1636,17 +1646,33 @@ private fun CloudNavigation(
             val ordered = remember(drawerItems) {
                 drawerItems.sortedBy { it.route == Screen.Search.route }
             }
+            val tabBounds = remember { androidx.compose.runtime.mutableStateMapOf<String, Pair<Float, Float>>() }
+            var focusedRoute by remember { mutableStateOf<String?>(null) }
+            val bounds = tabBounds[if (inBar) focusedRoute.orEmpty() else selectedDrawerRoute.orEmpty()]
+            val left by animateFloatAsState(bounds?.first ?: 0f, tween(160), label = "menuLeft")
+            val width by animateFloatAsState(bounds?.second ?: 0f, tween(160), label = "menuWidth")
             Box(
-                Modifier.fillMaxWidth().height(barHeight)
+                Modifier.fillMaxWidth().height(56.dp).zIndex(2f)
+                    .graphicsLayer { alpha = reveal; translationY = (reveal - 1f) * size.height }
                     .background(Brush.verticalGradient(listOf(Color(0xFF141A26), NuvioTheme.colors.Background)))
                     .padding(horizontal = 18.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(
-                    Modifier.widthIn(max = 760.dp)
+                    Modifier.padding(horizontal = 76.dp).widthIn(max = 720.dp)
                         .clip(capsule)
                         .background(Brush.verticalGradient(listOf(Color(0xFF30343E), Color(0xFF1B1E26))))
                         .border(1.dp, Color.White.copy(alpha = 0.12f), capsule)
+                        .drawBehind {
+                            if (bounds != null && width > 0f) {
+                                val inset = 3.dp.toPx()
+                                drawRoundRect(
+                                    Color(0xFFF4F5FA), androidx.compose.ui.geometry.Offset(left, inset),
+                                    androidx.compose.ui.geometry.Size(width, size.height - inset * 2),
+                                    androidx.compose.ui.geometry.CornerRadius(size.height / 2)
+                                )
+                            }
+                        }
                         .padding(3.dp)
                         .onFocusChanged { inBar = it.hasFocus }
                         .onPreviewKeyEvent { event ->
@@ -1673,24 +1699,35 @@ private fun CloudNavigation(
                             barFocused = inBar,
                             icon = icon,
                             modifier = slot.focusRequester(tabs.getValue(item.route))
+                                .onGloballyPositioned { coords ->
+                                    tabBounds[item.route] = coords.positionInParent().x to coords.size.width.toFloat()
+                                }
+                                .onFocusChanged { if (it.isFocused) focusedRoute = item.route }
                         ) {
                             navigateToDrawerRoute(navController, currentRoute, item.route)
                             if (active) enterContent() else onNavigate(item.route)
                         }
                     }
-                    if (showProfileSelector) {
-                        CloudTab(
-                            label = if (activeProfileName.isBlank()) stringResource(R.string.profile_title) else activeProfileName,
-                            active = false,
-                            barFocused = inBar,
-                            modifier = Modifier.weight(1f, fill = false),
-                            onClick = onSwitchProfile
-                        )
-                    }
+                }
+                CloudStatus(Modifier.align(Alignment.CenterStart))
+                var avatarFocused by remember { mutableStateOf(false) }
+                val profileTitle = activeProfileName.ifBlank { "TV" }
+                Box(Modifier.align(Alignment.CenterEnd).size(34.dp).clip(RoundedCornerShape(50))
+                    .background(Color(0xFF245078))
+                    .border(if (avatarFocused) 3.dp else 1.dp, if (avatarFocused) Color.White else Color(0x55FFFFFF), RoundedCornerShape(50))
+                    .onFocusChanged { avatarFocused = it.isFocused }
+                    .then(if (showProfileSelector) Modifier.clickable(onClick = onSwitchProfile) else Modifier),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(profileTitle.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold)
+                    if (!avatarUrl.isNullOrBlank()) coil3.compose.AsyncImage(
+                        model = avatarUrl, contentDescription = profileTitle,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize()
+                    )
                 }
             }
         }
-        Box(Modifier.weight(1f).fillMaxWidth().focusProperties {
+        Box(Modifier.fillMaxSize().padding(top = barHeight).focusProperties {
             onExit = {
                 if (visible && requestedFocusDirection == FocusDirection.Up) currentTab.requestFocus()
             }
@@ -1698,6 +1735,7 @@ private fun CloudNavigation(
             CompositionLocalProvider(
                 LocalSidebarExpanded provides (visible && inBar),
                 LocalTopBarHeight provides barHeight,
+                LocalCloudMenuHidden provides menuHidden,
                 LocalTopTab provides if (visible) currentTab else FocusRequester.Default,
                 LocalContentFocusRequester provides content
             ) {
@@ -1715,6 +1753,26 @@ private fun CloudNavigation(
 }
 
 @Composable
+private fun CloudStatus(modifier: Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val network = remember(context) { context.getSystemService(android.net.ConnectivityManager::class.java) }
+    var time by remember { mutableStateOf("") }
+    var online by remember { mutableStateOf(false) }
+    LaunchedEffect(context) {
+        while (true) {
+            time = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date())
+            online = network?.getNetworkCapabilities(network.activeNetwork)
+                ?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+            delay(15000)
+        }
+    }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(6.dp).clip(RoundedCornerShape(50)).background(if (online) Color(0xFF55E5B0) else Color(0xFFFFAC62)))
+        Text(time, color = Color.White, fontSize = 12.sp, maxLines = 1)
+    }
+}
+
+@Composable
 private fun CloudTab(
     label: String,
     active: Boolean,
@@ -1726,7 +1784,7 @@ private fun CloudTab(
     var focused by remember { mutableStateOf(false) }
     val lit = focused || (active && !barFocused)
     val surface by animateColorAsState(
-        if (lit) Color(0xFFF4F5FA) else if (active) Color(0x24FFFFFF) else Color.Transparent,
+        if (active && !lit) Color(0x24FFFFFF) else Color.Transparent,
         animationSpec = tween(140), label = "cloudTabSurface"
     )
     val ink by animateColorAsState(

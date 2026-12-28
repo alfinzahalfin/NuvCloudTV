@@ -40,7 +40,7 @@ import com.nuvio.tv.ui.screens.player.StreamSidecarSubtitles
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 
 @HiltViewModel
 internal class CloudBrowserModel @Inject constructor(
@@ -49,8 +49,9 @@ internal class CloudBrowserModel @Inject constructor(
     val loader: ExternalExtensionLoader,
     val runner: ExternalExtensionRunner
 ) : ViewModel() {
-    val sources = manager.enabledScrapers.map { entries ->
-        entries.filter { it.type == RepositoryType.EXTERNAL_DEX }.sortedBy { it.name.lowercase() }
+    val sources = combine(manager.enabledScrapers, manager.repositories) { entries, repos ->
+        val enabled = repos.filter { it.enabled }.map { it.id }.toSet()
+        entries.filter { it.type == RepositoryType.EXTERNAL_DEX && it.repositoryId in enabled }.sortedBy { it.name.lowercase() }
     }
     val repositories = manager.repositories
 }
@@ -67,6 +68,8 @@ internal suspend fun browseCloud(api: MainAPI, query: String, category: Int, pag
     val result = api.getMainPage(page, MainPageRequest(row.name, row.data, row.horizontalImages))
     return CloudPage(result?.items.orEmpty().flatMap { it.list }.distinctBy { it.url }, result?.hasNext == true)
 }
+
+private data class ProviderOption(val api: MainAPI, val label: String, val sections: List<String>)
 
 private data class Part(val data: String, val label: String, val season: Int? = null, val number: Int? = null)
 
@@ -107,7 +110,7 @@ internal fun CloudProviderPanel(
     onPlay: (String) -> Unit
 ) {
     val vm: CloudBrowserModel = hiltViewModel()
-    val sources by vm.sources.collectAsState(initial = emptyList())
+    val sources = vm.sources.collectAsState(initial = null).value ?: return
     val repos by vm.repositories.collectAsState(initial = emptyList())
     val profile by vm.profiles.activeProfileId.collectAsState()
     val context = LocalContext.current
@@ -116,12 +119,21 @@ internal fun CloudProviderPanel(
     var sourceId by remember(profile) { mutableStateOf(prefs.getString("source", "").orEmpty()) }
     val source = sources.firstOrNull { it.id == sourceId }
     SideEffect { onMode(sources.isNotEmpty(), source != null) }
-    if (sources.isEmpty()) return
+    if (sources.isEmpty()) {
+        if (repos.any { it.type == RepositoryType.EXTERNAL_DEX }) {
+            Text(if (id) "CloudStream · Aktifkan plugin dan provider di Pengaturan → Plugin."
+                else "CloudStream · Enable plugins and a provider in Settings → Plugins.",
+                modifier = Modifier.padding(horizontal = 48.dp, vertical = 8.dp), color = Color.LightGray)
+        }
+        return
+    }
     var picker by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
-    var apis by remember(source, retry) { mutableStateOf<List<MainAPI>?>(null) }
+    var apis by remember(source, retry) { mutableStateOf<List<ProviderOption>?>(null) }
     var index by remember(source) { mutableIntStateOf(prefs.getInt("api_$sourceId", 0)) }
-    val api = apis?.getOrNull(index) ?: apis?.firstOrNull()
+    val option = apis?.getOrNull(index) ?: apis?.firstOrNull()
+    val api = option?.api
+    val sections = option?.sections.orEmpty()
     var category by remember(api) { mutableIntStateOf(0) }
     var page by remember(api, category, query) { mutableIntStateOf(1) }
     var results by remember(api, category, query, page, retry) { mutableStateOf<CloudPage?>(null) }
@@ -130,7 +142,12 @@ internal fun CloudProviderPanel(
     LaunchedEffect(source, retry) {
         if (source != null) apis = providerCall {
             vm.loader.ensureExtractorsLoaded(listOf(source.id))
-            vm.loader.loadExtension(source.id)
+            vm.loader.loadExtension(source.id).map { entry ->
+                val names = providerCall {
+                    if (entry.hasMainPage) entry.mainPage.map { it.name } else emptyList()
+                }.orEmpty()
+                ProviderOption(entry, entry.name, names)
+            }
         }.orEmpty()
     }
     LaunchedEffect(api, query, category, page, retry) {
@@ -158,23 +175,23 @@ internal fun CloudProviderPanel(
             val choices = apis.orEmpty()
             if (choices.size > 1) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(choices) { i, provider ->
-                    CloudButton(provider.name, active = provider === api) {
+                    CloudButton(provider.label, active = provider === option) {
                         index = i
                         prefs.edit().putInt("api_$sourceId", i).apply()
                     }
                 }
             }
-            if (api != null && query.isEmpty() && api.hasMainPage && api.mainPage.size > 1) {
+            if (query.isBlank() && sections.size > 1) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    itemsIndexed(api.mainPage) { i, section ->
-                        CloudButton(section.name.ifBlank { "#${i + 1}" }, active = category == i) { category = i }
+                    itemsIndexed(sections) { i, section ->
+                        CloudButton(section.ifBlank { "#${i + 1}" }, active = category == i) { category = i }
                     }
                 }
             }
             val status = when {
                 apis?.isEmpty() == true -> if (id) "Plugin tidak menyediakan katalog atau gagal dimuat. Pilih provider lain." else "No catalog or plugin could not load. Choose a different provider."
                 failed -> if (id) "Provider tidak merespons atau fitur ini tidak didukung." else "Provider unavailable or operation unsupported."
-                api != null && query.isBlank() && !api.hasMainPage -> if (id) "Ketik judul untuk mencari di ${api.name}." else "Type a title to search ${api.name}."
+                api != null && query.isBlank() && sections.isEmpty() -> if (id) "Ketik judul untuk mencari di ${api.name}." else "Type a title to search ${api.name}."
                 results == null -> if (id) "Memuat…" else "Loading…"
                 results?.hits.isNullOrEmpty() -> if (id) "Tidak ada hasil. Ganti provider atau kata kunci." else "No results. Try another provider or title."
                 else -> null
@@ -206,7 +223,7 @@ internal fun CloudProviderPanel(
         sources.map { item ->
             listOfNotNull(item.name, repos.find { it.id == item.repositoryId }?.name,
                 item.contentLanguage.firstOrNull()).joinToString("   ·   ")
-        }, sources.indexOfFirst { it.id == sourceId }.coerceAtLeast(0)) { i ->
+        }, sources.indexOfFirst { it.id == sourceId }.coerceAtLeast(0), if (id) "Cari provider atau repositori" else "Find provider or repository") { i ->
         sourceId = sources[i].id
         prefs.edit().putString("source", sourceId).apply()
         picker = false
@@ -229,20 +246,41 @@ private fun CloudButton(text: String, modifier: Modifier = Modifier, active: Boo
 }
 
 @Composable
-private fun CloudList(title: String, close: () -> Unit, options: List<String>, start: Int = 0, pick: (Int) -> Unit) {
+private fun CloudList(title: String, close: () -> Unit, options: List<String>, start: Int = 0, hint: String? = null, pick: (Int) -> Unit) {
     Dialog(onDismissRequest = close) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFF121823)).padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, color = Color.White, fontSize = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            var filter by remember { mutableStateOf("") }
+            if (hint != null) {
+                androidx.compose.foundation.text.BasicTextField(
+                    value = filter, onValueChange = { filter = it }, singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+                    modifier = Modifier.fillMaxWidth().background(Color(0xFF293A52), RoundedCornerShape(12.dp)).padding(12.dp),
+                    decorationBox = { field ->
+                        Box {
+                            if (filter.isEmpty()) Text(hint, color = Color.LightGray, fontSize = 14.sp)
+                            field()
+                        }
+                    }
+                )
+            }
+            val visible = remember(options, filter) { options.indices.filter { options[it].contains(filter.trim(), true) } }
             val initial = remember { FocusRequester() }
-            val state = androidx.compose.foundation.lazy.rememberLazyListState(start)
-            LazyColumn(Modifier.heightIn(max = 300.dp), state = state, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                itemsIndexed(options) { i, label ->
-                    val modifier = if (i == start) Modifier.focusRequester(initial) else Modifier
-                    CloudButton(label, modifier.fillMaxWidth()) { pick(i) }
+            key(filter) {
+                val state = androidx.compose.foundation.lazy.rememberLazyListState(if (filter.isEmpty()) start else 0)
+                LazyColumn(Modifier.heightIn(max = 270.dp), state = state, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    itemsIndexed(visible) { _, i ->
+                        val modifier = if (i == start) Modifier.focusRequester(initial) else Modifier
+                        CloudButton(options[i], modifier.fillMaxWidth(), hint != null && i == start) { pick(i) }
+                    }
                 }
             }
-            LaunchedEffect(options.size) { if (options.isNotEmpty()) initial.requestFocus() }
+            LaunchedEffect(Unit) {
+                withFrameNanos { }
+                if (options.isNotEmpty()) runCatching { initial.requestFocus() }
+            }
         }
     }
 }

@@ -3468,4 +3468,7 @@
 
     <string name="cloudstream_repository_help">Masukkan URL repo.json atau plugins.json CloudStream. Ekstensi menjalankan kode di aplikasi. Gunakan sumber tepercaya.</string>
     <string name="qr_login_missing_config">Login TV belum dikonfigurasi. Pasang versi NuvCloudTV yang mendukung login resmi.</string>
+    <string name="cloud_morning">Selamat pagi</string>
+    <string name="cloud_afternoon">Selamat siang</string>
+    <string name="cloud_evening">Selamat malam</string>
 </resources>

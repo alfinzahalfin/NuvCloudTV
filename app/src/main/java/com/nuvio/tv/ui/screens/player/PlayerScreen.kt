@@ -242,6 +242,7 @@ fun PlayerScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val playerBadges = rememberPlayerBadges(viewModel, uiState)
+    val previewFrames = rememberSeekFrames(viewModel, uiState)
     val partyState by viewModel.party.state.collectAsState()
     val partyPlayback by viewModel.party.playback.collectAsState()
     val partyAvailable by viewModel.party.available.collectAsState()
@@ -1806,6 +1807,7 @@ fun PlayerScreen(
                 .then(playerControlsDim)
         ) {
             SeekOverlayHost(
+                frames = previewFrames,
                 viewModel = viewModel,
                 chapters = uiState.chapters,
                 showChapterTitle = uiState.showChapterTitle
@@ -3034,7 +3036,11 @@ private fun PlayerControlsOverlay(
                         controlsClearancePx = (rootHeight - top - clearanceOffsetPx).coerceAtLeast(0f)
                     }
                 }
-                .padding(horizontal = NuvioTheme.spacing.xxl, vertical = NuvioTheme.spacing.xl)
+                .padding(horizontal = 28.dp, vertical = 16.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xBD202633), Color(0xF00A0E16))))
+                .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(26.dp))
+                .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
             val skipIntroVisible = uiState.activeSkipInterval != null
 
@@ -3805,19 +3811,23 @@ private fun SeekOverlay(
 
 @Composable
 private fun SeekOverlayHost(
+    frames: Map<Long, android.graphics.Bitmap>,
     viewModel: PlayerViewModel,
     chapters: List<PlayerChapter>,
     showChapterTitle: Boolean
 ) {
     val playbackTimeline by viewModel.playbackTimeline.collectAsState()
 
-    SeekOverlay(
-        currentPosition = playbackTimeline.currentPosition,
-        duration = playbackTimeline.duration,
-        bufferedPosition = playbackTimeline.bufferedPosition,
-        chapters = chapters,
-        showChapterTitle = showChapterTitle
-    )
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        SeekFramePreview(frames, playbackTimeline.currentPosition)
+        SeekOverlay(
+            currentPosition = playbackTimeline.currentPosition,
+            duration = playbackTimeline.duration,
+            bufferedPosition = playbackTimeline.bufferedPosition,
+            chapters = chapters,
+            showChapterTitle = showChapterTitle
+        )
+    }
 }
 
 @Composable

@@ -105,8 +105,16 @@ fun StartupSplashScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
+            val reveal = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                reveal.animateTo(1f, androidx.compose.animation.core.tween(850))
+            }
             BrandWordmark(
-                modifier = Modifier.height(48.dp),
+                modifier = Modifier.height(58.dp).graphicsLayer {
+                    alpha = 0.4f + reveal.value * 0.6f
+                    scaleX = 0.84f + reveal.value * 0.16f
+                    scaleY = scaleX
+                },
                 contentDescription = stringResource(R.string.cd_nuvio_logo),
                 drawableOverride = brandWordmarkRes
             )

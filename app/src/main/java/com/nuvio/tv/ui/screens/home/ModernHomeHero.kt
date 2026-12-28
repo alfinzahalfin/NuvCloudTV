@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import coil3.request.allowHardware
 import coil3.request.crossfade
 import com.nuvio.tv.ui.util.LocalRecompositionHighlighterEnabled
 import com.nuvio.tv.ui.util.contentTextDirection
@@ -295,7 +296,24 @@ internal fun ModernHeroScene(
     onTrailerEnded: () -> Unit,
     onFirstFrameRendered: () -> Unit
 ) {
+    val theme = NuvioTheme.currentTheme
+    val dynamic = !com.nuvio.tv.core.runtime.DeviceMemoryProfile.isUltraLowRam &&
+        theme != com.nuvio.tv.domain.model.AppTheme.OBSIDIAN
+    var artwork by remember(dynamic) { mutableStateOf<coil3.BitmapImage?>(null) }
+    var wash by remember(theme) { mutableStateOf(bgColor) }
+    LaunchedEffect(artwork, theme) {
+        val image = artwork ?: return@LaunchedEffect
+        val sampled = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            com.nuvio.tv.ui.components.sampleCoverGlow(image.bitmap)
+        } ?: bgColor
+        wash = androidx.compose.ui.graphics.lerp(bgColor, sampled,
+            if (theme == com.nuvio.tv.domain.model.AppTheme.DYNAMIC) 0.34f else 0.15f)
+    }
+    val tint by androidx.compose.animation.animateColorAsState(
+        wash, animationSpec = androidx.compose.animation.core.tween(420), label = "heroTint"
+    )
     ModernHeroMediaLayer(
+        onArtwork = if (dynamic) { image -> artwork = image } else null,
         heroBackdrop = { state().heroBackdrop },
         enrichmentActive = { state().enrichmentActive },
         shouldPlayHeroTrailer = { state().shouldPlayTrailer },
@@ -312,7 +330,7 @@ internal fun ModernHeroScene(
         requestHeightPx = requestHeightPx
     )
     ModernHeroGradientLayer(
-        bgColor = bgColor,
+        bgColor = tint,
         isFullScreen = isFullScreen,
         modifier = modifier
     )
@@ -320,6 +338,7 @@ internal fun ModernHeroScene(
 
 @Composable
 internal fun ModernHeroMediaLayer(
+    onArtwork: ((coil3.BitmapImage) -> Unit)? = null,
     heroBackdrop: () -> String?,
     enrichmentActive: () -> Boolean,
     shouldPlayHeroTrailer: () -> Boolean,
@@ -369,12 +388,14 @@ internal fun ModernHeroMediaLayer(
     val imageModel = remember(
         localContext,
         displayedBackdrop,
+        onArtwork != null,
         requestWidthPx,
         requestHeightPx
     ) {
         displayedBackdrop?.let { rawUrl ->
             ImageRequest.Builder(localContext)
                 .data(rawUrl)
+                .apply { if (onArtwork != null) allowHardware(false) }
                 .size(width = requestWidthPx, height = requestHeightPx)
                 .build()
         }
@@ -450,7 +471,12 @@ internal fun ModernHeroMediaLayer(
                 AsyncImage(
                     model = currentSlotAModel,
                     contentDescription = null,
-                    onSuccess = { slotController.onSuccess(0, currentSlotAModel) },
+                    onSuccess = { success ->
+                        slotController.onSuccess(0, currentSlotAModel)
+                        if (currentSlotAModel == currentImageModel) {
+                            (success.result.image as? coil3.BitmapImage)?.let { onArtwork?.invoke(it) }
+                        }
+                    },
                     onError = { slotController.onError(0, currentSlotAModel) },
                     modifier = Modifier
                         .fillMaxSize()
@@ -469,7 +495,12 @@ internal fun ModernHeroMediaLayer(
                 AsyncImage(
                     model = currentSlotBModel,
                     contentDescription = null,
-                    onSuccess = { slotController.onSuccess(1, currentSlotBModel) },
+                    onSuccess = { success ->
+                        slotController.onSuccess(1, currentSlotBModel)
+                        if (currentSlotBModel == currentImageModel) {
+                            (success.result.image as? coil3.BitmapImage)?.let { onArtwork?.invoke(it) }
+                        }
+                    },
                     onError = { slotController.onError(1, currentSlotBModel) },
                     modifier = Modifier
                         .fillMaxSize()
