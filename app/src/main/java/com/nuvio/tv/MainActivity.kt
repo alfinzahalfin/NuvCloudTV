@@ -1558,7 +1558,14 @@ open class MainActivity : ComponentActivity() {
         startupSyncService.startPeriodicSurfacePulls()
     }
 
+    internal var tvRemote by mutableStateOf<com.nuvio.tv.core.server.TvRemote?>(null)
+    internal fun stopRemote() {
+        tvRemote?.end()
+        tvRemote = null
+    }
+
     override fun onStop() {
+        stopRemote()
         externalPlaybackTracker.onExternalPlayerCoveredApp()
         super.onStop()
         startupSyncService.stopPeriodicSurfacePulls()
@@ -1654,14 +1661,14 @@ private fun CloudNavigation(
             Box(
                 Modifier.fillMaxWidth().height(56.dp).zIndex(2f)
                     .graphicsLayer { alpha = reveal; translationY = (reveal - 1f) * size.height }
-                    .background(Brush.verticalGradient(listOf(Color(0xFF141A26), NuvioTheme.colors.Background)))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF111E33), NuvioTheme.colors.Background)))
                     .padding(horizontal = 18.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(
                     Modifier.padding(horizontal = 76.dp).widthIn(max = 720.dp)
                         .clip(capsule)
-                        .background(Brush.verticalGradient(listOf(Color(0xFF30343E), Color(0xFF1B1E26))))
+                        .background(Brush.verticalGradient(listOf(Color(0xDD394359), Color(0xB3182438))))
                         .border(1.dp, Color.White.copy(alpha = 0.12f), capsule)
                         .drawBehind {
                             if (bounds != null && width > 0f) {

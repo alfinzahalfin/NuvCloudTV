@@ -53,15 +53,17 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
     val profile by model.profiles.activeProfileId.collectAsState()
     val context = LocalContext.current
     val prefs = remember(profile) { context.getSharedPreferences("cloud_browser_$profile", 0) }
-    val sources = model.sources.collectAsState(initial = null).value
+    val entries = model.sources.collectAsState(initial = null).value
     var key by remember(profile) { mutableStateOf(prefs.getString("home", "").orEmpty()) }
-    if (sources == null) return
-    if (sources.isEmpty()) {
+    if (entries == null) return
+    if (entries.isEmpty()) {
         standard()
         return
     }
     val repos by model.repositories.collectAsState(initial = emptyList())
     val id = LocalConfiguration.current.locales[0].language in listOf("in", "id")
+    val sources = orderedSources(entries, prefs, id)
+    var mix by remember(profile) { mutableStateOf(false) }
     val source = sources.find { it.id == key }
     var index by remember(profile) { mutableIntStateOf(prefs.getInt("homeIndex", 0)) }
     var picker by remember { mutableStateOf(false) }
@@ -106,6 +108,7 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
                     modifier = Modifier.weight(1f, fill = false))
                 Text("▾", color = ink, fontSize = 15.sp)
             }
+            if (!prefs.getStringSet("pins", emptySet()).isNullOrEmpty()) CloudButton("★ Mix") { mix = true }
             if (source != null) {
                 Text(repos.firstOrNull { it.id == source.repositoryId }?.name.orEmpty(), color = secondary,
                     fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 156.dp))
@@ -128,10 +131,13 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
                 Text(if (loaded == null) "CloudStream…" else if (id) "Katalog tidak tersedia. Pilih provider lain."
                     else "Catalog unavailable. Choose another provider.", color = secondary, modifier = Modifier.padding(32.dp))
             } else androidx.compose.runtime.key(api, retry) {
-                ProviderShelf(api, model, id, onPlay)
+                ProviderShelf(api, model, prefs, source.id, id, onPlay, { picker = true }) { ok ->
+                    prefs.edit().putInt("last_${source.id}", if (ok) 1 else -1).apply()
+                }
             }
         }
     }
+    if (mix) CloudMix(model, prefs, sources, "", id, { mix = false }, onPlay)
     if (picker) {
         ProviderDrawer(sources, repos.associate { it.id to it.name }, source, ordinary, id, model,
             onDismiss = { picker = false }, onManage = { picker = false; onManage() }, onSelect = ::select)
@@ -225,7 +231,7 @@ private fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, String
 }
 
 @Composable
-private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, id: Boolean, onPlay: (String) -> Unit) {
+private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android.content.SharedPreferences, sourceId: String, id: Boolean, onPlay: (String) -> Unit, switch: () -> Unit, health: (Boolean) -> Unit) {
     var categories by remember { mutableStateOf<List<String>?>(null) }
     var category by rememberSaveable { mutableIntStateOf(0) }
     var page by rememberSaveable(category) { mutableIntStateOf(1) }
@@ -239,10 +245,28 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, id: Boolean, o
     LaunchedEffect(categories, category, page) {
         if (categories.isNullOrEmpty()) return@LaunchedEffect
         val response = providerCall { browseCloud(api, "", category, page) }
+        health(response != null)
         failed = response == null
         results = response
     }
+    val storage = "$sourceId/${api.name}"
+    var shelf by rememberSaveable { mutableIntStateOf(0) }
+    var favorites by remember(storage) { mutableStateOf(prefs.getStringSet("titles:$storage", emptySet()).orEmpty()) }
+    var allowed by remember(storage) { mutableStateOf(prefs.getStringSet("family:$storage", emptySet()).orEmpty()) }
+    var recentType by remember(storage) { mutableStateOf(prefs.getString("type:$storage", null)) }
+    fun ref(hit: SearchResponse) = java.util.UUID.nameUUIDFromBytes(hit.url.toByteArray()).toString()
+    var details by remember(selected) { mutableStateOf(false) }
     val current = results
+    val itemsToShow = remember(current, shelf, favorites, allowed, recentType) {
+        val hits = current?.hits.orEmpty()
+        when (shelf) {
+            1 -> hits.filter { ref(it) in favorites }
+            2 -> hits.filter { ref(it) in allowed }
+            3 -> hits.filter { it.type?.name == recentType }
+            else -> hits
+        }
+    }
+    var spotlight by remember(itemsToShow) { mutableStateOf(itemsToShow.firstOrNull()) }
     Column(Modifier.fillMaxSize().padding(horizontal = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (!categories.isNullOrEmpty()) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -260,6 +284,8 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, id: Boolean, o
             else -> null
         }
         if (label != null) Text(label, color = secondary, fontSize = 15.sp)
+        if (failed || current?.hits?.isEmpty() == true || categories?.isEmpty() == true)
+            CloudButton(if (id) "Ganti provider" else "Switch provider", click = switch)
         if (page > 1 || current?.more == true) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (page > 1) CloudButton("‹  ${page - 1}") { page-- }
@@ -268,15 +294,40 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, id: Boolean, o
             }
         }
         if (current != null) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val tabs = if (id) listOf("Semua", "★ Favorit", "Keluarga", "Untuk Anda")
+                    else listOf("All", "★ Favorites", "Family", "For you")
+                itemsIndexed(tabs) { i, text -> CloudButton(text, active = shelf == i) { shelf = i } }
+            }
+            if (itemsToShow.isEmpty() && current.hits.isNotEmpty()) {
+                Text(if (id) "Belum ada judul yang cocok di halaman ini." else "No matching titles on this page.", color = secondary)
+            }
+            val hero = spotlight
+            if (hero != null && !com.nuvio.tv.core.runtime.DeviceMemoryProfile.isLowRam &&
+                !LocalContext.current.getSharedPreferences("tv_options", 0).getBoolean("saver", false)) {
+                Box(Modifier.fillMaxWidth().height(94.dp).clip(RoundedCornerShape(17.dp)).background(Color(0xFF132339))) {
+                    androidx.compose.animation.Crossfade(targetState = hero.posterUrl, label = "posterWash") { url ->
+                        AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    }
+                    Column(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFF0C1829),
+                        Color(0xE7142032), Color(0x381A3150)))).padding(horizontal = 20.dp), verticalArrangement = Arrangement.Center) {
+                        Text(api.name + "   ·   " + categories.orEmpty().getOrNull(category).orEmpty(),
+                            color = ice, fontSize = 12.sp, maxLines = 1)
+                        Text(hero.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
             LazyVerticalGrid(columns = GridCells.Adaptive(122.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(bottom = 32.dp)) {
-                items(current.hits) { hit ->
+                items(itemsToShow) { hit ->
                     var focused by remember { mutableStateOf(false) }
                     val shape = RoundedCornerShape(15.dp)
                     Box(Modifier.fillMaxWidth().aspectRatio(0.69f).clip(shape).background(Color(0xFF172942))
                         .border(if (focused) 3.dp else 1.dp, if (focused) Color.White else Color(0xFF2A384B), shape)
-                        .onFocusChanged { focused = it.isFocused }.clickable { selected = hit }) {
+                        .onFocusChanged { focused = it.isFocused; if (it.isFocused) spotlight = hit }
+                        .clickable { selected = hit }) {
                         AsyncImage(hit.posterUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                         Text(hit.name, modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
                             .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0050C18))))
@@ -288,5 +339,33 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, id: Boolean, o
             }
         }
     }
-    selected?.let { hit -> CloudDetails(hit, api, model.runner, id, { selected = null }, onPlay) }
+    selected?.let { hit ->
+        val token = ref(hit)
+        if (details) CloudDetails(hit, api, model.runner, id, { details = false }) { route ->
+            hit.type?.name?.let { recentType = it; prefs.edit().putString("type:$storage", it).apply() }
+            selected = null
+            onPlay(route)
+        } else {
+            val labels = buildList {
+                add(if (id) "Lihat episode dan sumber" else "Episodes and sources")
+                add((if (token in favorites) "− " else "+ ") + if (id) "Favorit" else "Favorites")
+                add((if (token in allowed) "− " else "+ ") + if (id) "Keluarga" else "Family")
+                add(if (id) "Ganti provider" else "Switch provider")
+            }
+            CloudList(hit.name, { selected = null }, labels) { action ->
+                when (action) {
+                    0 -> details = true
+                    1 -> {
+                        favorites = if (token in favorites) favorites - token else favorites + token
+                        prefs.edit().putStringSet("titles:$storage", favorites).apply()
+                    }
+                    2 -> {
+                        allowed = if (token in allowed) allowed - token else allowed + token
+                        prefs.edit().putStringSet("family:$storage", allowed).apply()
+                    }
+                    else -> { selected = null; switch() }
+                }
+            }
+        }
+    }
 }

@@ -1,0 +1,102 @@
+package com.nuvio.tv.ui.screens.search
+
+import android.content.SharedPreferences
+import androidx.compose.runtime.*
+import com.lagradost.cloudstream3.MainAPI
+import com.lagradost.cloudstream3.SearchResponse
+import com.nuvio.tv.core.runtime.DeviceMemoryProfile
+import com.nuvio.tv.domain.model.ScraperInfo
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+
+internal fun orderedSources(list: List<ScraperInfo>, prefs: SharedPreferences, preferId: Boolean): List<ScraperInfo> {
+    val pinned = prefs.getStringSet("pins", emptySet()).orEmpty()
+    return list.sortedWith(compareByDescending<ScraperInfo> { it.id in pinned }
+        .thenByDescending { preferId && it.contentLanguage.any { code -> code.lowercase() in setOf("id","in","ind","indonesian") } })
+}
+
+internal fun SharedPreferences.health(key: String): String = when (getInt("last_$key", 0)) {
+    1 -> "✓"
+    -1 -> "!"
+    else -> "–"
+}
+
+internal data class Match(val api: MainAPI, val hit: SearchResponse)
+internal fun groupMatches(lists: List<List<Match>>): List<List<Match>> {
+    val groups = linkedMapOf<Triple<String, Any?, Int?>, MutableList<Match>>()
+    val space = Regex("\s+")
+    for (i in 0 until (lists.maxOfOrNull { it.size } ?: 0)) {
+        for (list in lists) {
+            val result = list.getOrNull(i) ?: continue
+            val hit = result.hit
+            val key = Triple(hit.name.trim().lowercase().replace(space, " "), hit.type, when (hit) {
+                is com.lagradost.cloudstream3.MovieSearchResponse -> hit.year
+                is com.lagradost.cloudstream3.TvSeriesSearchResponse -> hit.year
+                is com.lagradost.cloudstream3.AnimeSearchResponse -> hit.year
+                else -> null
+            })
+            val group = groups.getOrPut(key) { mutableListOf() }
+            if (group.none { it.api === result.api && it.hit.url == hit.url }) group.add(result)
+        }
+    }
+    return groups.values.toList()
+}
+
+@Composable
+internal fun CloudMix(model: CloudBrowserModel, prefs: SharedPreferences, sources: List<ScraperInfo>,
+    query: String, id: Boolean, close: () -> Unit, onPlay: (String) -> Unit) {
+    var chosen by remember { mutableStateOf<Match?>(null) }
+    var alternatives by remember { mutableStateOf<List<Match>?>(null) }
+    var results by remember { mutableStateOf<List<List<Match>>?>(null) }
+    var done by remember { mutableIntStateOf(0) }
+    var failed by remember { mutableIntStateOf(0) }
+    val pins = prefs.getStringSet("pins", emptySet()).orEmpty()
+    val selected = sources.filter { it.id in pins }.take(8)
+    LaunchedEffect(selected, query) {
+        val limit = if (DeviceMemoryProfile.isLowRam) 1 else 3
+        val gate = Semaphore(limit)
+        val pages = mutableListOf<List<Match>>()
+        done = 0
+        failed = 0
+        selected.map { item -> async {
+            gate.withPermit {
+                val apis = providerCall { model.loader.loadExtension(item.id) }.orEmpty()
+                var ok = false
+                for (api in apis) {
+                    val page = providerCall { withTimeoutOrNull(16000) { browseCloud(api, query, 0, 1) } }
+                    if (page != null) {
+                        ok = true
+                        pages.add(page.hits.take(40).map { Match(api, it) })
+                    }
+                }
+                prefs.edit().putInt("last_${item.id}", if (ok) 1 else -1).apply()
+                if (!ok) failed++
+                done++
+                if (done == selected.size) results = groupMatches(pages)
+            }
+        } }.awaitAll()
+    }
+    val detail = chosen
+    val options = alternatives
+    val groups = results
+    when {
+        detail != null -> CloudDetails(detail.hit, detail.api, model.runner, id, { chosen = null }) {
+            close()
+            onPlay(it)
+        }
+        options != null -> CloudList(options.first().hit.name, { alternatives = null },
+            options.map { it.api.name + "  ·  " + it.hit.name }) { chosen = options[it] }
+        selected.isEmpty() -> CloudList("CloudStream", close,
+            listOf(if (id) "Tandai ★ Favorit di menu Plugin" else "Mark ★ Favorites in Plugins")) { close() }
+        groups == null -> CloudList("CloudStream  ·  $done / ${selected.size}", close,
+            listOf(if (id) "Batalkan" else "Cancel")) { close() }
+        groups.isEmpty() -> CloudList("CloudStream  ·  $failed !", close,
+            listOf(if (id) "Tidak ada hasil. Ganti provider." else "No matches. Switch provider.")) { close() }
+        else -> CloudList("★  ${groups.size}   ·   $failed !", close,
+            groups.map { it.first().hit.name + "  ·  " + it.joinToString(" / ") { match -> match.api.name } }) {
+            val group = groups[it]
+            if (group.size == 1) chosen = group.first() else alternatives = group
+        }
+    }
+}

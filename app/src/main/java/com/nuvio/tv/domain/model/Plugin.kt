@@ -29,6 +29,7 @@ data class PluginRepository(
     val enabled: Boolean = true,
     val lastUpdated: Long = 0L,
     val scraperCount: Int = 0,
+    val autoUpdateInstalled: Boolean = false,
     val catalog: List<ExternalPluginEntry> = emptyList(),
     val type: RepositoryType = RepositoryType.NUVIO_JS
 )

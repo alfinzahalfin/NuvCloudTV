@@ -234,7 +234,9 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
             .diskCache {
                 DiskCache.Builder()
                     .directory(cacheDir.resolve("image_cache").toOkioPath())
-                    .maxSizeBytes(memoryProfile.imageDiskCacheBytes)
+                    .maxSizeBytes(getSharedPreferences("tv_options", 0).getInt("cache", 0)
+                        .takeIf { it in setOf(64, 128, 256) }?.let { minOf(it * 1048576L, memoryProfile.imageDiskCacheBytes) }
+                        ?: memoryProfile.imageDiskCacheBytes)
                     .build()
             }
             .crossfade(false)

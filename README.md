@@ -22,6 +22,16 @@ Pemutar media sumber terbuka untuk Android TV dengan menu horizontal, navigasi r
 
 Di TV kelas 1 GB, aplikasi membatasi pencarian sumber ke tiga penyedia dan unduhan ekstensi ke dua berkas sekaligus. Pada kelas 2 GB, batasnya lima penyedia dan tiga unduhan.
 
+## Fitur pengujian terbaru
+
+- **Remote TV**. Lewati kolom URL dan filter dengan tombol arah. Tekan **OK** untuk mengetik. Tombol **Selesai** menyimpan teks dan mengembalikan fokus ke kolom. Pilih **Tambah repo** untuk mengirim shortcode.
+- **CloudStream**. Tandai ekstensi terpasang sebagai **★ Favorit**. **★ Mix** mengambil halaman pertama dari maksimal delapan ekstensi favorit aktif. **★ Cari bersama** mengirim judul hanya ke ekstensi tersebut. Pilih sumber alternatif dari hasil yang dikelompokkan. Simbol ✓ dan ! menunjukkan hasil permintaan terakhir, bukan jaminan pemutaran.
+- **Pembaruan**. Tombol **Auto** membutuhkan persetujuan untuk setiap repositori. Saat pemeriksaan berkala di awal aplikasi, hanya ekstensi yang sudah terpasang dan aktif dengan versi lebih baru yang diperbarui. Aktifkan hanya untuk sumber tepercaya.
+- **Beranda provider**. Pilih poster untuk menandai favorit atau koleksi Keluarga. Filter berlaku pada halaman aktif. Keluarga adalah daftar pilihan manual tanpa penguncian. Untuk Anda mencocokkan jenis konten yang terakhir dipilih untuk diputar dari Beranda provider.
+- **Pemutar internal**. Tekan **Menu** atau tombol biru untuk memilih jeda otomatis 15, 30, atau 60 menit, membaca durasi tonton bulanan lokal per profil, atau memuat subtitle SRT kedua di bagian atas. Gunakan berkas UTF-8 hingga satu juta karakter.
+- **Tampilan → NuvCloudTV**. Atur mundur otomatis saat melanjutkan, nonaktifkan trailer otomatis di Beranda Modern, atau batasi cache gambar. Cadangkan dan pulihkan ketiga opsi ini lewat JSON. Akun, PIN, ekstensi, dan riwayat tidak disalin.
+- **Remote HP**. Pilih Remote HP di panel yang sama. Gunakan jaringan privat tepercaya karena koneksi HTTP lokal tidak terenkripsi. Pindai QR sendiri lalu tutup dialog dengan OK di TV. Remote hanya mengendalikan jendela utama aplikasi, berakhir setelah 15 menit atau saat aplikasi masuk latar belakang, dan bisa dihentikan di pengaturan.
+
 ## Memasang APK Compact
 
 1. Masuk ke GitHub dan buka [NuvCloudTV Compact](https://github.com/alfinzahalfin/NuvCloudTV/actions/workflows/nuvcloud-compact.yml). Pilih build terbaru yang berhasil dan masih memiliki artefak.

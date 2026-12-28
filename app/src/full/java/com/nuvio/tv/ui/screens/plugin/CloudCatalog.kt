@@ -67,20 +67,6 @@ internal fun extensionCards(repos: List<PluginRepository>, installed: List<Scrap
 }
 
 @Composable
-private fun CatalogField(value: String, hint: String, modifier: Modifier, change: (String) -> Unit) {
-    var focus by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(12.dp)
-    BasicTextField(value, change, modifier.onFocusChanged { focus = it.isFocused }
-        .background(panel, shape).border(1.dp, if (focus) Color.White else Color(0xFF313E51), shape)
-        .padding(horizontal = 14.dp, vertical = 10.dp), singleLine = true,
-        textStyle = TextStyle(color = Color.White, fontSize = 13.sp), cursorBrush = SolidColor(mint),
-        decorationBox = { field -> Box {
-            if (value.isEmpty()) Text(hint, fontSize = 13.sp, color = muted, maxLines = 1)
-            field()
-        } })
-}
-
-@Composable
 internal fun CloudCatalog(state: PluginUiState, vm: PluginViewModel, more: () -> Unit,
     browse: () -> Unit, addons: () -> Unit, remove: (PluginRepository) -> Unit) {
     val model: CloudBrowserModel = hiltViewModel()
@@ -89,6 +75,8 @@ internal fun CloudCatalog(state: PluginUiState, vm: PluginViewModel, more: () ->
     val context = LocalContext.current
     val id = LocalConfiguration.current.locales[0].language in listOf("in", "id")
     fun t(ind: String, en: String) = if (id) ind else en
+    val prefs = remember(profile) { context.getSharedPreferences("cloud_browser_$profile", 0) }
+    var pins by remember(profile) { mutableStateOf(prefs.getStringSet("pins", emptySet()).orEmpty()) }
     val repos = state.repositories.filter { it.type == RepositoryType.EXTERNAL_DEX }
     val cards = remember(repos, state.scrapers, vm.isReadOnly) {
         extensionCards(repos, state.scrapers).filter { !vm.isReadOnly || it.installed != null }
@@ -179,7 +167,7 @@ internal fun CloudCatalog(state: PluginUiState, vm: PluginViewModel, more: () ->
         if (!vm.isReadOnly) item(span = span) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CatalogField(url, t("URL repositori atau shortcode", "Repository URL or shortcode"), Modifier.weight(1f)) { url = it }
+                    com.nuvio.tv.ui.components.RemoteTextField(url, t("URL repositori atau shortcode", "Repository URL or shortcode"), Modifier.weight(1f)) { url = it }
                     CloudButton(t("+ Tambah repo", "+ Add repo")) {
                         if (!state.isAddingRepo && url.isNotBlank() && !busy) {
                             vm.onEvent(PluginUiEvent.AddRepository(url.trim()))
@@ -205,6 +193,9 @@ internal fun CloudCatalog(state: PluginUiState, vm: PluginViewModel, more: () ->
                     repoId = if (repo == r) "" else r.id
                 }
                 if (!vm.isReadOnly) {
+                    CloudButton(if (r.autoUpdateInstalled) "Auto ✓" else "Auto –", active = r.autoUpdateInstalled) {
+                        if (!busy) { selected = r.id; dialog = "auto" }
+                    }
                     CloudButton(t("Pasang semua", "Install all")) {
                         if (!busy) { selected = r.id; dialog = "batch" }
                     }
@@ -215,7 +206,7 @@ internal fun CloudCatalog(state: PluginUiState, vm: PluginViewModel, more: () ->
         if (repos.isNotEmpty()) {
             item(span = span) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CatalogField(query, t("Cari ekstensi", "Filter extensions"), Modifier.weight(1f)) { query = it }
+                    com.nuvio.tv.ui.components.RemoteTextField(query, t("Cari ekstensi", "Filter extensions"), Modifier.weight(1f)) { query = it }
                     CloudButton(repo?.name ?: allRepos, Modifier.widthIn(max = 150.dp), repo != null) { dialog = "repo" }
                     CloudButton(language.ifEmpty { allLang }, Modifier.widthIn(max = 130.dp), language.isNotBlank()) { dialog = "lang" }
                     listOf(all, installed, updates).forEachIndexed { i, label ->
@@ -265,7 +256,7 @@ internal fun CloudCatalog(state: PluginUiState, vm: PluginViewModel, more: () ->
                     color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(card.types.joinToString("   ·   "), color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.weight(1f))
-                Text(label, color = if (card.update) Color(0xFFFFD483) else mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text((if (card.key in pins) "★  " else "") + label, color = if (card.update) Color(0xFFFFD483) else mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -279,6 +270,14 @@ internal fun CloudCatalog(state: PluginUiState, vm: PluginViewModel, more: () ->
     when (dialog) {
         "lang" -> CloudList(allLang, close, listOf(allLang) + languages) { lang = languages.getOrNull(it - 1).orEmpty(); close() }
         "repo" -> CloudList(allRepos, close, listOf(allRepos) + repos.map { it.name }) { repoId = repos.getOrNull(it - 1)?.id.orEmpty(); close() }
+        "auto" -> repos.find { it.id == selected }?.let { r ->
+            val label = if (r.autoUpdateInstalled) t("Matikan pembaruan otomatis", "Disable auto updates")
+                else t("Percayai repo dan perbarui otomatis ekstensi aktif", "Trust repo and auto-update enabled extensions")
+            CloudList(r.name, close, listOf(cancel, label)) { i ->
+                close()
+                if (i == 1 && !vm.isReadOnly) work { manager.setCloudUpdates(r.id, !r.autoUpdateInstalled); r.name }
+            }
+        }
         "batch" -> repos.find { it.id == selected }?.let { r ->
             CloudList("${r.name} · ${r.scraperCount}", close, listOf(cancel, t("Pasang semua ekstensi", "Install all extensions"))) { i ->
                 close()
@@ -313,6 +312,13 @@ internal fun CloudCatalog(state: PluginUiState, vm: PluginViewModel, more: () ->
                     }
                 }
             })
+            if (local != null) {
+                val pinned = card.key in pins
+                actions.add((if (pinned) t("Hapus favorit", "Unpin") else t("★ Favorit", "★ Favorite")) to {
+                    pins = if (pinned) pins - card.key else pins + card.key
+                    prefs.edit().putStringSet("pins", pins).apply()
+                })
+            }
             if (!vm.isReadOnly) {
                 if (local == null || card.update) actions.add((if (local == null) install else update) to {
                     work {

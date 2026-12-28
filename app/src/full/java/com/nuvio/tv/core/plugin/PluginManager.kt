@@ -650,12 +650,21 @@ class PluginManager @Inject constructor(
                 // recent repositories that are missing scraper rows.
                 val missingScrapers =
                     activeScrapers.count { scraper -> scraper.repositoryId == repo.id } < repo.scraperCount
-                due || missingScrapers
+                due || (if (repo.type == RepositoryType.EXTERNAL_DEX) repo.catalog.isEmpty() else missingScrapers)
             }
         Log.d(TAG, "Startup plugin refresh: ${repos.size} repositories")
         repos.forEach { repo ->
             // Lock per repository so a long sweep does not block add/remove/toggle for minutes.
-            reconcileMutex.withLock { refreshRepositoryLocked(repo.id) }
+            val refreshed = reconcileMutex.withLock { refreshRepositoryLocked(repo.id) }
+            if (refreshed.isSuccess && repo.enabled && repo.type == RepositoryType.EXTERNAL_DEX && repo.autoUpdateInstalled) {
+                try {
+                    installCloud(repo.id, updatesOnly = true, automatic = true)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    Log.w(TAG, "Automatic update incomplete for ${repo.id}")
+                }
+            }
         }
     }
 
@@ -689,13 +698,20 @@ class PluginManager @Inject constructor(
         }
     }
 
-    suspend fun installCloud(repoId: String, entryName: String? = null, updatesOnly: Boolean = false): Int =
+    suspend fun setCloudUpdates(repoId: String, enabled: Boolean) = reconcileMutex.withLock {
+        val repo = repositories.first().first { it.id == repoId && it.type == RepositoryType.EXTERNAL_DEX }
+        dataStore.updateRepository(repo.copy(autoUpdateInstalled = enabled))
+    }
+
+    suspend fun installCloud(repoId: String, entryName: String? = null, updatesOnly: Boolean = false, automatic: Boolean = false): Int =
         reconcileMutex.withLock {
             val repo = repositories.first().first { it.id == repoId && it.type == RepositoryType.EXTERNAL_DEX }
+            if (automatic && (!repo.autoUpdateInstalled || !repo.enabled || !pluginsEnabled.first())) return@withLock 0
             val installed = scrapers.first().associateBy { it.id }
             val entries = repo.catalog.filter { item ->
                 val old = installed["$repoId:${item.internalName}"]
                 when {
+                    automatic && (old?.enabled != true || item.status != 1) -> false
                     entryName != null -> entryName == item.internalName
                     old == null -> !updatesOnly
                     else -> item.version > (old.version.toIntOrNull() ?: 0)

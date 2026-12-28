@@ -212,6 +212,11 @@ fun HeroContentSection(
     // During a trailer the hero fills the screen so the logo sits at the bottom
     // on screens taller than the hero (lower-density TV boxes).
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+    val reveal = remember(meta.name) { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(reveal) {
+        if (com.nuvio.tv.core.runtime.DeviceMemoryProfile.isLowRam) reveal.snapTo(1f)
+        else reveal.animateTo(1f, tween(280))
+    }
     val heroHeight by animateDpAsState(
         targetValue = if (isTrailerPlaying) maxOf(540.dp, screenHeight) else 540.dp,
         animationSpec = tween(600),
@@ -226,7 +231,12 @@ fun HeroContentSection(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer { translationY = hideSlideOffset.toPx() }
+                .graphicsLayer {
+                    alpha = reveal.value
+                    translationY = hideSlideOffset.toPx() + (1f - reveal.value) * 14.dp.toPx()
+                }
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(
+                    Color.Transparent, Color.Black.copy(alpha = if (isTrailerPlaying) 0f else 0.55f))))
                 .animateContentSize(
                     animationSpec = tween(600)
                 )

@@ -110,12 +110,14 @@ internal fun CloudProviderPanel(
     onPlay: (String) -> Unit
 ) {
     val vm: CloudBrowserModel = hiltViewModel()
-    val sources = vm.sources.collectAsState(initial = null).value ?: return
+    val entries = vm.sources.collectAsState(initial = null).value ?: return
     val repos by vm.repositories.collectAsState(initial = emptyList())
     val profile by vm.profiles.activeProfileId.collectAsState()
     val context = LocalContext.current
     val id = LocalConfiguration.current.locales[0].language in listOf("in", "id")
     val prefs = remember(profile) { context.getSharedPreferences("cloud_browser_$profile", 0) }
+    val sources = orderedSources(entries, prefs, id)
+    var mix by remember(profile) { mutableStateOf(false) }
     var sourceId by remember(profile) { mutableStateOf(prefs.getString("source", "").orEmpty()) }
     val source = sources.firstOrNull { it.id == sourceId }
     SideEffect { onMode(sources.isNotEmpty(), source != null) }
@@ -154,6 +156,7 @@ internal fun CloudProviderPanel(
         if (api == null) return@LaunchedEffect
         if (query.isNotBlank()) delay(450)
         val response = providerCall { browseCloud(api, query, category, page) }
+        source?.let { prefs.edit().putInt("last_${it.id}", if (response == null) -1 else 1).apply() }
         failed = response == null
         results = response
     }
@@ -163,6 +166,7 @@ internal fun CloudProviderPanel(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             CloudButton("CloudStream  ·  " + (source?.name ?: if (id) "Pilih provider" else "Choose provider"),
                 Modifier.focusRequester(sourceFocus).widthIn(max = 310.dp), source != null) { picker = true }
+            CloudButton(if (query.isBlank()) "★ Mix" else if (id) "★ Cari bersama" else "★ Search all") { mix = true }
             if (source != null) {
                 CloudButton(if (id) "Katalog biasa" else "Standard catalogs") {
                     sourceId = ""
@@ -219,9 +223,10 @@ internal fun CloudProviderPanel(
             }
         }
     }
+    if (mix) CloudMix(vm, prefs, sources, query, id, { mix = false }, onPlay)
     if (picker) CloudList(if (id) "Pilih provider" else "Choose provider", { picker = false },
         sources.map { item ->
-            listOfNotNull(item.name, repos.find { it.id == item.repositoryId }?.name,
+            listOfNotNull(prefs.health(item.id), item.name, repos.find { it.id == item.repositoryId }?.name,
                 item.contentLanguage.firstOrNull()).joinToString("   ·   ")
         }, sources.indexOfFirst { it.id == sourceId }.coerceAtLeast(0), if (id) "Cari provider atau repositori" else "Find provider or repository") { i ->
         sourceId = sources[i].id
@@ -253,18 +258,7 @@ internal fun CloudList(title: String, close: () -> Unit, options: List<String>, 
             Text(title, color = Color.White, fontSize = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             var filter by remember { mutableStateOf("") }
             if (hint != null) {
-                androidx.compose.foundation.text.BasicTextField(
-                    value = filter, onValueChange = { filter = it }, singleLine = true,
-                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp),
-                    cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
-                    modifier = Modifier.fillMaxWidth().background(Color(0xFF293A52), RoundedCornerShape(12.dp)).padding(12.dp),
-                    decorationBox = { field ->
-                        Box {
-                            if (filter.isEmpty()) Text(hint, color = Color.LightGray, fontSize = 14.sp)
-                            field()
-                        }
-                    }
-                )
+                com.nuvio.tv.ui.components.RemoteTextField(filter, hint, Modifier.fillMaxWidth()) { filter = it }
             }
             val visible = remember(options, filter) { options.indices.filter { options[it].contains(filter.trim(), true) } }
             val initial = remember { FocusRequester() }

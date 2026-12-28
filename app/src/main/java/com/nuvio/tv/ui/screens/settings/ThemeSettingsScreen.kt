@@ -309,6 +309,7 @@ fun ThemeSettingsContent(
             }
 
             AmbientModeSettingsCard()
+            TvOptions(context.findActivity() as? com.nuvio.tv.MainActivity)
 
             SettingsGroupCard(
                 modifier = Modifier.fillMaxWidth(),

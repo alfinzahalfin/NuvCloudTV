@@ -564,19 +564,6 @@ private fun AddRepositoryInline(
     onConfirm: () -> Unit,
     isLoading: Boolean
 ) {
-    val keyboardController = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
-    val textFieldFocusRequester = remember { FocusRequester() }
-    var isEditing by remember { mutableStateOf(false) }
-
-    // When isEditing changes to true, focus the text field and show keyboard
-    LaunchedEffect(isEditing) {
-        if (isEditing) {
-            textFieldFocusRequester.requestFocus()
-            keyboardController?.show()
-        }
-    }
-
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = NuvioTheme.colors.BackgroundCard),
@@ -601,80 +588,11 @@ private fun AddRepositoryInline(
                 horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Surface always stays in the tree for stable D-pad focus
-                Surface(
-                    onClick = { isEditing = true },
-                    modifier = Modifier.weight(1f),
-                    colors = ClickableSurfaceDefaults.colors(
-                        containerColor = NuvioTheme.colors.BackgroundElevated,
-                        focusedContainerColor = NuvioTheme.colors.BackgroundElevated
-                    ),
-                    border = ClickableSurfaceDefaults.border(
-                        border = Border(
-                            border = BorderStroke(NuvioTheme.spacing.hairline, NuvioTheme.colors.Border),
-                            shape = RoundedCornerShape(NuvioTheme.radii.md)
-                        ),
-                        focusedBorder = Border(
-                            border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
-                            shape = RoundedCornerShape(NuvioTheme.radii.md)
-                        )
-                    ),
-                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md)),
-                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1f)
-                ) {
-                    Box(modifier = Modifier.padding(NuvioTheme.spacing.md)) {
-                        BasicTextField(
-                            value = url,
-                            onValueChange = onUrlChange,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .focusRequester(textFieldFocusRequester)
-                                .onFocusChanged {
-                                    if (!it.isFocused && isEditing) {
-                                        isEditing = false
-                                        keyboardController?.hide()
-                                    }
-                                },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Text,
-                                imeAction = ImeAction.Done,
-                                autoCorrectEnabled = false
-                            ),
-                            keyboardActions = KeyboardActions(
-                                onDone = {
-                                    onConfirm()
-                                    isEditing = false
-                                    keyboardController?.hide()
-                                    focusManager.clearFocus(force = true)
-                                }
-                            ),
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                color = NuvioTheme.colors.TextPrimary,
-                                textDirection = TextDirection.Content
-                            ),
-                            cursorBrush = SolidColor(if (isEditing) NuvioTheme.colors.Primary else Color.Transparent),
-                            decorationBox = { innerTextField ->
-                                if (url.isEmpty()) {
-                                    Text(
-                                        text = stringResource(R.string.plugin_url_or_short_code_placeholder),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = NuvioTheme.colors.TextTertiary
-                                    )
-                                }
-                                innerTextField()
-                            }
-                        )
-                    }
-                }
-
+                com.nuvio.tv.ui.components.RemoteTextField(
+                    url, stringResource(R.string.plugin_url_or_short_code_placeholder), Modifier.weight(1f), onUrlChange
+                )
                 Button(
-                    onClick = {
-                        onConfirm()
-                        isEditing = false
-                        keyboardController?.hide()
-                        focusManager.clearFocus(force = true)
-                    },
+                    onClick = onConfirm,
                     enabled = !isLoading && url.isNotBlank(),
                     modifier = Modifier
                         .focusProperties { end = FocusRequester.Cancel }

@@ -158,7 +158,9 @@ fun ModernHomeContent(
     val alwaysShowLandscapeClearlogo = uiState.alwaysShowLandscapeClearlogo
     val fullScreenBackdrop = uiState.modernHeroFullScreenBackdropEnabled
     val trailerPlaybackTarget = uiState.focusedPosterBackdropTrailerPlaybackTarget
-    val effectiveAutoplayEnabled =
+    val dataSaver = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("tv_options", 0)
+        .getBoolean("saver", false)
+    val effectiveAutoplayEnabled = !dataSaver &&
         !com.nuvio.tv.core.runtime.DeviceMemoryProfile.isUltraLowRam &&
         uiState.focusedPosterBackdropTrailerEnabled &&
             (useLandscapePosters || uiState.focusedPosterBackdropExpandEnabled)
@@ -952,7 +954,7 @@ fun ModernHomeContent(
                         heroBackdrop = heroBackdrop,
                         preview = preview,
                         enrichmentActive = enrichmentActive,
-                        shouldPlayTrailer = !com.nuvio.tv.core.runtime.DeviceMemoryProfile.isUltraLowRam && shouldPlayHeroTrailerState.value,
+                        shouldPlayTrailer = !dataSaver && !com.nuvio.tv.core.runtime.DeviceMemoryProfile.isUltraLowRam && shouldPlayHeroTrailerState.value,
                         trailerFirstFrameRendered = heroTrailerFirstFrameRendered,
                         trailerUrl = heroMediaUrl,
                         trailerAudioUrl = heroMediaAudioUrl,

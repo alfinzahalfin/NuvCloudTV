@@ -242,6 +242,7 @@ fun PlayerScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val playerBadges = rememberPlayerBadges(viewModel, uiState)
+    var viewingTools by remember { mutableStateOf(false) }
     val previewFrames = rememberSeekFrames(viewModel, uiState)
     val partyState by viewModel.party.state.collectAsState()
     val partyPlayback by viewModel.party.playback.collectAsState()
@@ -699,6 +700,11 @@ fun PlayerScreen(
             .focusRequester(containerFocusRequester)
             .focusable(enabled = uiState.error == null)
             .onPreviewKeyEvent { keyEvent ->
+                if (keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_MENU ||
+                    keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_PROG_BLUE) {
+                    if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_UP) viewingTools = true
+                    return@onPreviewKeyEvent true
+                }
                 // Consume the confirm KEY_UP that opened the subtitle timing dialog before
                 // the newly focused "Sync" button can treat it as a second click. Preview
                 // is required: after open, focus moves into the dialog so onKeyEvent on
@@ -2182,6 +2188,7 @@ fun PlayerScreen(
             )
         }
 
+        ViewingTools(viewModel, uiState, viewingTools) { viewingTools = false }
         if (uiState.showDiscTitlesDialog) {
             DiscTitlesDialog(
                 titles = uiState.discTitles,
