@@ -1299,7 +1299,7 @@ class PluginManager @Inject constructor(
                             enabled = existingScrapers.firstOrNull { it.id == scraperId }?.enabled ?: !repoDisabled,
                             manifestEnabled = plugin.status == 1,
                             logo = plugin.iconUrl,
-                            contentLanguage = emptyList(),
+                            contentLanguage = listOfNotNull(plugin.language),
                             formats = null,
                             type = RepositoryType.EXTERNAL_DEX
                         )

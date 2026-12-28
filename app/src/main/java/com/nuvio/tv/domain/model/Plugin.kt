@@ -145,7 +145,8 @@ data class ExternalPluginEntry(
     val iconUrl: String? = null,
     val url: String,
     val fileSize: Long? = null,
-    val repositoryUrl: String? = null
+    val repositoryUrl: String? = null,
+    val language: String? = null
 )
 
 const val PLUGIN_BINGE_GROUP_PREFIX = "local-plugin-"

@@ -146,7 +146,8 @@ fun SearchScreen(
     viewModel: SearchViewModel = hiltViewModel(),
     onNavigateToDetail: (String, String, String) -> Unit,
     onNavigateToSeeAll: (catalogId: String, addonId: String, type: String) -> Unit = { _, _, _ -> },
-    onOpenDiscover: () -> Unit = {}
+    onOpenDiscover: () -> Unit = {},
+    onCloudPlayback: (String) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val watchedMovieIds by viewModel.watchedMovieIds.collectAsState()
@@ -167,6 +168,9 @@ fun SearchScreen(
     // Track the whole input row, including voice and Discover.
     var inputRowHasFocus by remember { mutableStateOf(false) }
     var isRecentSearchSectionFocused by remember { mutableStateOf(false) }
+    var cloudActive by rememberSaveable { mutableStateOf(false) }
+    var cloudAvailable by remember { mutableStateOf(false) }
+    val cloudSourceFocus = remember { FocusRequester() }
     var focusResults by remember { mutableStateOf(false) }
     var pendingFocusMoveToResultsQuery by remember { mutableStateOf<String?>(null) }
     var pendingFocusMoveSawSearching by remember { mutableStateOf(false) }
@@ -654,7 +658,7 @@ fun SearchScreen(
                 SearchInputField(
                     modifier = Modifier.onFocusChanged { inputRowHasFocus = it.hasFocus },
                     query = uiState.query,
-                    canMoveToResults = canMoveToResults,
+                    canMoveToResults = canMoveToResults || cloudAvailable,
                     voiceFocusRequester = if (isVoiceSearchAvailable) voiceFocusRequester else null,
                     searchFocusRequester = searchFocusRequester,
                     onSearchFieldFocusChanged = { focused ->
@@ -676,7 +680,7 @@ fun SearchScreen(
                         // D-pad down from the text field is the user's confirmation that the
                         // live-search results are useful, even before a particular card opens.
                         viewModel.onEvent(SearchEvent.RememberSearchFromTextInput)
-                        focusResults = true
+                        if (cloudAvailable) cloudSourceFocus.requestFocus() else focusResults = true
                     },
                     onOpenDiscover = {
                         // Arm the restore so coming back lands on this button rather than the
@@ -690,8 +694,18 @@ fun SearchScreen(
                     clearHistoryFocusRequester = if (showRecentSearches) recentClearHistoryFocusRequester else null,
                     isScreenActive = isScreenActive
                 )
+                CloudProviderPanel(
+                    query = trimmedQuery, sourceFocus = cloudSourceFocus,
+                    onMode = { available, selected ->
+                        cloudAvailable = available
+                        cloudActive = selected
+                        if (selected) focusResults = false
+                    },
+                    onPlay = onCloudPlayback
+                )
             }
 
+            if (cloudActive) return@LazyColumn
             if (isDiscoverMode) {
                 if (showRecentSearches) {
                     item(key = "recent_searches") {

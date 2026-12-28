@@ -32,7 +32,7 @@ Di TV kelas 1 GB, aplikasi membatasi pencarian sumber ke tiga penyedia dan unduh
 | ARM 64-bit | `NuvCloudTV-arm64-v8a-test.apk` |
 | ARM 32-bit | `NuvCloudTV-armeabi-v7a-test.apk` |
 
-Mulai revisi antarmuka kedua, Compact memakai ID `com.alfinzahalfin.nuvcloudtv` agar dapat dipasang bersama Nuvio TV. Data lokal dari ID lama tidak dipindahkan otomatis.
+Mulai revisi antarmuka kedua, Compact memakai ID `com.nuvcloud.tv` agar dapat dipasang bersama Nuvio TV. Data lokal dari ID lama tidak dipindahkan otomatis.
 
 Compact menyediakan bahasa Indonesia dan Inggris. Artefak pengujian tersedia selama tujuh hari. APK memakai kunci pengujian sementara dan hanya dapat memperbarui instalasi dengan tanda tangan yang sama.
 
@@ -48,7 +48,11 @@ Build Compact mengambil konfigurasi klien publik dari [server resmi Nuvio](https
 
 1. Pada varian `full`, gunakan mode **Lanjutan**. Buka **Pengaturan → Konten & Penemuan → Plugin → Tambah repositori**.
 2. Masukkan URL HTTPS manifest `repo.json` dengan `pluginLists`, atau URL daftar `plugins.json` secara langsung.
-3. Aktifkan penyedia yang diinginkan dan periksa sumber di halaman pemutaran.
+3. Aktifkan plugin dan penyedia di pengaturan. Anda juga dapat memasukkan satu kode singkat per repositori. Pertahankan angka nol di awal.
+4. Buka **Pencarian → CloudStream → Pilih provider**. Pilih ekstensi lalu salah satu provider jika ekstensi mendaftarkan lebih dari satu. Pilihan disimpan per profil.
+5. Kosongkan kata kunci untuk melihat kategori provider jika tersedia. Ketik judul untuk mencari langsung. Pilih poster, episode, lalu sumber pemutaran. Pilih **Katalog biasa** untuk kembali ke pencarian add-on.
+
+Sebagian plugin hanya menemukan tautan dari ID film dan tidak menawarkan katalog atau pencarian judul. Untuk plugin seperti ini, buka detail film dari katalog biasa lalu pilih sumber pemutaran.
 
 Ekstensi `.cs3` menjalankan kode di dalam aplikasi. Tambahkan hanya repositori tepercaya. Kompatibilitas bergantung pada API yang digunakan penyedia. Varian Play Store tidak memuat ekstensi ini.
 

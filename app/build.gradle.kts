@@ -142,7 +142,7 @@ android {
             // Optional bilingual build for Indonesian TVs. Android uses "in" for Bahasa Indonesia.
             resourceConfigurations += listOf("en", "in")
         }
-        applicationId = "com.alfinzahalfin.nuvcloudtv"
+        applicationId = "com.nuvcloud.tv"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 24
         targetSdk = 36
@@ -203,7 +203,7 @@ android {
         }
         create("playstore") {
             dimension = "distribution"
-            applicationId = "com.alfinzahalfin.nuvcloudtv.play"
+            applicationId = "com.nuvcloud.tv.play"
             buildConfigField("boolean", "FEATURE_PLUGINS_ENABLED", "false")
             buildConfigField("boolean", "FEATURE_IN_APP_UPDATES_ENABLED", "false")
             buildConfigField("boolean", "FEATURE_IN_APP_TRAILERS_ENABLED", "false")
@@ -376,7 +376,7 @@ android {
 androidComponents {
     onVariants(selector().withBuildType("debug")) { variant ->
         val isPlaystore = variant.productFlavors.any { it.second == "playstore" }
-        variant.applicationId.set(if (isPlaystore) "com.alfinzahalfin.nuvcloudtv.play.debug" else "com.alfinzahalfin.nuvcloudtv.debug")
+        variant.applicationId.set(if (isPlaystore) "com.nuvcloud.tv.play.debug" else "com.nuvcloud.tv.debug")
     }
     // Only the full flavor ships the in-app updater.
     onVariants(selector().withFlavor("distribution" to "full")) { variant ->

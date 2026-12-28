@@ -1,0 +1,292 @@
+package com.nuvio.tv.ui.screens.search
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.tv.material3.Text
+import coil3.compose.AsyncImage
+import com.lagradost.cloudstream3.*
+import com.nuvio.tv.core.plugin.PluginManager
+import com.nuvio.tv.core.plugin.cloudstream.ExternalExtensionLoader
+import com.nuvio.tv.core.plugin.cloudstream.ExternalExtensionRunner
+import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.domain.model.LocalScraperResult
+import com.nuvio.tv.domain.model.RepositoryType
+import com.nuvio.tv.ui.navigation.Screen
+import com.nuvio.tv.ui.screens.player.StreamSidecarSubtitles
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.map
+
+@HiltViewModel
+internal class CloudBrowserModel @Inject constructor(
+    manager: PluginManager,
+    val profiles: ProfileManager,
+    val loader: ExternalExtensionLoader,
+    val runner: ExternalExtensionRunner
+) : ViewModel() {
+    val sources = manager.enabledScrapers.map { entries ->
+        entries.filter { it.type == RepositoryType.EXTERNAL_DEX }.sortedBy { it.name.lowercase() }
+    }
+    val repositories = manager.repositories
+}
+
+internal data class CloudPage(val hits: List<SearchResponse>, val more: Boolean)
+
+internal suspend fun browseCloud(api: MainAPI, query: String, category: Int, page: Int): CloudPage {
+    if (query.isNotBlank()) {
+        val result = api.search(query.trim(), page)
+        return CloudPage(result?.items.orEmpty(), result?.hasNext == true)
+    }
+    if (!api.hasMainPage) return CloudPage(emptyList(), false)
+    val row = api.mainPage.getOrNull(category) ?: return CloudPage(emptyList(), false)
+    val result = api.getMainPage(page, MainPageRequest(row.name, row.data, row.horizontalImages))
+    return CloudPage(result?.items.orEmpty().flatMap { it.list }.distinctBy { it.url }, result?.hasNext == true)
+}
+
+private data class Part(val data: String, val label: String, val season: Int? = null, val number: Int? = null)
+
+private fun partsOf(response: LoadResponse): List<Part> {
+    fun episode(e: Episode, index: Int, track: String = ""): Part {
+        val label = listOfNotNull(track.takeIf { it.isNotEmpty() }, e.season?.let { "S$it" },
+            "E${e.episode ?: index + 1}", e.name).joinToString("  ")
+        return Part(e.data, label, e.season, e.episode ?: index + 1)
+    }
+    return when (response) {
+        is MovieLoadResponse -> listOf(Part(response.dataUrl, response.name))
+        is LiveStreamLoadResponse -> listOf(Part(response.dataUrl, response.name))
+        is TvSeriesLoadResponse -> response.episodes.mapIndexed { i, e -> episode(e, i) }
+        is AnimeLoadResponse -> response.episodes.flatMap { (track, eps) ->
+            eps.mapIndexed { i, e -> episode(e, i, track.toString()) }
+        }
+        else -> emptyList()
+    }
+}
+
+private suspend fun <T> providerCall(block: suspend () -> T): T? = try {
+    withContext(Dispatchers.IO) { withTimeoutOrNull(65_000) { block() } }
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    null
+} catch (_: LinkageError) {
+    null
+} catch (_: NotImplementedError) {
+    null
+}
+
+@Composable
+internal fun CloudProviderPanel(
+    query: String,
+    sourceFocus: FocusRequester,
+    onMode: (Boolean, Boolean) -> Unit,
+    onPlay: (String) -> Unit
+) {
+    val vm: CloudBrowserModel = hiltViewModel()
+    val sources by vm.sources.collectAsState(initial = emptyList())
+    val repos by vm.repositories.collectAsState(initial = emptyList())
+    val profile by vm.profiles.activeProfileId.collectAsState()
+    val context = LocalContext.current
+    val id = LocalConfiguration.current.locales[0].language in listOf("in", "id")
+    val prefs = remember(profile) { context.getSharedPreferences("cloud_browser_$profile", 0) }
+    var sourceId by remember(profile) { mutableStateOf(prefs.getString("source", "").orEmpty()) }
+    val source = sources.firstOrNull { it.id == sourceId }
+    SideEffect { onMode(sources.isNotEmpty(), source != null) }
+    if (sources.isEmpty()) return
+    var picker by remember { mutableStateOf(false) }
+    var retry by remember { mutableIntStateOf(0) }
+    var apis by remember(source, retry) { mutableStateOf<List<MainAPI>?>(null) }
+    var index by remember(source) { mutableIntStateOf(prefs.getInt("api_$sourceId", 0)) }
+    val api = apis?.getOrNull(index) ?: apis?.firstOrNull()
+    var category by remember(api) { mutableIntStateOf(0) }
+    var page by remember(api, category, query) { mutableIntStateOf(1) }
+    var results by remember(api, category, query, page, retry) { mutableStateOf<CloudPage?>(null) }
+    var failed by remember(api, category, query, page, retry) { mutableStateOf(false) }
+    var selected by remember(results) { mutableStateOf<SearchResponse?>(null) }
+    LaunchedEffect(source, retry) {
+        if (source != null) apis = providerCall {
+            vm.loader.ensureExtractorsLoaded(listOf(source.id))
+            vm.loader.loadExtension(source.id)
+        }.orEmpty()
+    }
+    LaunchedEffect(api, query, category, page, retry) {
+        if (api == null) return@LaunchedEffect
+        if (query.isNotBlank()) delay(450)
+        val response = providerCall { browseCloud(api, query, category, page) }
+        failed = response == null
+        results = response
+    }
+
+    Column(Modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            CloudButton("CloudStream  ·  " + (source?.name ?: if (id) "Pilih provider" else "Choose provider"),
+                Modifier.focusRequester(sourceFocus).widthIn(max = 310.dp), source != null) { picker = true }
+            if (source != null) {
+                CloudButton(if (id) "Katalog biasa" else "Standard catalogs") {
+                    sourceId = ""
+                    prefs.edit().remove("source").apply()
+                }
+                CloudButton(if (id) "Muat ulang" else "Reload") { retry++ }
+            }
+        }
+        if (source != null) {
+            val choices = apis.orEmpty()
+            if (choices.size > 1) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                itemsIndexed(choices) { i, provider ->
+                    CloudButton(provider.name, active = provider === api) {
+                        index = i
+                        prefs.edit().putInt("api_$sourceId", i).apply()
+                    }
+                }
+            }
+            if (api != null && query.isEmpty() && api.hasMainPage && api.mainPage.size > 1) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    itemsIndexed(api.mainPage) { i, section ->
+                        CloudButton(section.name.ifBlank { "#${i + 1}" }, active = category == i) { category = i }
+                    }
+                }
+            }
+            val status = when {
+                apis?.isEmpty() == true -> if (id) "Plugin tidak menyediakan katalog atau gagal dimuat. Pilih provider lain." else "No catalog or plugin could not load. Choose a different provider."
+                failed -> if (id) "Provider tidak merespons atau fitur ini tidak didukung." else "Provider unavailable or operation unsupported."
+                api != null && query.isBlank() && !api.hasMainPage -> if (id) "Ketik judul untuk mencari di ${api.name}." else "Type a title to search ${api.name}."
+                results == null -> if (id) "Memuat…" else "Loading…"
+                results?.hits.isNullOrEmpty() -> if (id) "Tidak ada hasil. Ganti provider atau kata kunci." else "No results. Try another provider or title."
+                else -> null
+            }
+            if (status != null) Text(status, color = Color.LightGray, fontSize = 14.sp)
+            val current = results
+            if (current != null) key(current, page) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    itemsIndexed(current.hits) { _, hit ->
+                        var focus by remember { mutableStateOf(false) }
+                        Column(Modifier.width(112.dp).clip(RoundedCornerShape(12.dp))
+                            .background(if (focus) Color.White else Color(0xFF202632))
+                            .onFocusChanged { focus = it.isFocused }.clickable { selected = hit }.padding(4.dp)) {
+                            AsyncImage(model = hit.posterUrl, contentDescription = null, contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxWidth().height(134.dp).clip(RoundedCornerShape(9.dp)))
+                            Text(hit.name, color = if (focus) Color.Black else Color.White, maxLines = 2,
+                                overflow = TextOverflow.Ellipsis, fontSize = 12.sp, modifier = Modifier.padding(5.dp))
+                        }
+                    }
+                }
+            }
+            if (page > 1 || current?.more == true) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (page > 1) CloudButton("‹  ${page - 1}") { page-- }
+                if (current?.more == true) CloudButton("${page + 1}  ›") { page++ }
+            }
+        }
+    }
+    if (picker) CloudList(if (id) "Pilih provider" else "Choose provider", { picker = false },
+        sources.map { item ->
+            listOfNotNull(item.name, repos.find { it.id == item.repositoryId }?.name,
+                item.contentLanguage.firstOrNull()).joinToString("   ·   ")
+        }, sources.indexOfFirst { it.id == sourceId }.coerceAtLeast(0)) { i ->
+        sourceId = sources[i].id
+        prefs.edit().putString("source", sourceId).apply()
+        picker = false
+    }
+    selected?.let { hit ->
+        if (api != null) CloudDetails(hit, api, vm.runner, id, { selected = null }, onPlay)
+    }
+}
+
+@Composable
+private fun CloudButton(text: String, modifier: Modifier = Modifier, active: Boolean = false, click: () -> Unit) {
+    var focus by remember { mutableStateOf(false) }
+    Box(modifier.clip(RoundedCornerShape(18.dp))
+        .background(if (focus) Color.White else if (active) Color(0xFF215879) else Color(0xFF262B35))
+        .onFocusChanged { focus = it.isFocused }.clickable(onClick = click)
+        .padding(horizontal = 14.dp, vertical = 9.dp)) {
+        Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, color = if (focus) Color.Black else Color.White)
+    }
+}
+
+@Composable
+private fun CloudList(title: String, close: () -> Unit, options: List<String>, start: Int = 0, pick: (Int) -> Unit) {
+    Dialog(onDismissRequest = close) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFF121823)).padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(title, color = Color.White, fontSize = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val initial = remember { FocusRequester() }
+            val state = androidx.compose.foundation.lazy.rememberLazyListState(start)
+            LazyColumn(Modifier.heightIn(max = 300.dp), state = state, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                itemsIndexed(options) { i, label ->
+                    val modifier = if (i == start) Modifier.focusRequester(initial) else Modifier
+                    CloudButton(label, modifier.fillMaxWidth()) { pick(i) }
+                }
+            }
+            LaunchedEffect(options.size) { if (options.isNotEmpty()) initial.requestFocus() }
+        }
+    }
+}
+
+@Composable
+private fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExtensionRunner,
+    id: Boolean, close: () -> Unit, onPlay: (String) -> Unit) {
+    var parts by remember(hit) { mutableStateOf<List<Part>?>(null) }
+    var part by remember(hit) { mutableStateOf<Part?>(null) }
+    var links by remember(part) { mutableStateOf<List<LocalScraperResult>?>(null) }
+    LaunchedEffect(hit) {
+        val items = providerCall { api.load(hit.url)?.let(::partsOf) }.orEmpty()
+        parts = items
+        part = items.singleOrNull()
+    }
+    LaunchedEffect(part) {
+        val episode = part ?: return@LaunchedEffect
+        links = providerCall { runner.linksForSelection(api, episode.data) }.orEmpty()
+    }
+    val back = { if (part != null && parts.orEmpty().size > 1) part = null else close() }
+    val episodes = part == null
+    val titles = if (episodes) parts?.map { it.label } else links?.map {
+        listOfNotNull(it.title, it.quality).joinToString("  ·  ")
+    }
+    val message = if (titles == null) {
+        if (id) "Memuat…" else "Loading…"
+    } else if (id) "Tidak ada sumber yang dapat diputar" else "No playable sources"
+    key(part, titles == null) {
+        CloudList(hit.name, back, titles?.takeIf { it.isNotEmpty() } ?: listOf(message)) { i ->
+            when {
+                titles == null -> Unit
+                titles.isEmpty() -> back()
+                episodes -> part = parts?.getOrNull(i)
+                else -> links?.getOrNull(i)?.let { link ->
+                    val episode = part
+                    StreamSidecarSubtitles.set(link.url, link.subtitles)
+                    val route = Screen.Player.createRoute(streamUrl = link.url, title = hit.name,
+                        contentName = hit.name, poster = hit.posterUrl, addonName = api.name,
+                        streamName = link.title, headers = link.headers, streamType = link.type,
+                        season = episode?.season, episode = episode?.number, episodeTitle = episode?.label)
+                    close()
+                    onPlay(route)
+                }
+            }
+        }
+    }
+}

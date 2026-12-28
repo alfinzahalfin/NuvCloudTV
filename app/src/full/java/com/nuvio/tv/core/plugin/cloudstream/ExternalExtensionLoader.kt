@@ -181,7 +181,7 @@ class ExternalExtensionLoader @Inject constructor(
         .build()
 
     /** Cache of loaded MainAPI instances by scraper ID */
-    private val apiCache = ConcurrentHashMap<String, MainAPI>()
+    private val apiCache = ConcurrentHashMap<String, List<MainAPI>>()
 
     /** Cache of loaded class loaders by scraper ID */
     private val classLoaderCache = ConcurrentHashMap<String, DexClassLoader>()
@@ -268,7 +268,7 @@ class ExternalExtensionLoader @Inject constructor(
      */
     fun loadExtension(scraperId: String): List<MainAPI> {
         // Check cache first
-        apiCache[scraperId]?.let { return listOf(it) }
+        apiCache[scraperId]?.let { return it }
         com.nuvio.tv.core.runtime.PluginRuntimeHooks.ensureCloudstreamInitialized()
 
         val dexFile = File(extensionsDir, "${safeFileName(scraperId)}.cs3")
@@ -399,13 +399,8 @@ class ExternalExtensionLoader @Inject constructor(
                 }
             }
 
-            apis.forEach { api ->
-                apiCache["$scraperId:${api.name}"] = api
-            }
-
-            // Also cache the first API under the plain scraper ID
             if (apis.isNotEmpty()) {
-                apiCache[scraperId] = apis.first()
+                apiCache[scraperId] = apis.toList()
             }
 
             Log.d(TAG, "Loaded extension $scraperId: ${apis.size} providers (${apis.joinToString { it.name }})")
@@ -428,7 +423,7 @@ class ExternalExtensionLoader @Inject constructor(
      * Get a cached MainAPI for the given scraper ID, loading if necessary.
      */
     fun getApi(scraperId: String): MainAPI? {
-        return apiCache[scraperId] ?: run {
+        return apiCache[scraperId]?.firstOrNull() ?: run {
             val apis = loadExtension(scraperId)
             apis.firstOrNull()
         }
@@ -439,8 +434,8 @@ class ExternalExtensionLoader @Inject constructor(
      */
     fun loadExtensionWithDiagnostics(scraperId: String, diagnostics: TestDiagnostics): List<MainAPI> {
         apiCache[scraperId]?.let {
-            diagnostics.addStep("MainAPI cached: ${it.name}")
-            return listOf(it)
+            diagnostics.addStep("Cached providers: ${it.size}")
+            return it
         }
         com.nuvio.tv.core.runtime.PluginRuntimeHooks.ensureCloudstreamInitialized()
 
@@ -559,11 +554,8 @@ class ExternalExtensionLoader @Inject constructor(
                 }
             }
 
-            apis.forEach { api ->
-                apiCache["$scraperId:${api.name}"] = api
-            }
             if (apis.isNotEmpty()) {
-                apiCache[scraperId] = apis.first()
+                apiCache[scraperId] = apis.toList()
             }
 
             apis
@@ -661,7 +653,7 @@ class ExternalExtensionLoader @Inject constructor(
     }
 
     fun deleteExtension(scraperId: String) {
-        apiCache.keys.filter { it.startsWith(scraperId) }.forEach { apiCache.remove(it) }
+        apiCache.remove(scraperId)
         classLoaderCache.remove(scraperId)
         extractorPreloadedIds.remove(scraperId)
         File(extensionsDir, "${safeFileName(scraperId)}.cs3").delete()
@@ -669,7 +661,7 @@ class ExternalExtensionLoader @Inject constructor(
     }
 
     fun evictCache(scraperId: String) {
-        apiCache.keys.filter { it.startsWith(scraperId) }.forEach { apiCache.remove(it) }
+        apiCache.remove(scraperId)
         classLoaderCache.remove(scraperId)
         extractorPreloadedIds.remove(scraperId)
     }

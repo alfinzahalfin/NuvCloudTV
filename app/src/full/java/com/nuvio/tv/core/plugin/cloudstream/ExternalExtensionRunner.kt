@@ -594,6 +594,10 @@ class ExternalExtensionRunner @Inject constructor(
             return emptyList()
         }
 
+        return linksForSelection(api, data)
+    }
+
+    internal suspend fun linksForSelection(api: MainAPI, data: String): List<LocalScraperResult> {
         val links = java.util.Collections.synchronizedList(mutableListOf<ExtractorLink>())
         val subtitles = java.util.Collections.synchronizedList(mutableListOf<SubtitleFile>())
 

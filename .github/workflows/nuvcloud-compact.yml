@@ -40,7 +40,7 @@ jobs:
           set -o pipefail
           for attempt in 1 2 3; do
             if ./gradlew -PcompactTv=true --max-workers=2 :app:testFullDebugUnitTest \
-              --tests '*DeviceMemoryProfileTest' --tests '*CloudStreamUrlTest' \
+              --tests '*DeviceMemoryProfileTest' --tests '*CloudStreamUrlTest' --tests '*CloudBrowserTest' \
               --tests '*QrCodeGeneratorTest' --tests '*ServerDiscoveryPolicyTest' \
               --tests '*FocusRingStyleTest' :app:assembleFullRelease --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then
               break
@@ -68,11 +68,11 @@ jobs:
           cd app/build/outputs/apk/full/release
           for abi in arm64-v8a armeabi-v7a; do
             package=$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest application-id "app-full-$abi-release.apk")
-            test "$package" = com.alfinzahalfin.nuvcloudtv
+            test "$package" = com.nuvcloud.tv
             mv "app-full-$abi-release.apk" "NuvCloudTV-$abi-test.apk"
           done
           du -h NuvCloudTV-*.apk | tee -a "$GITHUB_STEP_SUMMARY"
-          echo "::notice::Verified ARM APKs, com.alfinzahalfin.nuvcloudtv. $(du -h NuvCloudTV-*.apk | xargs)"
+          echo "::notice::Verified ARM APKs, com.nuvcloud.tv. $(du -h NuvCloudTV-*.apk | xargs)"
       - uses: actions/upload-artifact@v7
         with:
           name: NuvCloudTV-ARM-test
