@@ -35,21 +35,26 @@ jobs:
           touch local.dev.properties
           python3 native/usenet/scripts/fetch_prebuilts.py
           python3 native/usenet/scripts/check_prebuilts.py
-      - name: Test and build ARM packages
+      - name: Run Compact tests
         run: |
-          set -o pipefail
+          cat > "$RUNNER_TEMP/compact-build.sh" <<'SH'
+          set -eo pipefail
           for attempt in 1 2 3; do
-            if ./gradlew -PcompactTv=true --max-workers=2 :app:testFullDebugUnitTest \
-              --tests '*DeviceMemoryProfileTest' --tests '*CloudStreamUrlTest' --tests '*CloudBrowserTest' \
-              --tests '*QrCodeGeneratorTest' --tests '*ServerDiscoveryPolicyTest' \
-              --tests '*FocusRingStyleTest' :app:assembleFullRelease --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then
-              break
+            if ./gradlew -PcompactTv=true --max-workers=2 "$@" --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then
+              exit 0
             fi
             if [[ "$attempt" == 3 ]] || ! grep -q 'status code 429' "$RUNNER_TEMP/gradle.log"; then
               exit 1
             fi
             sleep $((60 * attempt))
           done
+          SH
+          bash "$RUNNER_TEMP/compact-build.sh" :app:testFullDebugUnitTest \
+            --tests '*DeviceMemoryProfileTest' --tests '*CloudStreamUrlTest' --tests '*CloudBrowserTest' \
+            --tests '*QrCodeGeneratorTest' --tests '*ServerDiscoveryPolicyTest' --tests '*FocusRingStyleTest'
+      # Keep the two Kotlin compilations out of the same worker pool.
+      - name: Build ARM packages
+        run: bash "$RUNNER_TEMP/compact-build.sh" :app:assembleFullRelease
       - name: Summarize Gradle failure
         if: failure()
         run: |
@@ -59,7 +64,7 @@ jobs:
           log = Path(os.environ["RUNNER_TEMP"]) / "gradle.log"
           if log.exists():
               lines = log.read_text(errors="replace").splitlines()
-              details = [line for line in lines if line.startswith(("e: ", "ERROR:", "Execution failed", "> ", "Caused by: ", "FAILURE:")) or " FAILED" in line]
+              details = [line for line in lines if line.startswith(("e: ", "ERROR:", "Execution failed", "Caused by: ", "FAILURE:")) or " FAILED" in line]
               for line in details[:10]:
                   print("::error::" + line[:600].replace("%", "%25"))
           PY
