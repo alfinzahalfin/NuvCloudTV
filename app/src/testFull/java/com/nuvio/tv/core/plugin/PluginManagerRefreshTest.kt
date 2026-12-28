@@ -440,7 +440,7 @@ class PluginManagerRefreshTest {
     }
 
     @Test
-    fun `refreshing a disabled DEX repository keeps newly added extensions disabled`() = runBlocking {
+    fun `refreshing a disabled DEX repository only updates the catalog and explicit installs stay disabled`() = runBlocking {
         val repo = PluginRepository(
             id = "repo-dex-off",
             name = "Disabled DEX repo",
@@ -449,7 +449,8 @@ class PluginManagerRefreshTest {
             type = RepositoryType.EXTERNAL_DEX,
         )
         val dataStore = mockk<PluginDataStore>(relaxed = true)
-        every { dataStore.repositories } returns flowOf(listOf(repo))
+        val repos = kotlinx.coroutines.flow.MutableStateFlow(listOf(repo))
+        every { dataStore.repositories } returns repos
         every { dataStore.scrapers } returns flowOf(
             listOf(
                 scraper(
@@ -484,11 +485,19 @@ class PluginManagerRefreshTest {
         val fakeFile = mockk<File>(relaxed = true)
         coEvery { extensionLoader.downloadExtension(any(), any()) } returns fakeFile
 
-        newManager(
+        val updated = slot<PluginRepository>()
+        coEvery { dataStore.updateRepository(capture(updated)) } returns Unit
+        val manager = newManager(
             dataStore = dataStore,
             externalRepoParser = repoParser,
             externalExtensionLoader = extensionLoader,
-        ).refreshRepository("repo-dex-off")
+        )
+        manager.refreshRepository(repo.id).getOrThrow()
+        assertEquals(2, updated.captured.catalog.size)
+        coVerify(exactly = 0) { extensionLoader.downloadExtension(any(), any()) }
+        repos.value = listOf(updated.captured)
+        assertEquals(1, manager.installCloud(repo.id, "NewExt"))
+        coVerify(exactly = 1) { extensionLoader.downloadExtension("repo-dex-off:NewExt", any()) }
 
         assertEquals(2, savedSlot.captured.size)
         assertFalse(savedSlot.captured.any { it.enabled })

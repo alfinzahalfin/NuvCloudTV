@@ -73,6 +73,7 @@ class ExternalRepoParser @Inject constructor(
                             }
                         }.awaitAll().flatten()
                     }
+                    if (allPlugins.isEmpty()) return@withContext null
                     return@withContext ExternalRepoParseResult(
                         name = manifest.name,
                         description = manifest.description,

@@ -1,0 +1,337 @@
+package com.nuvio.tv.ui.screens.plugin
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.tv.material3.Text
+import coil3.compose.AsyncImage
+import com.nuvio.tv.domain.model.*
+import com.nuvio.tv.ui.screens.search.CloudBrowserModel
+import com.nuvio.tv.ui.screens.search.CloudButton
+import com.nuvio.tv.ui.screens.search.CloudList
+import kotlinx.coroutines.*
+
+private val muted = Color(0xFFA8B6CB)
+private val mint = Color(0xFF70E5C2)
+private val panel = Color(0xFF161D29)
+
+internal data class ExtensionCard(
+    val repo: PluginRepository,
+    val entry: ExternalPluginEntry?,
+    val installed: ScraperInfo?
+) {
+    val key = entry?.let { "${repo.id}:${it.internalName}" } ?: requireNotNull(installed).id
+    val name = entry?.name ?: installed?.name.orEmpty()
+    val language = entry?.language ?: installed?.contentLanguage?.firstOrNull() ?: "—"
+    val types = entry?.tvTypes ?: installed?.supportedTypes.orEmpty()
+    val update = entry != null && installed != null && entry.version > (installed.version.toIntOrNull() ?: 0)
+    fun matches(type: Int): Boolean = when (type) {
+        0 -> true
+        1 -> types.any { it.contains("movie", true) }
+        2 -> types.any { it.equals("tv", true) || it.contains("series", true) }
+        3 -> types.any { it.contains("anime", true) }
+        4 -> types.any { it.contains("live", true) }
+        else -> (1..4).none { matches(it) }
+    }
+}
+
+internal fun extensionCards(repos: List<PluginRepository>, installed: List<ScraperInfo>): List<ExtensionCard> {
+    val local = installed.associateBy { it.id }.toMutableMap()
+    return repos.flatMap { repo ->
+        val known = repo.catalog.distinctBy { it.internalName }.map {
+            ExtensionCard(repo, it, local.remove("${repo.id}:${it.internalName}"))
+        }
+        known + local.values.filter { it.repositoryId == repo.id }.map { ExtensionCard(repo, null, it) }
+    }.sortedBy { it.name.lowercase() }
+}
+
+@Composable
+private fun CatalogField(value: String, hint: String, modifier: Modifier, change: (String) -> Unit) {
+    var focus by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    BasicTextField(value, change, modifier.onFocusChanged { focus = it.isFocused }
+        .background(panel, shape).border(1.dp, if (focus) Color.White else Color(0xFF313E51), shape)
+        .padding(horizontal = 14.dp, vertical = 10.dp), singleLine = true,
+        textStyle = TextStyle(color = Color.White, fontSize = 13.sp), cursorBrush = SolidColor(mint),
+        decorationBox = { field -> Box {
+            if (value.isEmpty()) Text(hint, fontSize = 13.sp, color = muted, maxLines = 1)
+            field()
+        } })
+}
+
+@Composable
+internal fun CloudCatalog(state: PluginUiState, vm: PluginViewModel, more: () -> Unit,
+    browse: () -> Unit, addons: () -> Unit, remove: (PluginRepository) -> Unit) {
+    val model: CloudBrowserModel = hiltViewModel()
+    val manager = model.manager
+    val profile by model.profiles.activeProfileId.collectAsState()
+    val context = LocalContext.current
+    val id = LocalConfiguration.current.locales[0].language in listOf("in", "id")
+    fun t(ind: String, en: String) = if (id) ind else en
+    val repos = state.repositories.filter { it.type == RepositoryType.EXTERNAL_DEX }
+    val cards = remember(repos, state.scrapers, vm.isReadOnly) {
+        extensionCards(repos, state.scrapers).filter { !vm.isReadOnly || it.installed != null }
+    }
+    val languages = cards.map { it.language }.distinct().sorted()
+    var url by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
+    var repoId by rememberSaveable { mutableStateOf("") }
+    var lang by rememberSaveable { mutableStateOf("") }
+    var type by rememberSaveable { mutableIntStateOf(0) }
+    var status by rememberSaveable { mutableIntStateOf(0) }
+    var dialog by remember { mutableStateOf("") }
+    var selected by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var providers by remember { mutableStateOf<List<String>>(emptyList()) }
+    val scope = rememberCoroutineScope()
+    val chosen = cards.find { it.key == selected }
+    val repo = repos.find { it.id == repoId }
+    val language = lang.takeIf { it in languages }.orEmpty()
+    val visible = cards.filter { card ->
+        (repo == null || card.repo.id == repo.id) && (language.isEmpty() || card.language == language) &&
+            card.name.contains(query.trim(), true) && card.matches(type) &&
+            when (status) { 1 -> card.installed != null; 2 -> card.update; else -> true }
+    }
+    fun work(task: suspend () -> String) {
+        if (busy) return
+        busy = true
+        message = ""
+        scope.launch {
+            try { message = task() }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { message = t("Proses gagal. Periksa koneksi dan status kartu.", "Failed. Check connection and card status.") }
+            finally { busy = false }
+        }
+    }
+    val allRepos = t("Semua repo", "All repos")
+    val allLang = t("Semua bahasa", "All languages")
+    val installed = t("Terpasang", "Installed")
+    val updates = t("Pembaruan", "Updates")
+    val all = t("Semua", "All")
+    val install = t("Pasang", "Install")
+    val update = t("Perbarui", "Update")
+    val cancel = t("Batal", "Cancel")
+    val open = t("Pilih provider", "Choose provider")
+    val uninstall = t("Copot", "Uninstall")
+    val loaded = cards.sumOf { model.loader.loadedProviderCount(it.key) }
+    val span: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
+    LazyVerticalGrid(columns = GridCells.Adaptive(200.dp), modifier = Modifier.fillMaxSize(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(bottom = 40.dp)) {
+        item(span = span) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { CloudButton("CloudStream", active = true) { repoId = ""; lang = ""; query = ""; status = 0; type = 0 } }
+                item { CloudButton("Stremio", click = addons) }
+                item { CloudButton(t("Pengaturan & QR", "Settings & QR"), click = more) }
+                if (!vm.isReadOnly) item {
+                    CloudButton(if (state.pluginsEnabled) t("Plugin aktif", "Plugins on") else t("Plugin nonaktif", "Plugins off"),
+                        active = state.pluginsEnabled) { vm.onEvent(PluginUiEvent.SetPluginsEnabled(!state.pluginsEnabled)) }
+                }
+            }
+        }
+        item(span = span) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(t("Ekstensi", "Extensions"), fontWeight = FontWeight.Bold, color = Color.White, fontSize = 23.sp)
+                    val count = cards.count { it.installed != null }
+                    Text(t("${cards.size} tersedia   ·   $count terpasang   ·   $loaded provider dimuat",
+                        "${cards.size} available   ·   $count installed   ·   $loaded providers loaded"), color = muted, fontSize = 12.sp)
+                }
+                if (!vm.isReadOnly && repos.isNotEmpty()) {
+                    CloudButton(t("Cek versi", "Check versions")) {
+                        work { repos.forEach { manager.refreshRepository(it.id).getOrThrow() }; t("Daftar diperbarui", "List refreshed") }
+                    }
+                    CloudButton(t("Perbarui semua", "Update all")) {
+                        work {
+                            var count = 0
+                            for (r in repos) {
+                                manager.refreshRepository(r.id).getOrThrow()
+                                count += manager.installCloud(r.id, updatesOnly = true)
+                            }
+                            "$updates · $count"
+                        }
+                    }
+                }
+            }
+        }
+        if (!vm.isReadOnly) item(span = span) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CatalogField(url, t("URL repositori atau shortcode", "Repository URL or shortcode"), Modifier.weight(1f)) { url = it }
+                    CloudButton(t("+ Tambah repo", "+ Add repo")) {
+                        if (!state.isAddingRepo && url.isNotBlank() && !busy) {
+                            vm.onEvent(PluginUiEvent.AddRepository(url.trim()))
+                            url = ""
+                        }
+                    }
+                }
+                Text(t("Ekstensi menjalankan kode di TV. Pasang hanya dari sumber tepercaya.",
+                    "Extensions run code on your TV. Install only from trusted sources."), color = muted, fontSize = 11.sp)
+            }
+        }
+        if (busy || state.isAddingRepo || message.isNotBlank()) item(span = span) {
+            Text(if (busy || state.isAddingRepo) t("Memproses…", "Working…") else message, color = mint, fontSize = 13.sp)
+        }
+        items(repos, key = { "repo/" + it.id }, span = { GridItemSpan(maxLineSpan) }) { r ->
+            Row(Modifier.fillMaxWidth().background(panel, RoundedCornerShape(15.dp)).padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(r.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(r.url.substringBefore('?'), color = muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                CloudButton("${cards.count { it.repo.id == r.id && it.installed != null }} / ${r.scraperCount}", active = repo == r) {
+                    repoId = if (repo == r) "" else r.id
+                }
+                if (!vm.isReadOnly) {
+                    CloudButton(t("Pasang semua", "Install all")) {
+                        if (!busy) { selected = r.id; dialog = "batch" }
+                    }
+                    CloudButton(t("Hapus", "Remove")) { if (!busy) remove(r) }
+                }
+            }
+        }
+        if (repos.isNotEmpty()) {
+            item(span = span) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CatalogField(query, t("Cari ekstensi", "Filter extensions"), Modifier.weight(1f)) { query = it }
+                    CloudButton(repo?.name ?: allRepos, Modifier.widthIn(max = 150.dp), repo != null) { dialog = "repo" }
+                    CloudButton(language.ifEmpty { allLang }, Modifier.widthIn(max = 130.dp), language.isNotBlank()) { dialog = "lang" }
+                    listOf(all, installed, updates).forEachIndexed { i, label ->
+                        CloudButton(label, active = status == i) { status = i }
+                    }
+                }
+            }
+            item(span = span) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    listOf(t("Semua jenis", "All types"), t("Film", "Movies"), "TV", "Anime", "Live", t("Lainnya", "Other"))
+                        .forEachIndexed { i, label -> item { CloudButton(label, active = type == i) { type = i } } }
+                }
+            }
+            if (visible.isEmpty()) item(span = span) {
+                Text(t("Tidak ada hasil. Ubah filter atau cek versi.", "No results. Change filters or check versions."), color = muted)
+            }
+        }
+        items(visible, key = { it.key }) { card ->
+            var focus by remember { mutableStateOf(false) }
+            val shape = RoundedCornerShape(16.dp)
+            val local = card.installed
+            val version = card.entry?.version?.toString() ?: local?.version.orEmpty()
+            val label = when {
+                local == null -> "+ $install"
+                card.update -> "$update   v${local.version} → v$version"
+                !local.enabled -> t("Nonaktif", "Disabled")
+                else -> "✓  $installed"
+            }
+            Column(Modifier.fillMaxWidth().height(144.dp).clip(shape)
+                .background(if (focus) Color(0xFF23486A) else panel)
+                .border(if (focus) 2.dp else 1.dp, if (focus) Color.White else Color(0xFF293341), shape)
+                .onFocusChanged { focus = it.isFocused }
+                .clickable { if (!busy) { selected = card.key; dialog = "card" } }.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF2C4865)),
+                        contentAlignment = Alignment.Center) {
+                        Text(card.name.take(1), color = Color.White, fontWeight = FontWeight.Bold)
+                        AsyncImage((card.entry?.iconUrl ?: local?.logo)?.replace("%size%", "96"), null, Modifier.fillMaxSize())
+                    }
+                    Column {
+                        Text(card.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${card.language} · v$version · ${card.repo.name}", color = muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Text(card.entry?.description ?: local?.description.orEmpty(), fontSize = 11.sp,
+                    color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(card.types.joinToString("   ·   "), color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.weight(1f))
+                Text(label, color = if (card.update) Color(0xFFFFD483) else mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+    val close = { dialog = "" }
+    fun choose(key: String, index: Int) {
+        context.getSharedPreferences("cloud_browser_$profile", 0).edit()
+            .putString("source", key).putInt("api_$key", index).apply()
+        close()
+        browse()
+    }
+    when (dialog) {
+        "lang" -> CloudList(allLang, close, listOf(allLang) + languages) { lang = languages.getOrNull(it - 1).orEmpty(); close() }
+        "repo" -> CloudList(allRepos, close, listOf(allRepos) + repos.map { it.name }) { repoId = repos.getOrNull(it - 1)?.id.orEmpty(); close() }
+        "batch" -> repos.find { it.id == selected }?.let { r ->
+            CloudList("${r.name} · ${r.scraperCount}", close, listOf(cancel, t("Pasang semua ekstensi", "Install all extensions"))) { i ->
+                close()
+                if (i == 1) work {
+                    if (r.catalog.isEmpty()) manager.refreshRepository(r.id).getOrThrow()
+                    "$installed · ${manager.installCloud(r.id)}"
+                }
+            }
+        }
+        "remove" -> chosen?.let { card ->
+            CloudList(card.name, close, listOf(cancel, uninstall)) { i ->
+                close()
+                if (i == 1 && !vm.isReadOnly) work { manager.uninstallCloud(card.key); "$uninstall · ${card.name}" }
+            }
+        }
+        "providers" -> chosen?.let { card ->
+            CloudList(card.name, close, providers) { i -> choose(card.key, i) }
+        }
+        "card" -> chosen?.let { card ->
+            val local = card.installed
+            val actions = mutableListOf<Pair<String, () -> Unit>>()
+            if (local != null && local.enabled && state.pluginsEnabled) actions.add(open to {
+                work {
+                    val names = com.nuvio.tv.ui.screens.search.providerCall {
+                        model.loader.loadExtension(card.key).map { it.name }
+                    }.orEmpty()
+                    if (names.isEmpty()) t("Tidak ada provider katalog atau gagal dimuat.", "No catalog provider or load failed.")
+                    else {
+                        providers = names
+                        dialog = "providers"
+                        ""
+                    }
+                }
+            })
+            if (!vm.isReadOnly) {
+                if (local == null || card.update) actions.add((if (local == null) install else update) to {
+                    work {
+                        manager.installCloud(card.repo.id, requireNotNull(card.entry).internalName)
+                        "$installed · ${card.name}"
+                    }
+                })
+                if (local != null) {
+                    if (!state.pluginsEnabled) actions.add(t("Aktifkan plugin", "Enable plugins") to {
+                        vm.onEvent(PluginUiEvent.SetPluginsEnabled(true))
+                    })
+                    actions.add((if (local.enabled) t("Nonaktifkan", "Disable") else t("Aktifkan", "Enable")) to {
+                        vm.onEvent(PluginUiEvent.ToggleScraper(card.key, !local.enabled))
+                    })
+                    actions.add(uninstall to { dialog = "remove" })
+                }
+            }
+            actions.add(cancel to close)
+            CloudList(card.name, close, actions.map { it.first }) { i -> close(); actions[i].second() }
+        }
+    }
+}

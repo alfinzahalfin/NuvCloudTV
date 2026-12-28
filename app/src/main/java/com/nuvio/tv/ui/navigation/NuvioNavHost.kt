@@ -1580,6 +1580,8 @@ private fun PlaybackNavHost(
         if (AppFeaturePolicy.pluginsEnabled) {
             composable(Screen.Plugins.route) {
                 PluginScreen(
+                    onBrowse = { navController.navigate(Screen.Search.route) },
+                    onAddons = { navController.navigate(Screen.AddonManager.route) },
                     onBackPress = { navController.popBackStack() }
                 )
             }

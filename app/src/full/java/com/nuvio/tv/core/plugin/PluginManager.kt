@@ -463,12 +463,12 @@ class PluginManager @Inject constructor(
             description = parseResult.description,
             enabled = true,
             lastUpdated = System.currentTimeMillis(),
-            scraperCount = parseResult.plugins.size,
+            catalog = parseResult.plugins.distinctBy { it.internalName },
+            scraperCount = parseResult.plugins.distinctBy { it.internalName }.size,
             type = RepositoryType.EXTERNAL_DEX
         )
 
         dataStore.addRepository(repo)
-        downloadDexExtensions(repo.id, parseResult.plugins)
 
         Log.d(TAG, "External repository added: ${repo.name} with ${parseResult.plugins.size} extensions")
         triggerRemoteSync()
@@ -689,6 +689,32 @@ class PluginManager @Inject constructor(
         }
     }
 
+    suspend fun installCloud(repoId: String, entryName: String? = null, updatesOnly: Boolean = false): Int =
+        reconcileMutex.withLock {
+            val repo = repositories.first().first { it.id == repoId && it.type == RepositoryType.EXTERNAL_DEX }
+            val installed = scrapers.first().associateBy { it.id }
+            val entries = repo.catalog.filter { item ->
+                val old = installed["$repoId:${item.internalName}"]
+                when {
+                    entryName != null -> entryName == item.internalName
+                    old == null -> !updatesOnly
+                    else -> item.version > (old.version.toIntOrNull() ?: 0)
+                }
+            }
+            if (entryName != null) require(entries.size == 1)
+            if (entries.isEmpty()) return@withLock 0
+            val count = downloadDexExtensions(repoId, entries)
+            check(count == entries.size) { "$count / ${entries.size}" }
+            count
+        }
+
+    suspend fun uninstallCloud(scraperId: String) = reconcileMutex.withLock {
+        val all = dataStore.scrapers.first()
+        val target = all.first { it.id == scraperId && it.type == RepositoryType.EXTERNAL_DEX }
+        dataStore.saveScrapers(all.filterNot { it.id == target.id })
+        deleteScraperArtifact(target)
+    }
+
     private suspend fun refreshExternalRepository(repo: PluginRepository): Result<Unit> {
         val parseResult = externalRepoParser.tryParse(repo.url)
             ?: return Result.failure(Exception("Failed to parse external repository"))
@@ -696,12 +722,10 @@ class PluginManager @Inject constructor(
         val updatedRepo = repo.copy(
             name = parseResult.name,
             lastUpdated = System.currentTimeMillis(),
-            scraperCount = parseResult.plugins.size
+            catalog = parseResult.plugins.distinctBy { it.internalName },
+            scraperCount = parseResult.plugins.distinctBy { it.internalName }.size
         )
         dataStore.updateRepository(updatedRepo)
-
-        downloadDexExtensions(repo.id, parseResult.plugins)
-
         return Result.success(Unit)
     }
     
@@ -1296,7 +1320,8 @@ class PluginManager @Inject constructor(
                             version = plugin.version.toString(),
                             filename = plugin.url,
                             supportedTypes = supportedTypes,
-                            enabled = existingScrapers.firstOrNull { it.id == scraperId }?.enabled ?: !repoDisabled,
+                            enabled = existingScrapers.firstOrNull { it.id == scraperId }?.enabled ?:
+                                (!repoDisabled && !PluginSafety.isVideoEasyScraper(scraperId, plugin.name, plugin.url)),
                             manifestEnabled = plugin.status == 1,
                             logo = plugin.iconUrl,
                             contentLanguage = listOfNotNull(plugin.language),
@@ -1322,6 +1347,7 @@ class PluginManager @Inject constructor(
         dataStore.saveScrapers(existingScrapers)
 
         Log.d(TAG, "Downloaded ${newScrapers.size}/${plugins.size} extensions for repo $repoId")
+        newScrapers.size
     }
 
     companion object {

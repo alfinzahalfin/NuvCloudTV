@@ -44,7 +44,7 @@ import kotlinx.coroutines.flow.combine
 
 @HiltViewModel
 internal class CloudBrowserModel @Inject constructor(
-    manager: PluginManager,
+    val manager: PluginManager,
     val profiles: ProfileManager,
     val loader: ExternalExtensionLoader,
     val runner: ExternalExtensionRunner
@@ -90,7 +90,7 @@ private fun partsOf(response: LoadResponse): List<Part> {
     }
 }
 
-private suspend fun <T> providerCall(block: suspend () -> T): T? = try {
+internal suspend fun <T> providerCall(block: suspend () -> T): T? = try {
     withContext(Dispatchers.IO) { withTimeoutOrNull(65_000) { block() } }
 } catch (e: CancellationException) {
     throw e
@@ -234,7 +234,7 @@ internal fun CloudProviderPanel(
 }
 
 @Composable
-private fun CloudButton(text: String, modifier: Modifier = Modifier, active: Boolean = false, click: () -> Unit) {
+internal fun CloudButton(text: String, modifier: Modifier = Modifier, active: Boolean = false, click: () -> Unit) {
     var focus by remember { mutableStateOf(false) }
     Box(modifier.clip(RoundedCornerShape(18.dp))
         .background(if (focus) Color.White else if (active) Color(0xFF215879) else Color(0xFF262B35))
@@ -246,7 +246,7 @@ private fun CloudButton(text: String, modifier: Modifier = Modifier, active: Boo
 }
 
 @Composable
-private fun CloudList(title: String, close: () -> Unit, options: List<String>, start: Int = 0, hint: String? = null, pick: (Int) -> Unit) {
+internal fun CloudList(title: String, close: () -> Unit, options: List<String>, start: Int = 0, hint: String? = null, pick: (Int) -> Unit) {
     Dialog(onDismissRequest = close) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFF121823)).padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {

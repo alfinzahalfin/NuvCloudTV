@@ -47,9 +47,12 @@ Build Compact mengambil konfigurasi klien publik dari [server resmi Nuvio](https
 
 ## Menambahkan ekstensi
 
-1. Pada varian `full`, gunakan mode **Lanjutan**. Buka **Pengaturan → Konten & Penemuan → Plugin → Tambah repositori**.
+1. Pada varian `full`, gunakan mode **Lanjutan**. Buka **Pengaturan → Konten & Penemuan → Plugin → CloudStream**.
 2. Masukkan URL HTTPS manifest `repo.json` dengan `pluginLists`, atau URL daftar `plugins.json` secara langsung.
-3. Aktifkan plugin dan penyedia di pengaturan. Anda juga dapat memasukkan satu kode singkat per repositori. Pertahankan angka nol di awal.
+3. Anda juga dapat memasukkan satu shortcode per repositori. Pertahankan angka nol di awal. Pilih **Tambah repo**. Daftar tersedia tanpa memasang semua ekstensi.
+   - Gunakan filter repositori, bahasa, jenis, dan status. Pilih kartu → **Pasang** atau gunakan **Pasang semua** pada baris repositori.
+   - Aktifkan plugin. Pilih kartu yang terpasang → **Pilih provider** untuk membuka pencarian. Jumlah provider yang dimuat dapat berbeda dari jumlah ekstensi.
+   - **Cek versi** menyegarkan daftar. **Perbarui semua** hanya memperbarui ekstensi terpasang. Pilih **Copot** untuk menghapus satu ekstensi.
 4. Buka **Pencarian → CloudStream → Pilih provider**. Cari nama ekstensi atau repositori, lalu pilih ekstensi dan salah satu provider jika ekstensi mendaftarkan lebih dari satu. Pilihan disimpan per profil.
 5. Kosongkan kata kunci untuk melihat kategori provider jika tersedia. Ketik judul untuk mencari langsung. Pilih poster, episode, lalu sumber pemutaran. Pilih **Katalog biasa** untuk kembali ke pencarian add-on.
 

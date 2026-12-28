@@ -112,6 +112,8 @@ import com.nuvio.tv.R
 
 @Composable
 fun PluginScreen(
+    onBrowse: () -> Unit = {},
+    onAddons: () -> Unit = {},
     viewModel: PluginViewModel = hiltViewModel(),
     onBackPress: () -> Unit
 ) {
@@ -126,7 +128,7 @@ fun PluginScreen(
     ) {
         PluginScreenContent(
             uiState = uiState,
-            viewModel = viewModel
+            viewModel = viewModel, onBrowse = onBrowse, onAddons = onAddons
         )
     }
 }
@@ -135,8 +137,13 @@ fun PluginScreen(
 fun PluginScreenContent(
     uiState: PluginUiState = PluginUiState(),
     viewModel: PluginViewModel = hiltViewModel(),
-    showHeader: Boolean = true
+    showHeader: Boolean = true,
+    onBrowse: () -> Unit = {},
+    onAddons: () -> Unit = {}
 ) {
+    var cloud by androidx.compose.runtime.saveable.rememberSaveable {
+        mutableStateOf(com.nuvio.tv.BuildConfig.FLAVOR == "full")
+    }
     var repoUrl by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     val manageFromPhoneFocusRequester = remember { FocusRequester() }
@@ -200,7 +207,10 @@ fun PluginScreenContent(
                 .fillMaxSize()
                 .padding(horizontal = NuvioTheme.spacing.xxxl, vertical = NuvioTheme.spacing.xl)
         ) {
-            LazyColumn(
+            if (cloud) {
+                CloudCatalog(uiState, viewModel, { cloud = false }, onBrowse, onAddons,
+                    { repoPendingDeletion = it })
+            } else LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(bottom = NuvioTheme.spacing.xxl),
                 verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg),
@@ -208,6 +218,9 @@ fun PluginScreenContent(
                     .fillMaxSize()
                     .focusRestorer(manageFromPhoneFocusRequester)
             ) {
+            if (com.nuvio.tv.BuildConfig.FLAVOR == "full") item {
+                androidx.compose.material3.Button(onClick = { cloud = true }) { Text("CloudStream") }
+            }
             if (viewModel.isReadOnly) {
                 item {
                     androidx.compose.material3.Card(

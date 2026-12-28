@@ -422,6 +422,8 @@ class ExternalExtensionLoader @Inject constructor(
     /**
      * Get a cached MainAPI for the given scraper ID, loading if necessary.
      */
+    fun loadedProviderCount(scraperId: String): Int = apiCache[scraperId]?.size ?: 0
+
     fun getApi(scraperId: String): MainAPI? {
         return apiCache[scraperId]?.firstOrNull() ?: run {
             val apis = loadExtension(scraperId)
