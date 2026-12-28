@@ -13,10 +13,11 @@ Pemutar media sumber terbuka untuk Android TV dengan menu horizontal, navigasi r
 | Fitur | Kegunaan |
 | --- | --- |
 | Menu atas | Akses Beranda, Pencarian, Pustaka, dan Pengaturan. Penemuan dan Kalender bisa ditampilkan sesuai preferensi. |
-| Beranda sinematik | Jelajahi poster, latar lebar, rekomendasi, trailer, dan baris Lanjutkan Menonton. Sidebar mengambang tersedia sebagai pilihan. |
+| Beranda sinematik | Jelajahi poster, latar lebar, rekomendasi, trailer, dan baris Lanjutkan Menonton. Menu menghilang saat Anda turun ke baris berikutnya. Baris populer yang didukung menampilkan peringkat 1–10. |
+| Personalisasi | Pilih Midnight, Obsidian, Aurora, Frost, Emerald, atau Dynamic. Warna latar beranda mengikuti gambar pada TV yang mendukungnya. |
 | Profil dan pustaka | Beralih profil, kelola koleksi, dan lanjutkan pemutaran dari posisi terakhir. |
 | Sumber media | Hubungkan server media, tambahkan add-on, atau gunakan ekstensi CloudStream yang kompatibel pada varian `full`. |
-| Pemutaran | Pilih trek audio dan subtitle. Gunakan pemutar internal atau pemutar eksternal yang kompatibel. |
+| Pemutaran | Pilih trek audio dan subtitle. Pada TV yang mendukungnya, pemutar internal menampilkan cuplikan adegan yang baru ditonton saat Anda memundurkan video. |
 | TV dengan RAM terbatas | Aplikasi menyesuaikan cache gambar, pemrosesan poster, buffer trailer, dan efek blur. |
 
 Di TV kelas 1 GB, aplikasi membatasi pencarian sumber ke tiga penyedia dan unduhan ekstensi ke dua berkas sekaligus. Pada kelas 2 GB, batasnya lima penyedia dan tiga unduhan.
@@ -32,17 +33,31 @@ Di TV kelas 1 GB, aplikasi membatasi pencarian sumber ke tiga penyedia dan unduh
 | ARM 64-bit | `NuvCloudTV-arm64-v8a-test.apk` |
 | ARM 32-bit | `NuvCloudTV-armeabi-v7a-test.apk` |
 
+Mulai revisi antarmuka kedua, Compact memakai ID `com.nuvcloud.tv` agar dapat dipasang bersama Nuvio TV. Data lokal dari ID lama tidak dipindahkan otomatis.
+
 Compact menyediakan bahasa Indonesia dan Inggris. Artefak pengujian tersedia selama tujuh hari. APK memakai kunci pengujian sementara dan hanya dapat memperbarui instalasi dengan tanda tangan yang sama.
 
 ## Menggunakan remote
 
-Tekan **Atas** dari baris pertama atau tahan **Kembali** di layar utama untuk menuju menu atas. Gunakan **Kiri** dan **Kanan** untuk berpindah tab, **OK** untuk membuka tab, dan **Bawah** untuk kembali ke konten. Warna putih menandai fokus remote dan hijau kebiruan menandai tab aktif.
+Tekan **Atas** dari baris pertama atau tahan **Kembali** di layar utama untuk menuju menu atas. Gunakan **Kiri** dan **Kanan** untuk berpindah tab, **OK** untuk membuka tab, dan **Bawah** untuk kembali ke konten. Kapsul putih menandai fokus remote. Saat fokus kembali ke konten, kapsul putih menandai halaman aktif.
+
+## Login akun Nuvio
+
+Build Compact mengambil konfigurasi klien publik dari [server resmi Nuvio](https://api.nuvio.tv/.well-known/nuvio). Buka halaman akun di TV, pindai QR dengan ponsel, dan setujui login di situs resmi Nuvio. Bila pemindaian gagal, gunakan alamat dan kode yang ditampilkan di TV. Jangan bagikan QR atau kode login.
 
 ## Menambahkan ekstensi
 
-1. Pada varian `full`, gunakan mode **Lanjutan**. Buka **Pengaturan → Konten & Penemuan → Plugin → Tambah repositori**.
+1. Pada varian `full`, gunakan mode **Lanjutan**. Buka **Pengaturan → Konten & Penemuan → Plugin → CloudStream**.
 2. Masukkan URL HTTPS manifest `repo.json` dengan `pluginLists`, atau URL daftar `plugins.json` secara langsung.
-3. Aktifkan penyedia yang diinginkan dan periksa sumber di halaman pemutaran.
+3. Anda juga dapat memasukkan satu shortcode per repositori. Pertahankan angka nol di awal. Pilih **Tambah repo**. Daftar tersedia tanpa memasang semua ekstensi.
+   - Gunakan filter repositori, bahasa, jenis, dan status. Pilih kartu → **Pasang** atau gunakan **Pasang semua** pada baris repositori.
+   - Aktifkan plugin. Pilih kartu yang terpasang → **Pilih provider** untuk membuka pencarian. Jumlah provider yang dimuat dapat berbeda dari jumlah ekstensi.
+   - **Cek versi** menyegarkan daftar. **Perbarui semua** hanya memperbarui ekstensi terpasang. Pilih **Copot** untuk menghapus satu ekstensi.
+4. Di **Beranda**, buka tombol **Provider** di kiri atas. Pilih ekstensi dan provider untuk melihat kategori serta poster. Pilihan Beranda disimpan per profil. Pilih **Beranda standar** untuk kembali. Gunakan **Cari judul** jika provider hanya mendukung pencarian.
+5. Buka **Pencarian → CloudStream → Pilih provider**. Cari nama ekstensi atau repositori, lalu pilih ekstensi dan salah satu provider jika ekstensi mendaftarkan lebih dari satu. Pilihan disimpan per profil.
+6. Kosongkan kata kunci untuk melihat kategori provider jika tersedia. Ketik judul untuk mencari langsung. Pilih poster, episode, lalu sumber pemutaran. Pilih **Katalog biasa** untuk kembali ke pencarian add-on.
+
+Sebagian plugin hanya menemukan tautan dari ID film dan tidak menawarkan katalog atau pencarian judul. Untuk plugin seperti ini, buka detail film dari katalog biasa lalu pilih sumber pemutaran.
 
 Ekstensi `.cs3` menjalankan kode di dalam aplikasi. Tambahkan hanya repositori tepercaya. Kompatibilitas bergantung pada API yang digunakan penyedia. Varian Play Store tidak memuat ekstensi ini.
 
@@ -55,6 +70,8 @@ Untuk build lokal, gunakan JDK 17, Android SDK 36, dan NDK 29.0.14206865. Lihat 
 ```bash
 git clone -b feat/lite-appletv-ui https://github.com/alfinzahalfin/NuvCloudTV.git
 cd NuvCloudTV
+# Untuk checkout baru tanpa local.properties
+python3 scripts/configure_tv_login.py
 python3 native/usenet/scripts/fetch_prebuilts.py
 python3 native/usenet/scripts/check_prebuilts.py
 CI_USE_DEBUG_SIGNING=true ./gradlew -PcompactTv=true :app:assembleFullRelease
