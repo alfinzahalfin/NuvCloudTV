@@ -46,6 +46,8 @@ import kotlinx.coroutines.flow.combine
 internal class CloudBrowserModel @Inject constructor(
     val manager: PluginManager,
     val profiles: ProfileManager,
+    val profileLocks: com.nuvio.tv.data.local.ProfileLockStateDataStore,
+    val profileSync: com.nuvio.tv.core.sync.ProfileSyncService,
     val loader: ExternalExtensionLoader,
     val runner: ExternalExtensionRunner
 ) : ViewModel() {

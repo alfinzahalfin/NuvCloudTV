@@ -25,7 +25,7 @@ internal fun SharedPreferences.health(key: String): String = when (getInt("last_
 internal data class Match(val api: MainAPI, val hit: SearchResponse)
 internal fun groupMatches(lists: List<List<Match>>): List<List<Match>> {
     val groups = linkedMapOf<Triple<String, Any?, Int?>, MutableList<Match>>()
-    val space = Regex("\s+")
+    val space = Regex("""\s+""")
     for (i in 0 until (lists.maxOfOrNull { it.size } ?: 0)) {
         for (list in lists) {
             val result = list.getOrNull(i) ?: continue
@@ -52,7 +52,7 @@ internal fun CloudMix(model: CloudBrowserModel, prefs: SharedPreferences, source
     var done by remember { mutableIntStateOf(0) }
     var failed by remember { mutableIntStateOf(0) }
     val pins = prefs.getStringSet("pins", emptySet()).orEmpty()
-    val selected = sources.filter { it.id in pins }.take(8)
+    val selected = sources.filter { it.id in pins }.take(if (DeviceMemoryProfile.isLowRam) 3 else 8)
     LaunchedEffect(selected, query) {
         val limit = if (DeviceMemoryProfile.isLowRam) 1 else 3
         val gate = Semaphore(limit)
@@ -61,7 +61,10 @@ internal fun CloudMix(model: CloudBrowserModel, prefs: SharedPreferences, source
         failed = 0
         selected.map { item -> async {
             gate.withPermit {
-                val apis = providerCall { model.loader.loadExtension(item.id) }.orEmpty()
+                val apis = providerCall {
+                    model.loader.ensureExtractorsLoaded(listOf(item.id))
+                    model.loader.loadExtension(item.id)
+                }.orEmpty()
                 var ok = false
                 for (api in apis) {
                     val page = providerCall { withTimeoutOrNull(16000) { browseCloud(api, query, 0, 1) } }

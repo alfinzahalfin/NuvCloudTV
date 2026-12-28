@@ -251,6 +251,11 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
     }
     val storage = "$sourceId/${api.name}"
     var shelf by rememberSaveable { mutableIntStateOf(0) }
+    val locks by model.profileLocks.pinEnabled.collectAsState(initial = emptyMap())
+    val activeId by model.profiles.activeProfileId.collectAsState()
+    val profiles by model.profiles.profiles.collectAsState()
+    val active = profiles.find { it.id == activeId }
+    var kids by rememberSaveable(storage, activeId) { mutableStateOf(false) }
     var favorites by remember(storage) { mutableStateOf(prefs.getStringSet("titles:$storage", emptySet()).orEmpty()) }
     var allowed by remember(storage) { mutableStateOf(prefs.getStringSet("family:$storage", emptySet()).orEmpty()) }
     var recentType by remember(storage) { mutableStateOf(prefs.getString("type:$storage", null)) }
@@ -265,6 +270,11 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
             3 -> hits.filter { it.type?.name == recentType }
             else -> hits
         }
+    }
+    if (kids && active != null) {
+        FamilySession(model, api, id, current?.hits.orEmpty().filter { ref(it) in allowed },
+            onPlay, { kids = false })
+        return
     }
     var spotlight by remember(itemsToShow) { mutableStateOf(itemsToShow.firstOrNull()) }
     Column(Modifier.fillMaxSize().padding(horizontal = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -298,6 +308,8 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
                 val tabs = if (id) listOf("Semua", "★ Favorit", "Keluarga", "Untuk Anda")
                     else listOf("All", "★ Favorites", "Family", "For you")
                 itemsIndexed(tabs) { i, text -> CloudButton(text, active = shelf == i) { shelf = i } }
+                if (shelf == 2 && itemsToShow.isNotEmpty() && active != null && locks[activeId] == true)
+                    item { CloudButton(if (id) "Mulai sesi anak" else "Start kids session") { kids = true } }
             }
             if (itemsToShow.isEmpty() && current.hits.isNotEmpty()) {
                 Text(if (id) "Belum ada judul yang cocok di halaman ini." else "No matching titles on this page.", color = secondary)

@@ -87,7 +87,7 @@ internal fun TvOptions(activity: MainActivity?) {
     }
     val description = t("Hemat data, cache gambar dan posisi lanjut", "Data saver, image cache and resume offset")
     SettingsGroupCard(modifier = Modifier.fillMaxWidth(), title = "NuvCloudTV", subtitle = description) {
-        SettingsToggleRow(title = t("Hemat data", "Data saver"), subtitle = t("Matikan trailer otomatis di Beranda Modern", "Disable Modern Home trailer autoplay"),
+        SettingsToggleRow(title = t("Hemat data", "Data saver"), subtitle = t("Batasi video adaptif ke 720p jika tersedia dan matikan trailer otomatis", "Prefer up to 720p on adaptive streams and disable automatic trailers"),
             checked = saver, onToggle = { saver = !saver; prefs.edit().putBoolean("saver", saver).apply() })
         SettingsActionRow(title = t("Batas cache gambar", "Image cache limit"),
             subtitle = t("Mengikuti batas RAM setelah aplikasi dimulai ulang", "Capped by RAM tier after app restart"),
@@ -111,7 +111,7 @@ internal fun TvOptions(activity: MainActivity?) {
                 onClick = {
                     if (remote != null) activity.stopRemote()
                     else {
-                        val ip = DeviceIpAddress.get(context)
+                        val ip = runCatching { DeviceIpAddress.get(context) }.getOrNull()
                         if (ip == null) notifyUser(false)
                         else {
                             val server = TvRemote(activity, ip)
