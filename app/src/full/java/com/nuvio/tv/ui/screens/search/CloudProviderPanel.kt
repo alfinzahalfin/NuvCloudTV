@@ -286,7 +286,7 @@ internal fun CloudList(title: String, close: () -> Unit, options: List<String>, 
 }
 
 @Composable
-private fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExtensionRunner,
+internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExtensionRunner,
     id: Boolean, close: () -> Unit, onPlay: (String) -> Unit) {
     var parts by remember(hit) { mutableStateOf<List<Part>?>(null) }
     var part by remember(hit) { mutableStateOf<Part?>(null) }

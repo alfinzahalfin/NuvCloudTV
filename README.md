@@ -53,8 +53,9 @@ Build Compact mengambil konfigurasi klien publik dari [server resmi Nuvio](https
    - Gunakan filter repositori, bahasa, jenis, dan status. Pilih kartu → **Pasang** atau gunakan **Pasang semua** pada baris repositori.
    - Aktifkan plugin. Pilih kartu yang terpasang → **Pilih provider** untuk membuka pencarian. Jumlah provider yang dimuat dapat berbeda dari jumlah ekstensi.
    - **Cek versi** menyegarkan daftar. **Perbarui semua** hanya memperbarui ekstensi terpasang. Pilih **Copot** untuk menghapus satu ekstensi.
-4. Buka **Pencarian → CloudStream → Pilih provider**. Cari nama ekstensi atau repositori, lalu pilih ekstensi dan salah satu provider jika ekstensi mendaftarkan lebih dari satu. Pilihan disimpan per profil.
-5. Kosongkan kata kunci untuk melihat kategori provider jika tersedia. Ketik judul untuk mencari langsung. Pilih poster, episode, lalu sumber pemutaran. Pilih **Katalog biasa** untuk kembali ke pencarian add-on.
+4. Di **Beranda**, buka tombol **Provider** di kiri atas. Pilih ekstensi dan provider untuk melihat kategori serta poster. Pilihan Beranda disimpan per profil. Pilih **Beranda standar** untuk kembali. Gunakan **Cari judul** jika provider hanya mendukung pencarian.
+5. Buka **Pencarian → CloudStream → Pilih provider**. Cari nama ekstensi atau repositori, lalu pilih ekstensi dan salah satu provider jika ekstensi mendaftarkan lebih dari satu. Pilihan disimpan per profil.
+6. Kosongkan kata kunci untuk melihat kategori provider jika tersedia. Ketik judul untuk mencari langsung. Pilih poster, episode, lalu sumber pemutaran. Pilih **Katalog biasa** untuk kembali ke pencarian add-on.
 
 Sebagian plugin hanya menemukan tautan dari ID film dan tidak menawarkan katalog atau pencarian judul. Untuk plugin seperti ini, buka detail film dari katalog biasa lalu pilih sumber pemutaran.
 
