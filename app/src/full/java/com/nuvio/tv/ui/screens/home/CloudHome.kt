@@ -10,6 +10,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import android.view.KeyEvent
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -98,9 +101,10 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
         immersive?.value = source != null
         onDispose { immersive?.value = false }
     }
-    val topInset = if (source == null) 0.dp else LocalTopBarHeight.current
+    val topInset = LocalTopBarHeight.current
     Box(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().zIndex(3f).padding(top = topInset, start = 30.dp, end = 30.dp).height(46.dp),
+        val hideSelector = com.nuvio.tv.LocalCloudMenuHidden.current?.value == true && topInset == 0.dp
+        if (!hideSelector) Row(Modifier.fillMaxWidth().zIndex(3f).padding(top = topInset, start = 30.dp, end = 30.dp).height(46.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             var focus by remember { mutableStateOf(false) }
             val pill = RoundedCornerShape(50)
@@ -115,7 +119,7 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 ProviderLogo(source)
                 val ink = if (focus) Color.Black else Color.White
-                Text(api?.name ?: source?.name ?: "Provider", color = ink, fontSize = 14.sp,
+                Text((source?.let { prefs.health(it.id) + "  " } ?: "") + (api?.name ?: source?.name ?: "Provider"), color = ink, fontSize = 14.sp,
                     fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false))
                 Text("▾", color = ink, fontSize = 15.sp)
@@ -170,12 +174,38 @@ private fun ProviderLogo(item: ScraperInfo?) {
 }
 
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, String>, current: ScraperInfo?,
     ordinary: String, id: Boolean, model: CloudBrowserModel, prefs: android.content.SharedPreferences, onDismiss: () -> Unit, onManage: () -> Unit,
     onSelect: (String, Int) -> Unit) {
-    val pins = prefs.getStringSet("pins", emptySet()).orEmpty()
+    var pins by remember { mutableStateOf(prefs.getStringSet("pins", emptySet()).orEmpty()) }
+    var hidden by remember { mutableStateOf(prefs.getStringSet("muted", emptySet()).orEmpty()) }
+    var first by remember { mutableStateOf(prefs.getString("priority", "")) }
+    var actions by remember { mutableStateOf<ScraperInfo?>(null) }
+    var search by remember { mutableStateOf(false) }
+    var showHidden by remember { mutableStateOf(false) }
+    actions?.let { item ->
+        CloudList(item.name, { actions = null }, listOf(
+            (if (item.id in pins) "− " else "+ ") + if (id) "Favorit" else "Favorite",
+            if (id) "Pindah ke atas" else "Move to top",
+            if (item.id in hidden) (if (id) "Tampilkan" else "Show") else (if (id) "Sembunyikan" else "Hide"),
+            if (id) "Bersihkan cache katalog" else "Clear catalog cache"
+        )) { action ->
+            when (action) {
+                0 -> { pins = if (item.id in pins) pins - item.id else pins + item.id
+                    prefs.edit().putStringSet("pins", pins).apply() }
+                1 -> { first = item.id; prefs.edit().putString("priority", item.id).apply() }
+                2 -> { hidden = if (item.id in hidden) hidden - item.id else hidden + item.id
+                    prefs.edit().putStringSet("muted", hidden).apply() }
+                3 -> model.recentCatalogs.clear(item.id)
+            }
+            actions = null
+        }
+    }
     var chosen by remember { mutableStateOf<ScraperInfo?>(null) }
     var names by remember(chosen) { mutableStateOf<List<String>?>(null) }
+    if (search) CloudList("CloudStream", { search = false }, sources.map { it.name },
+        hint = if (id) "Cari provider" else "Find provider") { chosen = sources[it]; search = false }
     val selection = chosen
     LaunchedEffect(selection) {
         if (selection != null) {
@@ -195,33 +225,83 @@ private fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, String
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("CloudStream", Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    CloudButton(if (id) "Cari" else "Find") { search = true }
+                    if (hidden.isNotEmpty()) CloudButton("…", active = showHidden) { showHidden = !showHidden }
                     CloudButton(if (id) "Kelola" else "Manage", click = onManage)
                 }
-                var repoId by remember { mutableStateOf("") }
                 val available = repos.filterKeys { repo -> sources.any { it.repositoryId == repo } }
+                val filters = listOf("" to if (id) "Semua" else "All") + available.map { it.key to it.value }
+                var repoId by remember {
+                    mutableStateOf(prefs.getString("repoFilter", "")?.takeIf { it in available }.orEmpty())
+                }
+                val filtered = sources.filter { (repoId !in available || it.repositoryId == repoId) &&
+                    (showHidden || it.id !in hidden || it.id == current?.id) }
+                    .sortedWith(compareByDescending<ScraperInfo> { it.id == first }.thenByDescending { it.id in pins })
+                val options = listOf<ScraperInfo?>(null) + filtered
+                val scope = rememberCoroutineScope()
+                val last = remember { mutableStateMapOf<String, String>() }
+                val target = last[repoId] ?: current?.id
+                val start = options.indexOfFirst { it?.id.orEmpty() == target }.takeIf { it >= 0 }
+                    ?: if (options.size > 1) 1 else 0
+                val state = rememberLazyListState(start)
+                val filterState = rememberLazyListState(filters.indexOfFirst { it.first == repoId }.coerceAtLeast(0))
+                val rows = remember { mutableMapOf<String, FocusRequester>() }
+                val chips = remember { mutableMapOf<String, FocusRequester>() }
+                var lastChip by remember { mutableStateOf(repoId) }
+                fun focusRow() {
+                    scope.launch {
+                        if (state.layoutInfo.visibleItemsInfo.none { it.index == start }) state.scrollToItem(start)
+                        withFrameNanos { }
+                        runCatching { rows[options[start]?.id.orEmpty()]?.requestFocus() }
+                    }
+                }
+                fun focusFilter() {
+                    scope.launch {
+                        val i = filters.indexOfFirst { it.first == lastChip }.coerceAtLeast(0)
+                        if (filterState.layoutInfo.visibleItemsInfo.none { it.index == i }) filterState.scrollToItem(i)
+                        withFrameNanos { }
+                        runCatching { chips[filters[i].first]?.requestFocus() }
+                    }
+                }
                 if (available.size > 1) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        item { CloudButton(if (id) "Semua" else "All", active = repoId.isEmpty()) { repoId = "" } }
-                        available.forEach { (repo, label) ->
-                            item { CloudButton(label, active = repoId == repo) { repoId = repo } }
+                    LazyRow(state = filterState, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        itemsIndexed(filters, key = { _, pair -> pair.first }) { _, (repo, label) ->
+                            CloudButton(label, Modifier.focusRequester(chips.getOrPut(repo) { FocusRequester() })
+                                .onFocusChanged { if (it.isFocused) lastChip = repo }
+                                .onPreviewKeyEvent {
+                                    val event = it.nativeKeyEvent
+                                    if (event.keyCode != KeyEvent.KEYCODE_DPAD_DOWN) false else {
+                                        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) focusRow()
+                                        true
+                                    }
+                                }, active = repoId == repo) {
+                                repoId = repo
+                                prefs.edit().putString("repoFilter", repo).apply()
+                            }
                         }
                     }
                 }
-                val filtered = sources.filter { repoId !in available || it.repositoryId == repoId }
-                val start = filtered.indexOfFirst { it.id == current?.id } + 1
-                val initial = remember { FocusRequester() }
-                val state = rememberLazyListState(start)
-                val options = listOf<ScraperInfo?>(null) + filtered
                 LazyColumn(Modifier.weight(1f), state = state, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    itemsIndexed(options) { i, item ->
+                    itemsIndexed(options, key = { _, entry -> entry?.id.orEmpty() }) { i, item ->
                         var focus by remember { mutableStateOf(false) }
                         val active = item?.id == current?.id
                         val ink = if (focus) Color.Black else Color.White
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                             .background(if (focus) Color.White else if (active) Color(0xFF284C71) else Color.Transparent)
-                            .then(if (i == start) Modifier.focusRequester(initial) else Modifier)
-                            .onFocusChanged { focus = it.isFocused }
-                            .clickable { if (item == null) onSelect("", 0) else chosen = item }
+                            .focusRequester(rows.getOrPut(item?.id.orEmpty()) { FocusRequester() })
+                            .onPreviewKeyEvent {
+                                val event = it.nativeKeyEvent
+                                val toFilter = available.size > 1 && (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
+                                    (i == 0 && event.keyCode == KeyEvent.KEYCODE_DPAD_UP))
+                                if (toFilter && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) focusFilter()
+                                toFilter
+                            }
+                            .onFocusChanged {
+                                focus = it.isFocused
+                                if (focus) last[repoId] = item?.id.orEmpty()
+                            }
+                            .combinedClickable(onLongClick = { if (item != null) actions = item },
+                                onClick = { if (item == null) onSelect("", 0) else chosen = item })
                             .padding(9.dp), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             ProviderLogo(item)
@@ -234,11 +314,8 @@ private fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, String
                         }
                     }
                 }
-                LaunchedEffect(repoId) { if (repoId.isNotEmpty()) state.scrollToItem(0) }
-                LaunchedEffect(Unit) {
-                    withFrameNanos { }
-                    runCatching { initial.requestFocus() }
-                }
+                LaunchedEffect(repoId) { state.scrollToItem(start) }
+                LaunchedEffect(Unit) { focusRow() }
                 if (selection != null) Text(if (names == null) "CloudStream…" else if (id) "Katalog tidak tersedia."
                     else "Catalog unavailable.", color = ice, fontSize = 12.sp)
             }
@@ -297,7 +374,6 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
     var allowed by remember(storage) { mutableStateOf(prefs.getStringSet("family:$storage", emptySet()).orEmpty()) }
     var recentType by remember(storage) { mutableStateOf(prefs.getString("type:$storage", null)) }
     fun ref(hit: SearchResponse) = java.util.UUID.nameUUIDFromBytes(hit.url.toByteArray()).toString()
-    var details by remember(selected) { mutableStateOf(false) }
     val names = categories.orEmpty()
     var customize by remember { mutableStateOf(false) }
     var revision by remember { mutableIntStateOf(0) }
@@ -369,13 +445,20 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
     }
     var slide by remember(highlights) { mutableIntStateOf(0) }
     var onPoster by remember { mutableStateOf(false) }
+    val menuHidden = com.nuvio.tv.LocalCloudMenuHidden.current
+    val rails = rememberLazyListState()
+    DisposableEffect(menuHidden) { onDispose { menuHidden?.value = false } }
+    val hideMenu by remember { derivedStateOf { rails.firstVisibleItemIndex > 0 && onPoster } }
+    LaunchedEffect(hideMenu) { menuHidden?.value = hideMenu }
     val hero = if (onPoster && focusedHit != null) focusedHit else highlights.getOrNull(slide)
-    val saver = LocalContext.current.getSharedPreferences("tv_options", 0).getBoolean("saver", false)
+    val options = LocalContext.current.getSharedPreferences("tv_options", 0)
+    val saver = options.getBoolean("saver", false)
+    val interval = options.getInt("interval", if (DeviceMemoryProfile.isLowRam) 14 else 9)
     LaunchedEffect(highlights, onPoster, selected, customize, saver) {
         if (!saver && !onPoster && selected == null && !customize && highlights.size > 1 &&
             prefs.getBoolean("rotate", true)) {
             while (true) {
-                kotlinx.coroutines.delay(if (DeviceMemoryProfile.isLowRam) 14000L else 9000L)
+                kotlinx.coroutines.delay(interval.coerceIn(6, 60) * 1000L)
                 slide = (slide + 1) % highlights.size
             }
         }
@@ -412,7 +495,9 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
             }
             LazyRow(contentPadding = PaddingValues(horizontal = 32.dp),
                 horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                itemsIndexed(tabs) { i, label -> CloudButton(label, active = shelf == i) { shelf = i } }
+                itemsIndexed(tabs) { i, label -> CloudButton(label, active = shelf == i) {
+                    shelf = i; scope.launch { rails.scrollToItem(0) }
+                } }
                 item { CloudButton(if (id) "Atur beranda" else "Customize") { customize = true } }
                 if (shelf == 2 && family.isNotEmpty() && active != null && locks[activeId] == true)
                     item { CloudButton(if (id) "Mulai sesi anak" else "Start kids session") { kids = true } }
@@ -433,7 +518,7 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
                     else "No home catalog. Use Search titles.", color = secondary, modifier = Modifier.padding(32.dp))
                 if (categories != null) CloudButton(if (id) "Ganti provider" else "Switch provider", click = switch)
             } else key(shelf) {
-                LazyColumn(modifier = Modifier.fillMaxSize().onFocusChanged { onPoster = it.hasFocus },
+                LazyColumn(state = rails, modifier = Modifier.fillMaxSize().onFocusChanged { onPoster = it.hasFocus },
                     contentPadding = PaddingValues(top = 10.dp, bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (shelf != 0) {
@@ -492,31 +577,20 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
     }
     selected?.let { hit ->
         val token = ref(hit)
-        if (details) CloudDetails(hit, api, model.runner, id, { details = false }) { route ->
+        CloudDetails(hit, api, model.runner, id, { selected = null }, actions = {
+            CloudButton((if (token in favorites) "− " else "+ ") + if (id) "Favorit" else "Favorites") {
+                favorites = if (token in favorites) favorites - token else favorites + token
+                prefs.edit().putStringSet("titles:$storage", favorites).apply()
+            }
+            CloudButton((if (token in allowed) "− " else "+ ") + if (id) "Keluarga" else "Family") {
+                allowed = if (token in allowed) allowed - token else allowed + token
+                prefs.edit().putStringSet("family:$storage", allowed).apply()
+            }
+            CloudButton(if (id) "Ganti provider" else "Switch provider") { selected = null; switch() }
+        }, related = { selected = it }) { route ->
             hit.type?.name?.let { recentType = it; prefs.edit().putString("type:$storage", it).apply() }
             selected = null
             onPlay(route)
-        } else {
-            val labels = buildList {
-                add(if (id) "Lihat episode dan sumber" else "Episodes and sources")
-                add((if (token in favorites) "− " else "+ ") + if (id) "Favorit" else "Favorites")
-                add((if (token in allowed) "− " else "+ ") + if (id) "Keluarga" else "Family")
-                add(if (id) "Ganti provider" else "Switch provider")
-            }
-            CloudList(hit.name, { selected = null }, labels) { action ->
-                when (action) {
-                    0 -> details = true
-                    1 -> {
-                        favorites = if (token in favorites) favorites - token else favorites + token
-                        prefs.edit().putStringSet("titles:$storage", favorites).apply()
-                    }
-                    2 -> {
-                        allowed = if (token in allowed) allowed - token else allowed + token
-                        prefs.edit().putStringSet("family:$storage", allowed).apply()
-                    }
-                    else -> { selected = null; switch() }
-                }
-            }
         }
     }
 }
@@ -524,6 +598,7 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
 @Composable
 private fun MovieRail(row: ProviderRow, focus: (SearchResponse) -> Unit, select: (SearchResponse) -> Unit,
     loading: Boolean = false, retry: Boolean = false, more: Boolean = false, fetch: () -> Unit = {}) {
+    val width = LocalContext.current.getSharedPreferences("tv_options", 0).getInt("poster", 120).coerceIn(90, 154)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(row.name, fontSize = 16.sp, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 32.dp))
@@ -540,7 +615,7 @@ private fun MovieRail(row: ProviderRow, focus: (SearchResponse) -> Unit, select:
                 val scale by androidx.compose.animation.core.animateFloatAsState(
                     if (focused) 1.045f else 1f, label = "posterFocus")
                 val shape = RoundedCornerShape(13.dp)
-                Box(Modifier.width(120.dp).height(172.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+                Box(Modifier.width(width.dp).height((width * 1.43f).dp).graphicsLayer { scaleX = scale; scaleY = scale }
                     .clip(shape).background(Color(0xFF1B2A3F))
                     .border(if (focused) 3.dp else 1.dp, if (focused) Color.White else Color(0x302F5273), shape)
                     .onFocusChanged { focused = it.isFocused }.clickable { select(hit) }) {

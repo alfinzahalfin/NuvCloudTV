@@ -1664,7 +1664,7 @@ private fun CloudNavigation(
             Box(
                 Modifier.fillMaxWidth().height(56.dp).zIndex(2f)
                     .graphicsLayer { alpha = reveal; translationY = (reveal - 1f) * size.height }
-                    .background(Brush.verticalGradient(if (immersive.value)
+                    .background(Brush.verticalGradient(if (currentRoute == Screen.Home.route || immersive.value)
                         listOf(Color.Black.copy(alpha = 0.62f), Color.Transparent)
                     else listOf(NuvioTheme.colors.BackgroundElevated, NuvioTheme.colors.Background)))
                     .padding(horizontal = 18.dp),
@@ -1746,7 +1746,7 @@ private fun CloudNavigation(
                 }
             }
         }
-        Box(Modifier.fillMaxSize().padding(top = if (immersive.value) 0.dp else barHeight).focusProperties {
+        Box(Modifier.fillMaxSize().padding(top = if (currentRoute == Screen.Home.route || immersive.value) 0.dp else barHeight).focusProperties {
             onExit = {
                 if (visible && requestedFocusDirection == FocusDirection.Up) currentTab.requestFocus()
             }

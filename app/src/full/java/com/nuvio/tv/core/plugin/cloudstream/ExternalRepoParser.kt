@@ -41,7 +41,7 @@ class ExternalRepoParser @Inject constructor(
     private val moshi: Moshi
 ) {
     private val httpClient = OkHttpClient.Builder()
-        .dns(IPv4FirstDns())
+        .dns(IPv4FirstDns(com.nuvio.tv.core.network.CatalogDns))
         .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .followRedirects(true)

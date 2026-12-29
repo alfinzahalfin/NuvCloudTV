@@ -41,10 +41,10 @@ internal fun PlayerRuntimeController.loadCloudMark(key: String) {
 internal fun PlayerRuntimeController.saveCloudMark(key: String, position: Long, duration: Long, ended: Boolean) {
     val prefs = context.getSharedPreferences("cloud_browser_$profileId", 0)
     if (ended || (duration > 0 && position >= duration * 0.96)) {
-        prefs.edit().remove(key).remove("label:$key").apply()
+        prefs.edit().remove(key).remove("label:$key").putBoolean("done:$key", true).apply()
     } else if (position in 5000L until duration) {
         val title = _uiState.value.contentName ?: _uiState.value.title
-        prefs.edit().putString(key, CloudMark(position, duration, System.currentTimeMillis()).encode())
+        prefs.edit().remove("done:$key").putString(key, CloudMark(position, duration, System.currentTimeMillis()).encode())
             .putString("label:$key", title.take(240)).apply()
     }
 }

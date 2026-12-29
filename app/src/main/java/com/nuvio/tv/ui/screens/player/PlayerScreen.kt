@@ -916,6 +916,8 @@ fun PlayerScreen(
                         heldConfirm = false
                         if (native.eventTime - native.downTime >= android.view.ViewConfiguration.getLongPressTimeout()) {
                             viewingTools = true
+                        } else if (themePrefs.getBoolean("okMenu", false)) {
+                            viewModel.onEvent(PlayerEvent.OnToggleControls)
                         } else viewModel.onEvent(PlayerEvent.OnPlayPause)
                     }
                     return@onKeyEvent true
@@ -971,10 +973,9 @@ fun PlayerScreen(
                             if (!uiState.showControls && !overlayButtonsCoexist) {
                                 val isLeft =
                                     keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_LEFT
-                                val deltaMs = PlayerScrubRates.deltaMsForKeyRepeat(
-                                    repeatCount = keyEvent.nativeKeyEvent.repeatCount,
-                                    forward = !isLeft
-                                )
+                                val deltaMs = if (keyEvent.nativeKeyEvent.repeatCount < 3) {
+                                    themePrefs.getInt("seek", 10).coerceIn(5, 30) * if (isLeft) -1000L else 1000L
+                                } else PlayerScrubRates.deltaMsForKeyRepeat(keyEvent.nativeKeyEvent.repeatCount, !isLeft)
                                 viewModel.onEvent(PlayerEvent.OnPreviewSeekBy(deltaMs))
                                 true
                             } else {
@@ -2984,6 +2985,8 @@ private fun PlayerControlsOverlay(
     } else {
         progressBarFocusRequester
     }
+    val opacity = LocalContext.current.getSharedPreferences("viewing_" + viewModel.controller.profileId, 0)
+        .getInt("opacity", 75).coerceIn(35, 100) / 100f
     val classic = theme == "Classic"
     val lite = theme == "Lite"
     val glass = theme == "Glass"
@@ -3056,10 +3059,10 @@ private fun PlayerControlsOverlay(
                 .then(when {
                     lite -> Modifier.background(Color(0xC0101621), RoundedCornerShape(12.dp))
                     classic || glass -> Modifier.clip(RoundedCornerShape(26.dp))
-                        .background(Brush.verticalGradient(if (glass) listOf(Color(0x87465F7A), Color(0xB0122036))
+                        .background(Brush.verticalGradient(if (glass) listOf(Color(0xFF465F7A).copy(alpha = opacity * .7f), Color(0xFF122036).copy(alpha = opacity))
                             else listOf(Color(0xBD202633), Color(0xF00A0E16))))
                         .border(1.dp, Color.White.copy(alpha = if (glass) .32f else .15f), RoundedCornerShape(26.dp))
-                    else -> Modifier
+                    else -> Modifier.background(Color.Black.copy(alpha = opacity * .32f), RoundedCornerShape(14.dp))
                 })
                 .padding(horizontal = if (classic || glass) 20.dp else 8.dp, vertical = if (classic) 12.dp else 6.dp)
         ) {

@@ -6,63 +6,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
-import com.nuvio.tv.ui.screens.player.CloudMark
 import com.nuvio.tv.ui.screens.search.CloudList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
 
-// Only portable catalog choices and viewing history. Never include credentials,
-// playback links, provider code, PINs or the child session allowlist.
-private fun kind(key: String): String? = when {
-    key in setOf("fallback", "rotate") -> "flag"
-    key in setOf("home", "source") || key.startsWith("type:") || key.startsWith("order:") -> "text"
-    key == "homeIndex" || key.startsWith("api_") -> "index"
-    key == "pins" || key.startsWith("titles:") || key.startsWith("hidden:") -> "set"
-    key.startsWith("label:resume:") -> "text"
-    key.startsWith("resume:") -> "mark"
-    else -> null
-}
-
-private const val maxBytes = 1_048_576
-
-private fun exportProfile(prefs: SharedPreferences): ByteArray {
-    val data = JSONObject()
-    prefs.all.forEach { (key, value) ->
-        if (kind(key) != null) data.put(key, if (value is Set<*>) JSONArray(value.toList()) else value)
-    }
-    return JSONObject().put("format", "NuvCloudTV/catalog/1").put("data", data)
-        .toString().toByteArray().also { require(it.size <= maxBytes) }
-}
-
-private fun restoreProfile(prefs: SharedPreferences, json: String) {
-    val root = JSONObject(json)
-    require(root.getString("format") == "NuvCloudTV/catalog/1")
-    val data = root.getJSONObject("data")
-    require(data.length() in 1..10000)
-    val editor = prefs.edit()
-    for (key in data.keys()) {
-        require(key.length <= 1024)
-        val value = data.get(key)
-        when (kind(key)) {
-            "flag" -> editor.putBoolean(key, value as Boolean)
-            "index" -> editor.putInt(key, (value as Int).also { require(it in 0..9999) })
-            "text" -> editor.putString(key, (value as String).also { require(it.length <= 8192) })
-            "mark" -> editor.putString(key, (value as String).also { require(CloudMark.parse(it) != null) })
-            "set" -> {
-                val array = value as JSONArray
-                require(array.length() <= 10000)
-                editor.putStringSet(key, (0 until array.length()).map {
-                    (array.get(it) as String).also { item -> require(item.length <= 1024) }
-                }.toSet())
-            }
-            else -> error("Unknown field")
-        }
-    }
-    check(editor.commit())
-}
+import com.nuvio.tv.ui.screens.settings.exportProfile
+import com.nuvio.tv.ui.screens.settings.restoreProfile
+import com.nuvio.tv.ui.screens.settings.catalogLimit as maxBytes
 
 @Composable
 internal fun CatalogSettings(prefs: SharedPreferences, storage: String, labels: List<String>,

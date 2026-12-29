@@ -142,6 +142,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
             override fun onActivityDestroyed(activity: Activity) = Unit
         })
         SentryInitializer.start(this, sentrySettingsDataStore)
+        com.nuvio.tv.core.network.CatalogDns.initialize(this)
         PluginRuntimeHooks.onApplicationCreate(this)
         // Load locale synchronously so it's available before Activity.attachBaseContext.
         // SharedPreferences reads are fast (cached in memory after first access).

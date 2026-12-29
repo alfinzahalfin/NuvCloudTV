@@ -310,49 +310,87 @@ internal fun CloudList(title: String, close: () -> Unit, options: List<String>, 
 
 @Composable
 internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExtensionRunner,
-    id: Boolean, close: () -> Unit, bookmark: String? = null, onPlay: (String) -> Unit) {
+    id: Boolean, close: () -> Unit, bookmark: String? = null,
+    actions: (@Composable () -> Unit)? = null, related: ((SearchResponse) -> Unit)? = null,
+    onPlay: (String) -> Unit) {
     val profile by hiltViewModel<CloudBrowserModel>().profiles.activeProfileId.collectAsState()
     val prefs = LocalContext.current.getSharedPreferences("cloud_browser_$profile", 0)
     val prefix = remember(hit) { hit.progressPrefix() }
     fun markKey(item: Part) = "$prefix${item.season ?: 0}:${item.number ?: 0}"
-    var summary by remember(hit) { mutableStateOf<String?>(null) }
+    var info by remember(hit) { mutableStateOf<LoadResponse?>(null) }
+    var retry by remember(hit) { mutableIntStateOf(0) }
+    var season by remember(hit) { mutableStateOf<Int?>(null) }
+    var descending by remember(hit) { mutableStateOf(false) }
     var parts by remember(hit) { mutableStateOf<List<Part>?>(null) }
     var part by remember(hit) { mutableStateOf<Part?>(null) }
     var links by remember(part) { mutableStateOf<List<LocalScraperResult>?>(null) }
-    LaunchedEffect(hit) {
-        val info = providerCall { api.load(hit.url)?.let { partsOf(it) to it.plot } }
-        summary = info?.second
-        val items = info?.first.orEmpty()
+    LaunchedEffect(hit, retry) {
+        if (part != null) return@LaunchedEffect
+        parts = null
+        val loaded = providerCall { api.load(hit.url)?.let { it to partsOf(it) } }
+        info = loaded?.first
+        val items = loaded?.second.orEmpty()
         parts = items
         part = items.singleOrNull { markKey(it) == bookmark } ?: items.singleOrNull()
     }
-    LaunchedEffect(part) {
+    LaunchedEffect(part, retry) {
         val episode = part ?: return@LaunchedEffect
+        links = null
         links = providerCall { runner.linksForSelection(api, episode.data) }.orEmpty()
     }
     val back = { if (part != null && parts.orEmpty().size > 1) part = null else close() }
     val episodes = part == null
-    val resume = remember(parts) {
-        parts.orEmpty().indices.maxByOrNull { prefs.cloudMark(markKey(parts.orEmpty()[it]))?.time ?: 0L } ?: 0
+    val seasons = remember(parts) { parts.orEmpty().mapNotNull { it.season }.distinct().sorted() }
+    val shown = remember(parts, season, descending) {
+        parts?.filter { season == null || it.season == season }?.let { if (descending) it.reversed() else it }
     }
-    val titles = if (episodes) parts?.map { item ->
-        item.label + (prefs.cloudMark(markKey(item))?.let { "   ▶ ${it.percent}%" } ?: "")
+    val resume = remember(shown) {
+        shown.orEmpty().indices.maxByOrNull { index ->
+            prefs.cloudMark(markKey(shown.orEmpty()[index]))?.time ?: 0L
+        } ?: 0
+    }
+    val titles = if (episodes) shown?.map { item ->
+        val key = markKey(item)
+        item.label + (prefs.cloudMark(key)?.let { "   ▶ ${it.percent}%" }
+            ?: if (prefs.getBoolean("done:$key", false)) "    ✓" else "")
     } else links?.map {
         listOfNotNull(it.title, it.quality).joinToString("  ·  ")
     }
     val message = if (titles == null) {
         if (id) "Memuat…" else "Loading…"
     } else if (id) "Tidak ada sumber yang dapat diputar" else "No playable sources"
-    key(part, titles == null) {
+    key(hit, part, season, descending, titles == null) {
         val mark = part?.let { prefs.cloudMark(markKey(it)) }
-        val caption = listOfNotNull(api.name, hit.type?.name, hit.releaseYear()?.toString(),
-            mark?.let { (if (id) "Lanjut " else "Resume ") + "${it.percent}%" }).joinToString("   ·   ")
-        CloudDetailSheet(hit, caption, summary, back, titles?.takeIf { it.isNotEmpty() } ?: listOf(message),
-            if (episodes) resume else 0) { i ->
+        val caption = listOfNotNull(api.name, hit.type?.name, (info?.year ?: hit.releaseYear())?.toString(),
+            info?.duration?.takeIf { it > 0 }?.let { "$it min" }, info?.score?.let { "★ $it" },
+            info?.tags?.take(3)?.joinToString(" / "), part?.takeIf { it.number != null }?.label
+        ).joinToString("   ·   ")
+        CloudDetailPage(hit, info, caption, back, titles?.takeIf { it.isNotEmpty() } ?: listOf(message),
+            if (episodes) resume else 0, id, mark?.percent, related, controls = { play ->
+                if (!titles.isNullOrEmpty()) {
+                    val last = if (episodes) shown?.getOrNull(resume) else part
+                    val hasProgress = last?.let { prefs.cloudMark(markKey(it)) } != null
+                    val primary = when {
+                        hasProgress -> if (id) "Lanjutkan" else "Resume"
+                        episodes -> if (id) "Pilih episode" else "Episodes"
+                        else -> if (id) "Putar" else "Play"
+                    }
+                    CloudButton("▶  $primary", active = true) { play() }
+                } else if (titles != null) CloudButton(if (id) "Coba lagi" else "Retry") { retry++ }
+                actions?.invoke()
+                if (episodes && seasons.size > 1) {
+                    CloudButton(if (season == null) (if (id) "Semua musim" else "All seasons") else "S$season") {
+                        season = seasons.getOrNull(seasons.indexOfFirst { it == season } + 1)
+                    }
+                }
+                if (episodes && shown.orEmpty().size > 1) CloudButton(if (descending) "↓  9–1" else "↑  1–9") {
+                    descending = !descending
+                }
+            }) { i ->
             when {
                 titles == null -> Unit
-                titles.isEmpty() -> back()
-                episodes -> part = parts?.getOrNull(i)
+                titles.isEmpty() -> retry++
+                episodes -> part = shown?.getOrNull(i)
                 else -> links?.getOrNull(i)?.let { link ->
                     val episode = part
                     ProviderSources.set(profile, link.url, links.orEmpty().map {
@@ -373,35 +411,95 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
 }
 
 @Composable
-private fun CloudDetailSheet(hit: SearchResponse, caption: String, plot: String?, close: () -> Unit,
-    options: List<String>, start: Int, select: (Int) -> Unit) {
-    Dialog(onDismissRequest = close, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        val initial = remember { FocusRequester() }
-        Row(Modifier.fillMaxWidth(.86f).fillMaxHeight(.79f).clip(RoundedCornerShape(26.dp))
-            .background(Color(0xFF0E1726)), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.fillMaxHeight().weight(.32f)) {
-                AsyncImage(hit.posterUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(
-                    listOf(Color.Transparent, Color(0x500E1726)))))
-            }
-            Column(Modifier.weight(.68f).padding(22.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text(caption, color = Color(0xFF96E6FA), fontSize = 12.sp, maxLines = 1)
-                Text(hit.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 24.sp,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (!plot.isNullOrBlank()) Text(plot, color = Color(0xFFBCCADD), fontSize = 13.sp,
-                    maxLines = 3, overflow = TextOverflow.Ellipsis)
-                LazyColumn(Modifier.weight(1f), state = androidx.compose.foundation.lazy.rememberLazyListState(start),
+private fun CloudDetailPage(hit: SearchResponse, info: LoadResponse?, caption: String, close: () -> Unit,
+    options: List<String>, start: Int, id: Boolean, progress: Int?, related: ((SearchResponse) -> Unit)?,
+    controls: @Composable (() -> Unit) -> Unit, select: (Int) -> Unit) {
+    val ctx = LocalContext.current
+    var expanded by remember { mutableStateOf(false) }
+    val art = info?.backgroundPosterUrl ?: info?.posterUrl ?: hit.posterUrl
+    val initial = remember { FocusRequester() }
+    val brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+        listOf(Color(0xFF080F1B), Color(0xEF080F1B), Color(0x50080F1B)))
+    Dialog(onDismissRequest = close, properties = androidx.compose.ui.window.DialogProperties(
+        usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Box(Modifier.fillMaxSize().background(Color(0xFF080F1B))) {
+            AsyncImage(art, null, Modifier.fillMaxWidth(.74f).fillMaxHeight().align(Alignment.CenterEnd),
+                contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(brush).background(androidx.compose.ui.graphics.Brush.verticalGradient(
+                listOf(Color.Transparent, Color(0x3D080F1B), Color(0xFF080F1B)))))
+            Column(Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    AsyncImage(info?.posterUrl ?: hit.posterUrl, null,
+                        Modifier.width(91.dp).height(134.dp).clip(RoundedCornerShape(12.dp)),
+                        contentScale = ContentScale.Crop)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(caption, color = Color(0xFF99E2FF), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(info?.name ?: hit.name, color = Color.White, fontWeight = FontWeight.Bold,
+                            fontSize = 28.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        info?.plot?.takeIf { it.isNotBlank() }?.let {
+                            Text(it, Modifier.fillMaxWidth(.85f), color = Color(0xFFE6EAF2),
+                                fontSize = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (progress != null) Box(Modifier.fillMaxWidth(.6f).height(4.dp).background(Color.DarkGray)) {
+                            Box(Modifier.fillMaxWidth(progress / 100f).fillMaxHeight().background(Color(0xFF72DBFF)))
+                        }
+                    }
+                }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            controls { select(start) }
+                            if (!info?.plot.isNullOrBlank()) CloudButton(if (id) "Sinopsis" else "Synopsis") { expanded = true }
+                            if (related != null) info?.trailers?.firstOrNull { it.extractorUrl.startsWith("https://") }?.let { trailer ->
+                                CloudButton("Trailer") {
+                                    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                                        android.net.Uri.parse(trailer.extractorUrl))) }.onFailure {
+                                        android.widget.Toast.makeText(ctx, "Trailer unavailable", android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
+                            CloudButton(if (id) "Kembali" else "Back", click = close)
+                        }
+                    }
+                }
+                val actors = info?.actors.orEmpty().take(8)
+                if (actors.isNotEmpty()) Text(actors.joinToString("   ·   ") { it.actor.name },
+                    color = Color(0xFFCCD6E9), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(.75f),
+                    state = androidx.compose.foundation.lazy.rememberLazyListState(start),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     itemsIndexed(options) { index, label ->
                         val focus = if (index == start) Modifier.focusRequester(initial) else Modifier
                         CloudButton(label, focus.fillMaxWidth()) { select(index) }
                     }
+                    val similar = info?.recommendations.orEmpty().filter { it.url != hit.url }.take(14)
+                    if (related != null && similar.isNotEmpty()) item {
+                        Column {
+                            Text(if (id) "Serupa" else "More like this", color = Color.White, fontSize = 16.sp)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                itemsIndexed(similar) { _, film ->
+                                    Column(Modifier.width(108.dp).padding(vertical = 4.dp)) {
+                                        AsyncImage(film.posterUrl, null, Modifier.fillMaxWidth().height(136.dp)
+                                            .clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+                                        CloudButton(film.name, Modifier.fillMaxWidth()) { related(film) }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
-        LaunchedEffect(Unit) {
-            withFrameNanos { }
-            runCatching { initial.requestFocus() }
+        LaunchedEffect(Unit) { withFrameNanos { }; runCatching { initial.requestFocus() } }
+        if (expanded) Dialog(onDismissRequest = { expanded = false }) {
+            LazyColumn(Modifier.fillMaxWidth().background(Color(0xFF101927), RoundedCornerShape(16.dp))
+                .padding(18.dp)) {
+                item { CloudButton(if (id) "Tutup" else "Close") { expanded = false } }
+                itemsIndexed(info?.plot.orEmpty().chunked(320)) { _, paragraph ->
+                    Text(paragraph, color = Color.White, fontSize = 15.sp)
+                }
+            }
         }
     }
 }

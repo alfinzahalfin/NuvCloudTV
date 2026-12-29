@@ -75,6 +75,8 @@ internal data class CatalogKey(val profile: Int, val extension: String, val api:
 internal class RecentCatalogs(private val capacity: Int) {
     private val entries = linkedMapOf<CatalogKey, Pair<Long, ProviderSection>>()
 
+    fun clear(extension: String) { entries.keys.removeAll { it.extension == extension } }
+
     fun save(key: CatalogKey, section: ProviderSection, now: Long) {
         if (section.rows.isEmpty() || section.failed || section.stale) return
         // Retain only whole small first pages so their next cursor stays accurate.

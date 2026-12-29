@@ -174,7 +174,7 @@ class ExternalExtensionLoader @Inject constructor(
     private val extractorRegistry: ExternalExtractorRegistry
 ) {
     private val httpClient = OkHttpClient.Builder()
-        .dns(IPv4FirstDns())
+        .dns(IPv4FirstDns(com.nuvio.tv.core.network.CatalogDns))
         .connectTimeout(60, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .followRedirects(true)

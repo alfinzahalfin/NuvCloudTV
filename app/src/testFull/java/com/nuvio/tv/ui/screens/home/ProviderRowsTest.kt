@@ -7,6 +7,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ProviderRowsTest {
+    @Test fun dnsKeepsLanNamesLocalAndRejectsUnencryptedEndpoints() {
+        val resolver = com.nuvio.tv.core.network.CatalogDns
+        assertTrue(resolver.local("tv.local"))
+        assertTrue(resolver.local("192.168.1.4"))
+        assertTrue(resolver.local("printer"))
+        assertFalse(resolver.local("example.org"))
+        assertFalse(resolver.validAddress("http://example.org/dns-query"))
+        assertFalse(resolver.validAddress("https://user:pwd@example.org/dns-query"))
+        assertTrue(resolver.validAddress("https://example.org/dns-query"))
+    }
+
     private fun hit(link: String) = mockk<SearchResponse> { every { url } returns link }
 
     @Test fun keepsSeparateRailsAndAppendsUniquePosters() = runBlocking {

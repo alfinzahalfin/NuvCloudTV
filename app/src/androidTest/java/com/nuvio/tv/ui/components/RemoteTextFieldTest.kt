@@ -22,6 +22,26 @@ import org.junit.Test
 class RemoteTextFieldTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun tvSnapshotRoundTripWithoutDocumentPicker() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = ctx.getSharedPreferences("viewing_98271", 0)
+        val profile = ctx.getSharedPreferences("cloud_browser_98271", 0)
+        val archive = com.nuvio.tv.ui.screens.settings.TvArchive(ctx, 98271)
+        prefs.edit().putString("theme", "Glass").apply()
+        profile.edit().putString("private_token", "do-not-copy").putString("home", "demo").apply()
+        val raw = archive.create(true)
+        org.junit.Assert.assertFalse(raw.contains("do-not-copy"))
+        archive.save(raw)
+        val copy = archive.list().first().readText()
+        prefs.edit().putString("theme", "Lite").apply()
+        archive.accept(copy, false)
+        org.junit.Assert.assertEquals("Lite", prefs.getString("theme", ""))
+        org.junit.Assert.assertTrue(runCatching { archive.accept(copy.replace("Glass", "invalid"), true) }.isFailure)
+        org.junit.Assert.assertEquals("Lite", prefs.getString("theme", ""))
+        archive.accept(copy, true)
+        org.junit.Assert.assertEquals("Glass", prefs.getString("theme", ""))
+    }
+
     @Test fun remoteCanMoveBetweenAudioAndSubtitleColumns() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val state = PlayerUiState(

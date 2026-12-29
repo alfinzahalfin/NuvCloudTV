@@ -6,7 +6,6 @@ import android.os.Build
 import android.util.Log
 import com.lagradost.cloudstream3.AcraApplication
 import com.lagradost.cloudstream3.app
-import com.lagradost.nicehttp.ignoreAllSSLErrors
 import com.nuvio.tv.NuvioApplication
 import okhttp3.Cache
 import okhttp3.OkHttpClient
@@ -50,11 +49,10 @@ object PluginRuntimeHooks {
 
             try {
                 app.baseClient = OkHttpClient.Builder()
-                    .dns(com.nuvio.tv.core.network.IPv4FirstDns())
+                    .dns(com.nuvio.tv.core.network.IPv4FirstDns(com.nuvio.tv.core.network.CatalogDns))
                     .cookieJar(NuvioApplication.extensionCookieJar)
                     .followRedirects(true)
                     .followSslRedirects(true)
-                    .ignoreAllSSLErrors()
                     .cache(Cache(
                         directory = File(currentApp.cacheDir, "http_cache"),
                         maxSize = 50L * 1024L * 1024L
