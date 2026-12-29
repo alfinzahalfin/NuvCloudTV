@@ -317,7 +317,10 @@ private fun canonicalizePluginToken(token: String): String {
 /**
  * Convert LocalScraperResult to Stream
  */
-fun LocalScraperResult.toStream(scraper: ScraperInfo): com.nuvio.tv.domain.model.Stream {
+fun LocalScraperResult.toStream(scraper: ScraperInfo): com.nuvio.tv.domain.model.Stream =
+    toStream(scraper.id, scraper.name, scraper.logo)
+
+fun LocalScraperResult.toStream(scraperId: String, scraperName: String, scraperLogo: String? = null): Stream {
     val displayTitle = buildString {
         append(title)
         if (!quality.isNullOrBlank() && !title.contains(quality)) {
@@ -326,7 +329,7 @@ fun LocalScraperResult.toStream(scraper: ScraperInfo): com.nuvio.tv.domain.model
     }
     
     val displayName = buildString {
-        append(name ?: scraper.name)
+        append(name ?: scraperName)
         if (!quality.isNullOrBlank() && !(name ?: "").contains(quality)) {
             append(" - $quality")
         }
@@ -344,7 +347,7 @@ fun LocalScraperResult.toStream(scraper: ScraperInfo): com.nuvio.tv.domain.model
         behaviorHints = StreamBehaviorHints(
             notWebReady = null,
             bingeGroup = pluginBingeGroup(
-                scraperId = scraper.id,
+                scraperId = scraperId,
                 url = url,
                 name = name,
                 title = title,
@@ -357,8 +360,8 @@ fun LocalScraperResult.toStream(scraper: ScraperInfo): com.nuvio.tv.domain.model
             audioDelayLanguage = audioDelayLanguage,
             clearKeys = clearKeys
         ),
-        addonName = scraper.name,
-        addonLogo = scraper.logo,
+        addonName = scraperName,
+        addonLogo = scraperLogo,
         subtitles = subtitles,
         declaredType = type
     )

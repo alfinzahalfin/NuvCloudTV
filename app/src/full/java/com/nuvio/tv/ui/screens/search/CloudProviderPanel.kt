@@ -36,6 +36,8 @@ import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.domain.model.LocalScraperResult
 import com.nuvio.tv.domain.model.RepositoryType
 import com.nuvio.tv.ui.navigation.Screen
+import com.nuvio.tv.domain.model.toStream
+import com.nuvio.tv.ui.screens.player.ProviderSources
 import com.nuvio.tv.ui.screens.player.StreamSidecarSubtitles
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -284,6 +286,7 @@ internal fun CloudList(title: String, close: () -> Unit, options: List<String>, 
 @Composable
 internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExtensionRunner,
     id: Boolean, close: () -> Unit, onPlay: (String) -> Unit) {
+    val profile by hiltViewModel<CloudBrowserModel>().profiles.activeProfileId.collectAsState()
     var parts by remember(hit) { mutableStateOf<List<Part>?>(null) }
     var part by remember(hit) { mutableStateOf<Part?>(null) }
     var links by remember(part) { mutableStateOf<List<LocalScraperResult>?>(null) }
@@ -312,8 +315,12 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
                 episodes -> part = parts?.getOrNull(i)
                 else -> links?.getOrNull(i)?.let { link ->
                     val episode = part
+                    ProviderSources.set(profile, link.url, links.orEmpty().map {
+                        it.toStream("cloudstream/${api.name}", api.name)
+                    })
                     StreamSidecarSubtitles.set(link.url, link.subtitles)
                     val route = Screen.Player.createRoute(streamUrl = link.url, title = hit.name,
+                        profileId = profile, clearKeys = link.clearKeys,
                         contentName = hit.name, poster = hit.posterUrl, addonName = api.name,
                         streamName = link.title, headers = link.headers, streamType = link.type,
                         season = episode?.season, episode = episode?.number, episodeTitle = episode?.label)

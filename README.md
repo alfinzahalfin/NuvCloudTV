@@ -25,6 +25,8 @@ Di TV kelas 1 GB, aplikasi membatasi pencarian sumber ke tiga penyedia dan unduh
 ## Fitur pengujian terbaru
 
 - **Remote TV**. Lewati kolom URL dan filter dengan tombol arah. Tekan **OK** untuk mengetik. Tombol **Selesai** menyimpan teks dan mengembalikan fokus ke kolom. Pilih **Tambah repo** untuk mengirim shortcode.
+- **Beranda provider** menampilkan latar dari judul yang disorot dan pemilih provider mengambang. Gulir ke bawah untuk berganti kategori. Dekati ujung baris untuk memuat lanjutan jika tersedia. Favorit, Keluarga, dan Untuk Anda menyaring judul yang sudah dimuat.
+- **Pemutar** menampilkan pilihan audio dan subtitle di bawah video. Panel sumber, episode, dan bab terbuka di samping. Saat memutar dari CloudStream, menu sumber berisi alternatif dari provider untuk episode atau film yang sama selama sesi pemutaran.
 - **CloudStream**. Tandai ekstensi terpasang sebagai **★ Favorit**. **★ Mix** mengambil halaman pertama dari maksimal delapan ekstensi favorit aktif (tiga di TV dengan RAM terbatas). **★ Cari bersama** mengirim judul hanya ke ekstensi tersebut. Pilih sumber alternatif dari hasil yang dikelompokkan. Simbol ✓ dan ! menunjukkan apakah permintaan terakhir selesai atau gagal. Sumber pemutaran bisa memiliki status berbeda.
 - **Pembaruan**. Tombol **Auto** membutuhkan persetujuan untuk setiap repositori. Saat pemeriksaan berkala di awal aplikasi, hanya ekstensi yang sudah terpasang dan aktif dengan versi lebih baru yang diperbarui. Aktifkan hanya untuk sumber tepercaya.
 - **Beranda provider**. Pilih poster untuk menandai favorit atau koleksi Keluarga. Filter berlaku pada halaman aktif. Keluarga adalah daftar pilihan manual. Pada profil yang sudah memiliki PIN, pilih **Mulai sesi anak** untuk membatasi pemilih pada judul Keluarga di halaman tersebut. Verifikasi PIN untuk keluar membutuhkan koneksi. Sesi ini tidak mengunci Android atau aplikasi lain. Untuk Anda mencocokkan jenis konten yang terakhir dipilih untuk diputar dari Beranda provider.
@@ -35,17 +37,23 @@ Di TV kelas 1 GB, aplikasi membatasi pencarian sumber ke tiga penyedia dan unduh
 ## Memasang APK Compact
 
 1. Masuk ke GitHub dan buka [NuvCloudTV Compact](https://github.com/alfinzahalfin/NuvCloudTV/actions/workflows/nuvcloud-compact.yml). Pilih build terbaru yang berhasil dan masih memiliki artefak.
-2. Di **Artifacts**, pilih `NuvCloudTV-ARM-test` untuk fitur lengkap atau `NuvCloudTV-ARM-small-test` untuk ukuran lebih kecil, lalu ekstrak ZIP. Paket kecil menghilangkan pengenal suara untuk sinkronisasi subtitle berbasis audio. Pengaturan waktu manual dan SRT kedua tetap tersedia.
+2. Di **Artifacts**, pilih `NuvCloudTV-ARM-compact` untuk fitur lengkap atau `NuvCloudTV-ARM-small` untuk ukuran lebih kecil, lalu ekstrak ZIP. Paket kecil menghilangkan pengenal suara untuk sinkronisasi subtitle berbasis audio. Pengaturan waktu manual dan SRT kedua tetap tersedia.
 3. Pasang satu APK sesuai arsitektur sistem Android TV Anda.
 
 | Sistem Android TV | APK |
 | --- | --- |
-| ARM 64-bit | `NuvCloudTV-arm64-v8a-test.apk` |
-| ARM 32-bit | `NuvCloudTV-armeabi-v7a-test.apk` |
+| ARM 64-bit | `NuvCloudTV-arm64-v8a-compact.apk` atau `NuvCloudTV-arm64-v8a-small.apk` |
+| ARM 32-bit | `NuvCloudTV-armeabi-v7a-compact.apk` atau `NuvCloudTV-armeabi-v7a-small.apk` |
 
 Mulai revisi antarmuka kedua, Compact memakai ID `com.nuvcloud.tv` agar dapat dipasang bersama Nuvio TV. Data lokal dari ID lama tidak dipindahkan otomatis.
 
-Compact menyediakan bahasa Indonesia dan Inggris. Artefak pengujian tersedia selama tujuh hari. APK memakai kunci pengujian sementara dan hanya dapat memperbarui instalasi dengan tanda tangan yang sama.
+Compact menyediakan bahasa Indonesia dan Inggris. Artefak bertanda tangan permanen tersedia selama 30 hari. Jika Android menolak pemasangan karena tanda tangan APK uji lama berbeda, cadangkan data terlebih dahulu. Menghapus instalasi lama akan menghapus data lokal.
+
+## Pembaruan langsung di TV
+
+Buka **Pengaturan → Tentang** untuk memeriksa pembaruan. Jika tersedia di perangkat Anda, aktifkan **Pasang pembaruan secara otomatis** dan izinkan pemasangan dari NuvCloudTV saat diminta. Android dapat meminta konfirmasi lewat remote. Aplikasi memilih varian dan arsitektur yang sesuai, memeriksa checksum jika tersedia, lalu memeriksa nama paket, versi, dan tanda tangan.
+
+Untuk pengelola, build Actions menghasilkan APK tanpa menerbitkan rilis. Agar TV menerima pembaruan, naikkan versi dan `versionCode`, gunakan kunci yang sama, lalu lampirkan keempat APK dengan nama di atas ke GitHub Release yang sesuai dengan kanal pengguna.
 
 ## Menggunakan remote
 

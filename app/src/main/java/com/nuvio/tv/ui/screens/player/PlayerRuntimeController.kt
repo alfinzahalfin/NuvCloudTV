@@ -182,6 +182,7 @@ class PlayerRuntimeController(
 
     internal val navigationArgs = PlayerNavigationArgs.from(savedStateHandle)
     internal val initialStreamUrl: String = navigationArgs.streamUrl
+    internal val providerSources = ProviderSources.take(profileId, initialStreamUrl)
     internal val title: String = navigationArgs.title
     internal val streamName: String? = navigationArgs.streamName
     internal val year: String? = navigationArgs.year

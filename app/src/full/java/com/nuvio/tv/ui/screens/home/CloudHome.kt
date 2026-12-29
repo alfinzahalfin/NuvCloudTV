@@ -409,7 +409,7 @@ private fun MovieRail(row: ProviderRow, focus: (SearchResponse) -> Unit, select:
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             itemsIndexed(row.hits, key = { _, hit -> hit.url }) { index, hit ->
                 var focused by remember { mutableStateOf(false) }
-                LaunchedEffect(focused, row.hits.size, more, loading, retry) {
+                LaunchedEffect(focused, hit.url) {
                     if (focused) {
                         focus(hit)
                         if (more && !loading && !retry && index >= row.hits.size - 3) fetch()

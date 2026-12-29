@@ -183,6 +183,22 @@ private fun PlayerRuntimeController.currentSourceStreamsRequest(): SourceStreams
 
 internal fun PlayerRuntimeController.loadSourceStreams(forceRefresh: Boolean) {
     streamRepository.setLocalPluginSearchPaused(false)
+    if (providerSources.isNotEmpty()) {
+        val addons = providerSources.map { it.addonGroupName }.distinct()
+        sourceFilterFullList = providerSources
+        _uiState.update {
+            it.copy(
+                isLoadingSourceStreams = false,
+                sourceAllStreams = providerSources,
+                sourceFilteredStreams = providerSources.take(SOURCE_FILTER_PAGE_SIZE),
+                sourceSelectedAddonFilter = null,
+                sourceAvailableAddons = addons,
+                sourceChips = mergeSourceChipStatuses(existing = emptyList(), succeededNames = addons),
+                sourceStreamsError = null
+            )
+        }
+        return
+    }
     val request = currentSourceStreamsRequest() ?: return
     val type = request.type
     val vid = request.videoId
