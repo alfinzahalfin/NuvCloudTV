@@ -12,7 +12,9 @@ Pemutar media sumber terbuka untuk Android TV dengan menu horizontal, navigasi r
 
 Versi ini sedang diuji melalui GitHub Actions. Pembaruan otomatis di TV mengikuti GitHub Releases.
 
-- **Beranda** memakai navigasi mengambang. Di daftar provider, tekan Kiri untuk kembali ke filter terakhir atau Atas dari baris pertama. Tekan Bawah dari filter untuk kembali ke daftar. Tahan OK pada provider untuk mengelola favorit dan cache.
+- **Beranda** memakai navigasi mengambang. Di daftar provider, tekan Kiri atau Kanan untuk berpindah langsung antar-repositori pada nomor baris yang sama. Jika daftar lebih pendek, fokus berhenti di baris terakhir. Tekan Atas dari baris pertama untuk menuju filter. Tekan Bawah dari filter untuk kembali ke daftar. Tahan OK pada provider untuk mengelola favorit dan cache.
+- **Pengaturan → Tampilan → NuvCloudTV → Pemutar dan beranda** menyediakan gaya navigasi **Glass** atau **Tabs**. Aktifkan **Featured carousels** untuk menampilkan hingga lima sorotan di atas Lanjutkan menonton. Kiri dan Kanan mengganti kartu, OK membuka detail.
+- **Spotlight** menempatkan judul dan sisa waktu dekat garis progres merah. Pilih warna Auto untuk aksen merah bawaan. Tekan tombol mundur atau maju di layar untuk melompat sesuai pengaturan, tahan untuk berpindah bab bila tersedia. Atas dari timeline membuka daftar bab saat tidak ada aksi Lewati Intro atau Episode Berikutnya. Cinema dan Glass juga mendukung opasitas 0% dan 10%.
 - **Detail CloudStream** menampilkan latar layar penuh, sinopsis, musim, episode dan informasi tambahan yang tersedia dari provider.
 - **Tes provider** memeriksa kategori pertama secara berurutan. Kategori kosong belum tentu berarti semua judul hilang. Untuk koneksi yang memakai klien bersama, coba DNS sistem atau DNS melalui HTTPS di pengaturan NuvCloudTV. Ekstensi yang membuat koneksi sendiri dapat mengabaikan pilihan ini.
 - **Pemutar** menyediakan pengaturan durasi kontrol, langkah lompat, warna dan tebal progres serta konfirmasi keluar.
