@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import com.nuvio.tv.ui.screens.home.featureSlide
 import com.nuvio.tv.ui.util.StableList
 import com.nuvio.tv.ui.util.recompositionHighlighter
 import coil3.compose.AsyncImage
@@ -115,6 +116,17 @@ fun HeroCarousel(
     modifier: Modifier = Modifier
 ) {
     if (items.isEmpty()) return
+    if (com.nuvio.tv.ui.screens.home.featuredEnabled()) {
+        val cards = items.list.take(5)
+        com.nuvio.tv.ui.screens.home.FeaturedCard(cards.map { it.featureSlide() },
+            modifier.padding(horizontal = 28.dp).padding(top = com.nuvio.tv.LocalTopBarHeight.current)
+                .height(224.dp).then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
+            initialActiveIndex, { i, focused ->
+                onActiveItemChanged(cards[i])
+                if (focused) onItemFocus(cards[i])
+            }) { onItemClick(cards[it]) }
+        return
+    }
 
     val currentOnItemClick by rememberUpdatedState(onItemClick)
     val currentOnItemFocus by rememberUpdatedState(onItemFocus)

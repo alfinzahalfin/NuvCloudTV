@@ -1629,6 +1629,15 @@ private fun CloudNavigation(
     onNavigate: (String) -> Unit,
     onExitApp: () -> Unit
 ) {
+    val navPrefs = LocalContext.current.getSharedPreferences("tv_options", 0)
+    var simpleTabs by remember { mutableStateOf(navPrefs.getString("navigation", "Glass") == "Tabs") }
+    androidx.compose.runtime.DisposableEffect(navPrefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == "navigation") simpleTabs = prefs.getString(key, "Glass") == "Tabs"
+        }
+        navPrefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { navPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     val visible = currentRoute in rootRoutes
     val tabs = rememberDrawerItemFocusRequesters(drawerItems)
     val currentTab = tabs.getValue(selectedDrawerRoute ?: drawerItems.first().route)
@@ -1658,8 +1667,8 @@ private fun CloudNavigation(
     }) {
         if (visible) {
             val capsule = RoundedCornerShape(50)
-            val ordered = remember(drawerItems) {
-                drawerItems.sortedBy { it.route == Screen.Search.route }
+            val ordered = remember(drawerItems, simpleTabs) {
+                drawerItems.sortedBy { (it.route == Screen.Search.route) != simpleTabs }
             }
             val tabBounds = remember { androidx.compose.runtime.mutableStateMapOf<String, Pair<Float, Float>>() }
             var focusedRoute by remember { mutableStateOf<String?>(null) }
@@ -1675,7 +1684,7 @@ private fun CloudNavigation(
                     .padding(horizontal = 18.dp),
                 contentAlignment = Alignment.Center
             ) {
-                if (com.nuvio.tv.core.runtime.DeviceMemoryProfile.allowLiveBlur &&
+                if (!simpleTabs && com.nuvio.tv.core.runtime.DeviceMemoryProfile.allowLiveBlur &&
                     NuvioTheme.currentTheme != AppTheme.OBSIDIAN) {
                     // Blur the accent behind the controls, leaving labels and D-pad focus sharp.
                     Box(Modifier.fillMaxWidth(0.62f).height(50.dp).blur(16.dp)
@@ -1685,8 +1694,9 @@ private fun CloudNavigation(
                 Row(
                     Modifier.padding(horizontal = 76.dp).widthIn(max = 720.dp)
                         .clip(capsule)
-                        .background(Brush.verticalGradient(listOf(Color(0xDD394359), Color(0xB3182438))))
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), capsule)
+                        .then(if (simpleTabs) Modifier else Modifier
+                            .background(Brush.verticalGradient(listOf(Color(0xDD394359), Color(0xB3182438))))
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), capsule))
                         .drawBehind {
                             if (bounds != null && width > 0f) {
                                 val inset = 3.dp.toPx()
@@ -1712,7 +1722,7 @@ private fun CloudNavigation(
                     ordered.forEach { item ->
                         val active = item.route == selectedDrawerRoute
                         val icon = when (item.route) {
-                            Screen.Search.route -> Icons.Default.Search
+                            Screen.Search.route -> if (simpleTabs) null else Icons.Default.Search
                             Screen.Settings.route -> Icons.Default.Settings
                             else -> null
                         }
@@ -1733,7 +1743,7 @@ private fun CloudNavigation(
                         }
                     }
                 }
-                CloudStatus(Modifier.align(Alignment.CenterStart))
+                if (!simpleTabs) CloudStatus(Modifier.align(Alignment.CenterStart))
                 var avatarFocused by remember { mutableStateOf(false) }
                 val profileTitle = activeProfileName.ifBlank { "TV" }
                 Box(Modifier.align(Alignment.CenterEnd).size(34.dp).clip(RoundedCornerShape(50))

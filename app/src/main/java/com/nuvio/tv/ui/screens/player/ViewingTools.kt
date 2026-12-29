@@ -121,7 +121,7 @@ internal fun BoxScope.ViewingTools(vm: PlayerViewModel, state: PlayerUiState, op
             }
             androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp),
                 contentPadding = PaddingValues(4.dp)) {
-                listOf("Cinema", "Glass", "Classic", "Lite").forEach { style ->
+                listOf("Spotlight", "Cinema", "Glass", "Classic", "Lite").forEach { style ->
                     item { Button(onClick = { choose(style) }) { Text(if (style == theme) "✓ $style" else style) } }
                 }
             }

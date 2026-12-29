@@ -52,13 +52,13 @@ internal class TvArchive(private val context: Context, profile: Int) {
     private val catalog = context.getSharedPreferences("cloud_browser_$profile", 0)
     private val ranges = mapOf("cache" to listOf(0,64,128,256), "rewind" to listOf(0,5,10,15),
         "interval" to listOf(6,9,14,20,30), "poster" to listOf(98,120,148), "hide" to listOf(2,3,5,7,10),
-        "seek" to listOf(5,10,15,30), "opacity" to listOf(35,55,75,100), "barHeight" to listOf(3,5,7))
-    private val themes = listOf("Cinema","Glass","Classic","Lite")
+        "seek" to listOf(5,10,15,30), "opacity" to listOf(0,10,35,55,75,100), "barHeight" to listOf(3,5,7))
+    private val themes = listOf("Spotlight","Cinema","Glass","Classic","Lite")
     private val playerKeys = setOf("hide","seek","opacity","okMenu","theme","confirmLeave")
     private fun store(key: String) = if (key in playerKeys) player else tv
     fun create(includeHistory: Boolean): String {
         val settings = JSONObject()
-        for (k in ranges.keys + listOf("saver","barColor","okMenu","theme","confirmLeave")) store(k).all[k]?.let { settings.put(k,it) }
+        for (k in ranges.keys + listOf("featured","navigation","saver","barColor","okMenu","theme","confirmLeave")) store(k).all[k]?.let { settings.put(k,it) }
         val root = JSONObject().put("format","NuvCloudTV/2").put("settings",settings)
             .put("time", System.currentTimeMillis())
         if (includeHistory) root.put("catalog", JSONObject(String(exportProfile(catalog), Charsets.UTF_8)))
@@ -79,7 +79,8 @@ internal class TvArchive(private val context: Context, profile: Int) {
             when (k) {
                 "theme" -> edit.putString(k, (value as String).also { require(it in themes) })
                 "barColor" -> edit.putString(k, (value as String).also { require(it in listOf("Auto","Ice","Red","White")) })
-                "okMenu", "saver", "confirmLeave" -> edit.putBoolean(k, value as Boolean)
+                "navigation" -> edit.putString(k, (value as String).also { require(it == "Tabs" || it == "Glass") })
+                "featured", "okMenu", "saver", "confirmLeave" -> edit.putBoolean(k, value as Boolean)
                 else -> edit.putInt(k, (value as Int).also { require(it in ranges.getValue(k)) })
             }
         }

@@ -158,7 +158,8 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
     }
     if (mix) CloudMix(model, prefs, sources, "", id, { mix = false }, onPlay)
     if (picker) {
-        ProviderDrawer(sources, repos.associate { it.id to it.name }, source, ordinary, id, model, prefs,
+        ProviderDrawer(sources, repos.associate { it.id to it.name }, source, ordinary, id,
+            { key -> model.loader.loadExtension(key).map { it.name } }, { model.recentCatalogs.clear(it) }, prefs,
             onDismiss = { picker = false }, onManage = { picker = false; onManage() }, onSelect = ::select)
     }
 }
@@ -175,8 +176,8 @@ private fun ProviderLogo(item: ScraperInfo?) {
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, String>, current: ScraperInfo?,
-    ordinary: String, id: Boolean, model: CloudBrowserModel, prefs: android.content.SharedPreferences, onDismiss: () -> Unit, onManage: () -> Unit,
+internal fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, String>, current: ScraperInfo?,
+    ordinary: String, id: Boolean, providerNames: suspend (String) -> List<String>, clearCache: (String) -> Unit, prefs: android.content.SharedPreferences, onDismiss: () -> Unit, onManage: () -> Unit,
     onSelect: (String, Int) -> Unit) {
     var pins by remember { mutableStateOf(prefs.getStringSet("pins", emptySet()).orEmpty()) }
     var hidden by remember { mutableStateOf(prefs.getStringSet("muted", emptySet()).orEmpty()) }
@@ -197,7 +198,7 @@ private fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, String
                 1 -> { first = item.id; prefs.edit().putString("priority", item.id).apply() }
                 2 -> { hidden = if (item.id in hidden) hidden - item.id else hidden + item.id
                     prefs.edit().putStringSet("muted", hidden).apply() }
-                3 -> model.recentCatalogs.clear(item.id)
+                3 -> clearCache(item.id)
             }
             actions = null
         }
@@ -209,7 +210,7 @@ private fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, String
     val selection = chosen
     LaunchedEffect(selection) {
         if (selection != null) {
-            val options = providerCall { model.loader.loadExtension(selection.id).map { it.name } }.orEmpty()
+            val options = providerCall { providerNames(selection.id) }.orEmpty()
             if (options.size == 1) onSelect(selection.id, 0) else names = options
         }
     }
@@ -248,6 +249,7 @@ private fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, String
                 val rows = remember { mutableMapOf<String, FocusRequester>() }
                 val chips = remember { mutableMapOf<String, FocusRequester>() }
                 var lastChip by remember { mutableStateOf(repoId) }
+                var crossing by remember { mutableStateOf<Int?>(null) }
                 fun focusRow() {
                     scope.launch {
                         if (state.layoutInfo.visibleItemsInfo.none { it.index == start }) state.scrollToItem(start)
@@ -291,10 +293,25 @@ private fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, String
                             .focusRequester(rows.getOrPut(item?.id.orEmpty()) { FocusRequester() })
                             .onPreviewKeyEvent {
                                 val event = it.nativeKeyEvent
-                                val toFilter = available.size > 1 && (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
-                                    (i == 0 && event.keyCode == KeyEvent.KEYCODE_DPAD_UP))
-                                if (toFilter && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) focusFilter()
-                                toFilter
+                                val step = when (event.keyCode) {
+                                    KeyEvent.KEYCODE_DPAD_LEFT -> -1
+                                    KeyEvent.KEYCODE_DPAD_RIGHT -> 1
+                                    else -> 0
+                                }
+                                val up = i == 0 && event.keyCode == KeyEvent.KEYCODE_DPAD_UP
+                                if (available.size < 2 || (!up && step == 0)) false else {
+                                    if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                                        if (up) focusFilter() else {
+                                            val column = filters.indexOfFirst { it.first == repoId }.coerceAtLeast(0)
+                                            val next = filters[(column + step + filters.size) % filters.size].first
+                                            crossing = i
+                                            lastChip = next
+                                            repoId = next
+                                            prefs.edit().putString("repoFilter", next).apply()
+                                        }
+                                    }
+                                    true
+                                }
                             }
                             .onFocusChanged {
                                 focus = it.isFocused
@@ -317,8 +334,22 @@ private fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, String
                         }
                     }
                 }
-                LaunchedEffect(repoId) { state.scrollToItem(start) }
-                LaunchedEffect(Unit) { focusRow() }
+                var initial by remember { mutableStateOf(true) }
+                LaunchedEffect(repoId) {
+                    val index = (crossing ?: start).coerceIn(options.indices)
+                    val focus = initial || crossing != null
+                    if (available.size > 1) {
+                        val chip = filters.indexOfFirst { it.first == repoId }.coerceAtLeast(0)
+                        if (filterState.layoutInfo.visibleItemsInfo.none { it.index == chip }) filterState.scrollToItem(chip)
+                    }
+                    state.scrollToItem(index)
+                    if (focus) {
+                        withFrameNanos { }
+                        if (runCatching { rows[options[index]?.id.orEmpty()]?.requestFocus() }.getOrNull() != true) focusFilter()
+                    }
+                    initial = false
+                    crossing = null
+                }
                 if (selection != null) Text(if (names == null) "CloudStream…" else if (id) "Katalog tidak tersedia."
                     else "Catalog unavailable.", color = ice, fontSize = 12.sp)
             }
@@ -531,6 +562,12 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
                             else MovieRail(ProviderRow(tabs[shelf], filtered), { focusedHit = it }, { selected = it })
                         }
                     } else {
+                        if (options.getBoolean("featured", false) && highlights.isNotEmpty()) item(key = "featured") {
+                            val picks = highlights.take(5)
+                            FeaturedCard(picks.map { FeatureSlide(it.name, it.posterUrl, it.type?.name ?: api.name) },
+                                Modifier.padding(horizontal = 32.dp).height(176.dp),
+                                changed = { i, focused -> if (focused) focusedHit = picks[i] }) { selected = picks[it] }
+                        }
                         if (continuing.isNotEmpty()) item(key = "resume") {
                             MovieRail(ProviderRow(tabs[4], continuing), { focusedHit = it }, { selected = it })
                         }

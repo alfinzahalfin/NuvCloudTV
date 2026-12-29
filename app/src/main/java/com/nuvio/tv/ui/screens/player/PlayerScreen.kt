@@ -75,6 +75,10 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.rounded.Groups
@@ -2990,24 +2994,27 @@ private fun PlayerControlsOverlay(
     } else {
         progressBarFocusRequester
     }
-    val opacity = LocalContext.current.getSharedPreferences("viewing_" + viewModel.controller.profileId, 0)
-        .getInt("opacity", 75).coerceIn(35, 100) / 100f
+    val viewingPrefs = LocalContext.current.getSharedPreferences("viewing_" + viewModel.controller.profileId, 0)
+    val opacity = viewingPrefs.getInt("opacity", 75).coerceIn(0, 100) / 100f
+    val step = viewingPrefs.getInt("seek", 10).coerceIn(5,30)
+    val spotlight = theme == "Spotlight"
     val classic = theme == "Classic"
     val lite = theme == "Lite"
     val glass = theme == "Glass"
-    val topGradientBrush = remember {
+    val shade = if (classic || lite || spotlight) 1f else opacity
+    val topGradientBrush = remember(shade, spotlight) {
         Brush.verticalGradient(
             colors = listOf(
-                Color.Black.copy(alpha = 0.7f),
+                Color.Black.copy(alpha = if (spotlight) 0f else 0.7f * shade),
                 Color.Transparent
             )
         )
     }
-    val bottomGradientBrush = remember {
+    val bottomGradientBrush = remember(shade, spotlight) {
         Brush.verticalGradient(
             colors = listOf(
                 Color.Transparent,
-                Color.Black.copy(alpha = 0.8f)
+                Color.Black.copy(alpha = if (spotlight) .94f else 0.8f * shade)
             )
         )
     }
@@ -3022,7 +3029,7 @@ private fun PlayerControlsOverlay(
                 .then(if (lite) Modifier else Modifier.background(topGradientBrush))
         )
 
-        if (!classic) {
+        if (!classic && !spotlight) {
             Column(Modifier.align(Alignment.TopStart).padding(start = 28.dp, top = 18.dp)
                 .fillMaxWidth(.72f).background(if (lite) Color(0xBD080B10) else Color.Transparent,
                     RoundedCornerShape(10.dp)).padding(6.dp)) {
@@ -3044,7 +3051,7 @@ private fun PlayerControlsOverlay(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (classic) 200.dp else 146.dp)
+                .height(if (spotlight) 216.dp else if (classic) 200.dp else 146.dp)
                 .align(Alignment.BottomCenter)
                 .then(if (lite) Modifier else Modifier.background(bottomGradientBrush))
         )
@@ -3063,6 +3070,7 @@ private fun PlayerControlsOverlay(
                 .padding(horizontal = 28.dp, vertical = if (classic) 16.dp else 10.dp)
                 .then(when {
                     lite -> Modifier.background(Color(0xC0101621), RoundedCornerShape(12.dp))
+                    spotlight -> Modifier
                     classic || glass -> Modifier.clip(RoundedCornerShape(26.dp))
                         .background(Brush.verticalGradient(if (glass) listOf(Color(0xFF465F7A).copy(alpha = opacity * .7f), Color(0xFF122036).copy(alpha = opacity))
                             else listOf(Color(0xBD202633), Color(0xF00A0E16))))
@@ -3141,6 +3149,21 @@ private fun PlayerControlsOverlay(
                 }
             }
 
+            if (spotlight) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(uiState.contentName ?: uiState.title, color = Color.White, fontSize = 23.sp,
+                            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val episode = listOfNotNull(uiState.currentSeason?.let { "S$it" },
+                            uiState.currentEpisode?.let { "E$it" }, uiState.currentEpisodeTitle).joinToString("  ")
+                        if (episode.isNotBlank()) Text(episode, color = Color.White.copy(.85f), fontSize = 14.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    PlayerControlsTimeTextHost(viewModel, remaining = true)
+                }
+                Spacer(Modifier.height(6.dp))
+            }
             if (classic) Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
 
             if (!isLivePlayback) {
@@ -3168,7 +3191,9 @@ private fun PlayerControlsOverlay(
                             focusRequester = progressBarFocusRequester,
                             upFocusRequester = progressBarUpFocusRequester,
                             downFocusRequester = playPauseFocusRequester,
-                            onUpKey = onHideControls,
+                            spotlight = spotlight,
+                            stepSeconds = step,
+                            onUpKey = if (uiState.chapters.isNotEmpty()) onShowChaptersPanel else onHideControls,
                             onFocused = onResetHideTimer,
                             onClick = onPlayPause
                         )
@@ -3188,7 +3213,8 @@ private fun PlayerControlsOverlay(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs),
+                    modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(if (spotlight) 10.dp else NuvioTheme.spacing.xs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val hasEpisodeContext = uiState.currentSeason != null && uiState.currentEpisode != null
@@ -3211,6 +3237,23 @@ private fun PlayerControlsOverlay(
                         onFocused = onResetHideTimer
                     )
 
+                    if (spotlight && !isLivePlayback) {
+                        for (direction in listOf(-1, 1)) {
+                            ControlButton(
+                                icon = if (direction < 0) Icons.Default.FastRewind else Icons.Default.FastForward,
+                                contentDescription = (if (direction < 0) "−" else "+") + "$step s",
+                                onClick = {
+                                    viewModel.onEvent(PlayerEvent.OnSeekBy(direction * step * 1000L))
+                                    onResetHideTimer()
+                                },
+                                onLongClick = if (uiState.chapters.isEmpty()) null else ({
+                                    viewModel.onEvent(PlayerEvent.OnSkipChapter(direction > 0))
+                                }),
+                                upFocusRequester = progressUpTarget, onDownKey = onHideControls,
+                                onFocused = onResetHideTimer
+                            )
+                        }
+                    }
                     if (showNextEpisodeButton) {
                         ControlButton(
                             icon = Icons.Default.SkipNext,
@@ -3400,7 +3443,7 @@ private fun PlayerControlsOverlay(
                 }
 
                 // Right side - Time display only
-                PlayerControlsTimeTextHost(viewModel = viewModel)
+                if (!spotlight) PlayerControlsTimeTextHost(viewModel = viewModel)
             }
             }
         }
@@ -3427,6 +3470,8 @@ private fun PlayerControlsOverlay(
 
 @Composable
 private fun PlayerControlsProgressBarHost(
+    spotlight: Boolean,
+    stepSeconds: Int,
     viewModel: PlayerViewModel,
     chapters: List<PlayerChapter>,
     showChapterTitle: Boolean,
@@ -3444,6 +3489,8 @@ private fun PlayerControlsProgressBarHost(
     }
     ProgressBar(
         chapters = chapters,
+        spotlight = spotlight,
+        stepSeconds = stepSeconds,
         currentPosition = playbackTimeline.currentPosition,
         duration = playbackTimeline.duration,
         onSeekPreview = { delta ->
@@ -3463,10 +3510,12 @@ private fun PlayerControlsProgressBarHost(
 }
 
 @Composable
-private fun PlayerControlsTimeTextHost(viewModel: PlayerViewModel) {
+private fun PlayerControlsTimeTextHost(viewModel: PlayerViewModel, remaining: Boolean = false) {
     val playbackTimeline by viewModel.playbackTimeline.collectAsState()
     val timeText = if (playbackTimeline.isLive) {
         stringResource(R.string.player_live_watched, formatTime(playbackTimeline.watchedDurationMs))
+    } else if (remaining && playbackTimeline.duration > 0) {
+        "${formatTime(playbackTimeline.currentPosition)}    −${formatTime((playbackTimeline.duration - playbackTimeline.currentPosition).coerceAtLeast(0))}"
     } else {
         "${formatTime(playbackTimeline.currentPosition)} / ${formatTime(playbackTimeline.duration)}"
     }
@@ -3600,6 +3649,8 @@ private fun ControlButton(
 
 @Composable
 private fun ProgressBar(
+    spotlight: Boolean = false,
+    stepSeconds: Int = 10,
     currentPosition: Long,
     duration: Long,
     onSeekPreview: (Long) -> Unit,
@@ -3617,7 +3668,10 @@ private fun ProgressBar(
 ) {
     val barPrefs = LocalContext.current.getSharedPreferences("tv_options", 0)
     val barHeight = barPrefs.getInt("barHeight", 5).coerceIn(3, 7)
-    val accentBrush = when (barPrefs.getString("barColor", "Auto")) {
+    val barColor = barPrefs.getString("barColor", "Auto")
+    val crimson = Color(0xFFE50914)
+    val accentBrush = when (if (spotlight && barColor == "Auto") "Spotlight" else barColor) {
+        "Spotlight" -> Brush.horizontalGradient(listOf(crimson, crimson))
         "Ice" -> Brush.horizontalGradient(listOf(Color(0xFF5CB0FF), Color(0xFF83EBFF)))
         "Red" -> Brush.horizontalGradient(listOf(Color(0xFFDB284F), Color(0xFFFF6047)))
         "White" -> Brush.horizontalGradient(listOf(Color.White, Color.White))
@@ -3729,7 +3783,9 @@ private fun ProgressBar(
                         }
                         KeyEvent.KEYCODE_DPAD_LEFT -> {
                             onSeekPreview(
-                                PlayerScrubRates.deltaMsForKeyRepeat(
+                                if (keyEvent.nativeKeyEvent.repeatCount == 0)
+                                    stepSeconds * (if (keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1000L else 1000L)
+                                else PlayerScrubRates.deltaMsForKeyRepeat(
                                     repeatCount = keyEvent.nativeKeyEvent.repeatCount,
                                     forward = false
                                 )
@@ -3738,7 +3794,9 @@ private fun ProgressBar(
                         }
                         KeyEvent.KEYCODE_DPAD_RIGHT -> {
                             onSeekPreview(
-                                PlayerScrubRates.deltaMsForKeyRepeat(
+                                if (keyEvent.nativeKeyEvent.repeatCount == 0)
+                                    stepSeconds * (if (keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1000L else 1000L)
+                                else PlayerScrubRates.deltaMsForKeyRepeat(
                                     repeatCount = keyEvent.nativeKeyEvent.repeatCount,
                                     forward = true
                                 )
@@ -3753,6 +3811,12 @@ private fun ProgressBar(
             },
         contentAlignment = Alignment.Center
     ) {
+        if (spotlight || isFocused) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                drawCircle(if (spotlight && barColor == "Auto") crimson else Color.White,
+                    (if (isFocused) 7.dp else 5.dp).toPx(), Offset(size.width * animatedProgress, size.height / 2))
+            }
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()

@@ -43,7 +43,7 @@ internal fun TvControls(profile: Int, id: Boolean, prefs: SharedPreferences) {
     val player = remember(profile) { context.getSharedPreferences("viewing_$profile", 0) }
     var panel by remember { mutableStateOf("") }
     fun t(a: String, b: String) = if (id) a else b
-    SettingsActionRow(t("Pemutar dan beranda", "Player and home"), "Cinema · Glass · Classic · Lite", onClick = { panel = "player" })
+    SettingsActionRow(t("Pemutar dan beranda", "Player and home"), "Spotlight · Cinema · Glass · Classic · Lite", onClick = { panel = "player" })
     SettingsActionRow(t("Jaringan dan diagnostik", "Network and diagnostics"), "CloudStream · DNS over HTTPS", onClick = { panel = "dns" })
     if (panel.isEmpty()) return
     Dialog(onDismissRequest = { panel = "" }) {
@@ -54,10 +54,10 @@ internal fun TvControls(profile: Int, id: Boolean, prefs: SharedPreferences) {
                 var confirm by remember { mutableStateOf(player.getBoolean("confirmLeave", false)) }
                 Text(t("Pemutar dan beranda", "Player and home"), color = Color.White, fontSize = 20.sp)
                 LazyColumn(Modifier.weight(1f)) {
-                    item { Option(player,"theme", t("Tema pemutar", "Player theme"), listOf("Cinema","Glass","Classic","Lite"), "Cinema") }
+                    item { Option(player,"theme", t("Tema pemutar", "Player theme"), listOf("Spotlight","Cinema","Glass","Classic","Lite"), "Cinema") }
                     item { Option(player,"hide", t("Sembunyikan kontrol", "Hide controls"), listOf("2","3","5","7","10"), "3"," s") }
                     item { Option(player,"seek", t("Langkah arah kiri / kanan", "Arrow seek step"), listOf("5","10","15","30"), "10"," s") }
-                    item { Option(player,"opacity", t("Opasitas Cinema / Glass", "Cinema / Glass opacity"), listOf("35","55","75","100"), "75","%") }
+                    item { Option(player,"opacity", t("Opasitas Cinema / Glass", "Cinema / Glass opacity"), listOf("0","10","35","55","75","100"), "75","%") }
                     item { SettingsToggleRow(t("OK membuka kontrol", "OK opens controls"),
                         t("Jika mati, OK memutar atau menjeda", "Off uses play/pause"), menu, {
                             menu = !menu; player.edit().putBoolean("okMenu", menu).apply()
@@ -67,6 +67,14 @@ internal fun TvControls(profile: Int, id: Boolean, prefs: SharedPreferences) {
                     }) }
                     item { Option(prefs,"barHeight",t("Ketebalan progres","Progress bar thickness"), listOf("3","5","7"), "5"," dp") }
                     item { Option(prefs,"barColor",t("Warna progres","Progress color"), listOf("Auto","Ice","Red","White"), "Auto") }
+                    item { Option(prefs,"navigation",t("Gaya navigasi","Navigation style"), listOf("Glass","Tabs"), "Glass") }
+                    item {
+                        var featured by remember { mutableStateOf(prefs.getBoolean("featured", false)) }
+                        SettingsToggleRow("Featured carousels", t("Di atas Lanjutkan menonton","Above Continue watching"), featured, {
+                            featured = !featured
+                            prefs.edit().putBoolean("featured", featured).apply()
+                        })
+                    }
                     item { Option(prefs,"interval", t("Rotasi sorotan CloudStream", "CloudStream rotation"),
                         listOf("6","9","14","20","30"), if (com.nuvio.tv.core.runtime.DeviceMemoryProfile.isLowRam) "14" else "9"," s") }
                     item { Option(prefs,"poster", t("Lebar poster CloudStream", "CloudStream poster width"),

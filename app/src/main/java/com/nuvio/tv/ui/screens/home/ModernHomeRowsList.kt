@@ -89,6 +89,7 @@ internal fun ModernHomeRowsList(
     isFastScrolling: State<Boolean>,
     onFastScrollingChanged: (Boolean) -> Unit,
     contentFocusRequester: FocusRequester,
+    featureFocus: FocusRequester? = null,
     rowsViewportHeight: Dp,
     catalogBottomPadding: Dp,
     verticalRowBringIntoViewSpec: BringIntoViewSpec,
@@ -305,6 +306,8 @@ internal fun ModernHomeRowsList(
                 .onPreviewKeyEvent { event ->
                     val firstRowKey = carouselRows.list.firstOrNull()?.key
                     val lastRowKey = carouselRows.list.lastOrNull()?.key
+                    if (featureFocus != null && event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp &&
+                        activeRowKey.value == firstRowKey && featureFocus.requestFocus()) return@onPreviewKeyEvent true
                     if (event.type == KeyEventType.KeyDown &&
                         event.key == Key.DirectionUp &&
                         effectiveExpandEnabled &&

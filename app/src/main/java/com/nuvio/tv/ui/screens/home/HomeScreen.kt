@@ -77,7 +77,17 @@ fun HomeScreen(
     onNavigateToCatalogSeeAll: (String, String, String) -> Unit = { _, _, _ -> },
     onNavigateToFolderDetail: (String, String) -> Unit = { _, _ -> }
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val rawHome by viewModel.uiState.collectAsStateWithLifecycle()
+    val featured = featuredEnabled()
+    val uiState = remember(rawHome, featured) {
+        if (!featured) rawHome else {
+            val picks = rawHome.heroItems.ifEmpty {
+                rawHome.catalogRows.asSequence().flatMap { it.items.asSequence() }
+                    .distinctBy { it.id }.take(5).toList()
+            }
+            rawHome.copy(heroSectionEnabled = true, heroItems = picks.take(5))
+        }
+    }
 
     // Home was the only major screen without a lifecycle observer, so nothing ever told it to
     // look at its catalogs again.
@@ -667,7 +677,7 @@ private fun ModernHomeRoute(
     val hasModernRows = modernPresentation.rows.list.isNotEmpty()
     val hasCollections = uiState.homeRows.any { it is HomeRow.CollectionRow }
     val hasCatalogs = uiState.catalogRows.isNotEmpty()
-    val fallbackHeroItems = if (hasModernRows) emptyList() else uiState.heroItems
+    val fallbackHeroItems = if (hasModernRows && !featuredEnabled()) emptyList() else uiState.heroItems
     val cwCount = uiState.continueWatchingItems.size
     // ModernHomeContent must only read continueWatchingItems for size/emptiness (rendered
     // CW cards come from modernPresentation); keying on cwCount avoids recomposing it on

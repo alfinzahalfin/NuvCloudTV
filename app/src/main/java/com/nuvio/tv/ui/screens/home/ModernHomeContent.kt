@@ -41,6 +41,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import com.nuvio.tv.core.player.LocalBackgroundTrailerController
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
@@ -1076,7 +1078,23 @@ fun ModernHomeContent(
                 stopHeroTrailer.value = onTrailerEndedLambda
             }
 
-            ModernHeroSection(
+            val featureItems = uiState.heroItems.take(5)
+            val showFeature = featuredEnabled() && featureItems.isNotEmpty() &&
+                (!contentHasFocus.value || activeRowKey.value == carouselRows.list.firstOrNull()?.key)
+            val featureFocus = remember { FocusRequester() }
+            val rowsFocus = remember { FocusRequester() }
+            val topFocus = com.nuvio.tv.LocalTopTab.current
+            if (showFeature) {
+                FeaturedCard(featureItems.map { it.featureSlide() },
+                    Modifier.align(Alignment.TopCenter).padding(horizontal = rowHorizontalPadding)
+                        .padding(top = com.nuvio.tv.LocalTopBarHeight.current)
+                        .height((screenHeight - rowsViewportHeight - 10.dp).coerceAtLeast(130.dp))
+                        .focusRequester(contentFocusRequester).focusRequester(featureFocus)
+                        .focusProperties { up = topFocus; down = rowsFocus }) { i ->
+                    val item = featureItems[i]
+                    onNavigateToDetail(item.id, item.apiType, item.sourceAddonBaseUrl.orEmpty())
+                }
+            } else ModernHeroSection(
                 heroSceneState = heroSceneStateLambda,
                 isFullScreen = isFullScreenLambda,
                 heroMediaWidthPx = heroMediaWidthPx,
@@ -1093,7 +1111,7 @@ fun ModernHomeContent(
                     .fillMaxWidth(MODERN_HERO_TEXT_WIDTH_FRACTION)
             }
 
-            HeroTitleBlock(
+            if (!showFeature) HeroTitleBlock(
                 previewProvider = {
                     val state = heroSceneStateLambda()
                     if (isRapidHorizontalNav.value || state.enrichmentActive) null
@@ -1166,7 +1184,8 @@ fun ModernHomeContent(
                 activeItemIndex = activeItemIndex,
                 isFastScrolling = isFastScrolling,
                 onFastScrollingChanged = onFastScrollingChangedLambda,
-                contentFocusRequester = contentFocusRequester,
+                contentFocusRequester = if (showFeature) rowsFocus else contentFocusRequester,
+                featureFocus = if (showFeature) featureFocus else null,
                 rowsViewportHeight = rowsViewportHeight,
                 catalogBottomPadding = NuvioTheme.spacing.none,
                 verticalRowBringIntoViewSpec = verticalRowBringIntoViewSpec,
