@@ -29,6 +29,7 @@ object PlayerSubtitleUtils {
         if (code.isBlank()) return ""
 
         val normalizedCode = code.replace('_', '-')
+        if (normalizedCode in setOf("id-id", "ind", "in", "in-id", "sub indo", "sub-indo", "indo")) return "id"
         val tokenized = normalizedCode
             .replace('-', ' ')
             .replace('.', ' ')
@@ -139,6 +140,12 @@ object PlayerSubtitleUtils {
         val haystack = listOfNotNull(name, language, trackId)
             .joinToString(" ")
             .lowercase()
+
+        if (baseLang in UNKNOWN_LANGUAGE_CODES && !name.isNullOrBlank()) {
+            val label = name.trim().lowercase()
+            if (INDONESIAN_TAGS.any { label.contains(it) } ||
+                label in setOf("sub indo", "sub-indo", "indo", "id-id", "ind", "id")) return "id"
+        }
 
         // Portuguese: detect Brazilian vs European from tags
         if (baseLang == "pt" || baseLang == "por") {

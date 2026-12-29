@@ -249,7 +249,7 @@ internal fun CloudProviderPanel(
         picker = false
     }
     selected?.let { hit ->
-        if (api != null) CloudDetails(hit, api, vm.runner, id, { selected = null }, onPlay)
+        if (api != null) CloudDetails(hit, api, vm.runner, id, { selected = null }, onPlay = onPlay)
     }
 }
 
@@ -296,7 +296,7 @@ internal fun CloudList(title: String, close: () -> Unit, options: List<String>, 
 
 @Composable
 internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExtensionRunner,
-    id: Boolean, close: () -> Unit, onPlay: (String) -> Unit) {
+    id: Boolean, close: () -> Unit, bookmark: String? = null, onPlay: (String) -> Unit) {
     val profile by hiltViewModel<CloudBrowserModel>().profiles.activeProfileId.collectAsState()
     val prefs = LocalContext.current.getSharedPreferences("cloud_browser_$profile", 0)
     val prefix = remember(hit) { hit.progressPrefix() }
@@ -310,7 +310,7 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
         summary = info?.second
         val items = info?.first.orEmpty()
         parts = items
-        part = items.singleOrNull()
+        part = items.singleOrNull { markKey(it) == bookmark } ?: items.singleOrNull()
     }
     LaunchedEffect(part) {
         val episode = part ?: return@LaunchedEffect
@@ -318,7 +318,9 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
     }
     val back = { if (part != null && parts.orEmpty().size > 1) part = null else close() }
     val episodes = part == null
-    val resume = parts.orEmpty().indices.maxByOrNull { prefs.cloudMark(markKey(parts.orEmpty()[it]))?.time ?: 0L } ?: 0
+    val resume = remember(parts) {
+        parts.orEmpty().indices.maxByOrNull { prefs.cloudMark(markKey(parts.orEmpty()[it]))?.time ?: 0L } ?: 0
+    }
     val titles = if (episodes) parts?.map { item ->
         item.label + (prefs.cloudMark(markKey(item))?.let { "   ▶ ${it.percent}%" } ?: "")
     } else links?.map {

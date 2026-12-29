@@ -4,6 +4,8 @@ import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -111,7 +113,7 @@ internal fun BoxScope.ViewingTools(vm: PlayerViewModel, state: PlayerUiState, op
     }
     if (!open) return
     Dialog(onDismissRequest = close) {
-        Column(Modifier.fillMaxWidth().background(Color(0xFF111A2A), RoundedCornerShape(24.dp)).padding(20.dp),
+        Column(Modifier.fillMaxWidth().background(Color(0xFF111A2A), RoundedCornerShape(24.dp)).verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button(onClick = { close(); vm.onEvent(PlayerEvent.OnShowAudioOverlay) }) { Text("Audio") }

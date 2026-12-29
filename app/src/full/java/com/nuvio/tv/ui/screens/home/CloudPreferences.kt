@@ -14,13 +14,14 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Only portable catalog choices and anonymous progress. Never include credentials,
+// Only portable catalog choices and viewing history. Never include credentials,
 // playback links, provider code, PINs or the child session allowlist.
 private fun kind(key: String): String? = when {
     key in setOf("fallback", "rotate") -> "flag"
     key in setOf("home", "source") || key.startsWith("type:") || key.startsWith("order:") -> "text"
     key == "homeIndex" || key.startsWith("api_") -> "index"
     key == "pins" || key.startsWith("titles:") || key.startsWith("hidden:") -> "set"
+    key.startsWith("label:resume:") -> "text"
     key.startsWith("resume:") -> "mark"
     else -> null
 }

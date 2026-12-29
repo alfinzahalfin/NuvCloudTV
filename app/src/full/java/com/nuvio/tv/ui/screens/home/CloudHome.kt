@@ -292,6 +292,31 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
         prefs.registerOnSharedPreferenceChangeListener(observer)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(observer) }
     }
+    val watchEntries = remember(revision, prefs) {
+        prefs.all.entries.filter { it.key.startsWith("resume:") }.mapNotNull {
+            val mark = CloudMark.parse(it.value as? String) ?: return@mapNotNull null
+            val title = prefs.getString("label:${it.key}", null)?.takeIf { name -> name.isNotBlank() }
+                ?: return@mapNotNull null
+            WatchEntry(it.key, title, mark)
+        }.sortedByDescending { it.mark.time }
+    }
+    var savedTitle by remember { mutableStateOf<WatchEntry?>(null) }
+    var resumeHit by remember { mutableStateOf<Pair<SearchResponse, String>?>(null) }
+    resumeHit?.let { (hit, bookmark) ->
+        CloudDetails(hit, api, model.runner, id, { resumeHit = null }, bookmark) { route ->
+            resumeHit = null
+            onPlay(route)
+        }
+    }
+    savedTitle?.let { entry ->
+        ResumeLookup(api, entry, id, { savedTitle = null }, {
+            prefs.edit().remove(entry.key).remove("label:${entry.key}").apply()
+            savedTitle = null
+        }, { savedTitle = null; switch() }) {
+            resumeHit = it to entry.key
+            savedTitle = null
+        }
+    }
     val history = remember(revision, prefs) {
         prefs.all.entries.filter { it.key.startsWith("resume:") }.mapNotNull {
             val mark = CloudMark.parse(it.value as? String) ?: return@mapNotNull null
@@ -376,7 +401,14 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
                 if (shelf == 2 && family.isNotEmpty() && active != null && locks[activeId] == true)
                     item { CloudButton(if (id) "Mulai sesi anak" else "Start kids session") { kids = true } }
             }
-            if (names.isEmpty()) {
+            if (shelf == 4 && watchEntries.isNotEmpty()) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 32.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    itemsIndexed(watchEntries, key = { _, entry -> entry.key }) { _, entry ->
+                        CloudButton(entry.label(), Modifier.fillMaxWidth()) { savedTitle = entry }
+                    }
+                }
+            } else if (names.isEmpty()) {
                 Text(if (categories == null) "CloudStream…" else if (id) "Provider ini hanya mendukung pencarian. Gunakan Cari judul."
                     else "No home catalog. Use Search titles.", color = secondary, modifier = Modifier.padding(32.dp))
                 if (categories != null) CloudButton(if (id) "Ganti provider" else "Switch provider", click = switch)
@@ -491,6 +523,46 @@ private fun MovieRail(row: ProviderRow, focus: (SearchResponse) -> Unit, select:
             }
             if (retry) item { CloudButton("↻", click = fetch) }
             else if (loading) item { Text("…", color = secondary) }
+        }
+    }
+}
+
+private data class WatchEntry(val key: String, val title: String, val mark: CloudMark) {
+    val prefix get() = key.substringBeforeLast(':').substringBeforeLast(':') + ":"
+    fun label(): String {
+        val season = key.substringBeforeLast(':').substringAfterLast(':')
+        val episode = key.substringAfterLast(':')
+        val suffix = if (episode == "0") "" else "  S$season E$episode"
+        return "▶  ${mark.percent}%    $title$suffix"
+    }
+}
+
+@Composable
+private fun ResumeLookup(api: MainAPI, entry: WatchEntry, id: Boolean, close: () -> Unit,
+    forget: () -> Unit, switch: () -> Unit, play: (SearchResponse) -> Unit) {
+    var searching by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(searching) {
+        if (!searching) return@LaunchedEffect
+        val found = providerCall {
+            browseCloud(api, entry.title, 0, 1).hits.firstOrNull { it.progressPrefix() == entry.prefix }
+        }
+        if (found == null) {
+            searching = false
+            failed = true
+        } else play(found)
+    }
+    val action = when {
+        searching -> if (id) "Mencari…" else "Searching…"
+        failed -> if (id) "Belum cocok · Coba lagi" else "No match · Retry"
+        else -> (if (id) "Cari di " else "Find on ") + api.name
+    }
+    CloudList(entry.label(), close, listOf(action, if (id) "Ganti provider" else "Switch provider",
+        if (id) "Hapus dari riwayat" else "Remove from history")) {
+        when (it) {
+            0 -> searching = true
+            1 -> switch()
+            2 -> forget()
         }
     }
 }

@@ -56,7 +56,9 @@ internal object VersionUtils {
     }
 
     fun parse(raw: String?): SemanticVersion? {
-        val match = versionPattern.matchEntire(normalize(raw)) ?: return null
+        // The TV build displays 2.0 while release tags use v2.0.0.
+        val normalized = normalize(raw)
+        val match = versionPattern.matchEntire(if (normalized == "2.0") "2.0.0" else normalized) ?: return null
         return SemanticVersion(
             major = match.groupValues[1].toLongOrNull() ?: return null,
             minor = match.groupValues[2].toLongOrNull() ?: return null,

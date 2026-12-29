@@ -19,6 +19,19 @@ class ProviderSourcesTest {
         assertTrue(CloudMark.parse("123,0,999") == null)
     }
 
+    @Test fun subtitleAliasesRespectKnownTracks() {
+        assertEquals("id", PlayerSubtitleUtils.normalizeLanguageCode("Sub Indo"))
+        assertEquals("id", PlayerSubtitleUtils.detectTrackLanguageVariant("und", "Bahasa Indonesia", null))
+        assertEquals("en", PlayerSubtitleUtils.detectTrackLanguageVariant("en", "English", null))
+    }
+
+    @Test fun fallbackStopsWhenHttpChoicesRunOut() {
+        val urls = listOf("https://example.org/a", "file:///invalid", "https://example.org/b")
+        val streams = urls.map { LocalScraperResult(title = "Movie", url = it).toStream("test", "Test") }
+        assertEquals(urls.last(), nextCloudSource(streams, setOf(urls.first()))?.url)
+        assertTrue(nextCloudSource(streams, setOf(urls.first(), urls.last())) == null)
+    }
+
     @Test fun fastHealthyProvidersRankAboveSlowOrFailedOnes() {
         val fast = com.nuvio.tv.ui.screens.search.providerScore(65, true, 200)
         val slow = com.nuvio.tv.ui.screens.search.providerScore(65, true, 9000)

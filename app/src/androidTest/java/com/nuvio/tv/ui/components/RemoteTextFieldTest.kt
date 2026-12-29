@@ -12,11 +12,41 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
+import com.nuvio.tv.ui.screens.player.PlayerEvent
+import com.nuvio.tv.ui.screens.player.PlayerUiState
+import com.nuvio.tv.ui.screens.player.QuickTracks
+import com.nuvio.tv.ui.screens.player.TrackInfo
 import org.junit.Rule
 import org.junit.Test
 
 class RemoteTextFieldTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun remoteCanMoveBetweenAudioAndSubtitleColumns() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val state = PlayerUiState(
+            audioTracks = listOf(TrackInfo(7, "Stereo", "en")),
+            subtitleTracks = listOf(TrackInfo(9, "Indonesia", "id"))
+        )
+        val chosen = mutableListOf<PlayerEvent>()
+        compose.setContent { QuickTracks(state, {}) { chosen.add(it) } }
+        compose.waitForIdle()
+        fun press(key: Int) {
+            instrumentation.sendKeyDownUpSync(key)
+            compose.waitForIdle()
+        }
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        compose.onNodeWithText("Stereo").assertIsFocused()
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        compose.onNodeWithText("Indonesia").assertIsFocused()
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        compose.runOnIdle {
+            org.junit.Assert.assertEquals(listOf(PlayerEvent.OnSelectAudioTrack(7),
+                PlayerEvent.OnSelectSubtitleTrack(9)), chosen)
+        }
+    }
 
     @Test fun arrowsPassThroughAndOkCanReopenEditor() {
         val start = FocusRequester()

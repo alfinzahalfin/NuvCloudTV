@@ -243,6 +243,10 @@ fun PlayerScreen(
     val uiState by viewModel.uiState.collectAsState()
     val playerBadges = rememberPlayerBadges(viewModel, uiState)
     var viewingTools by remember { mutableStateOf(false) }
+    var quickTracks by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.showSubtitleOverlay) {
+        if (!uiState.showSubtitleOverlay) quickTracks = false
+    }
     var heldConfirm by remember { mutableStateOf(false) }
     val themePrefs = LocalContext.current.getSharedPreferences("viewing_" + viewModel.controller.profileId, 0)
     var playerTheme by remember(viewModel) { mutableStateOf(themePrefs.getString("theme", "Cinema") ?: "Cinema") }
@@ -982,6 +986,7 @@ fun PlayerScreen(
                         KeyEvent.KEYCODE_DPAD_UP -> {
                                 if (!uiState.showControls) {
                                     if (keyEvent.nativeKeyEvent.repeatCount == 0) {
+                                        quickTracks = playerTheme != "Classic"
                                         viewModel.onEvent(PlayerEvent.OnShowSubtitleOverlay)
                                     }
                                 } else {
@@ -2057,8 +2062,20 @@ fun PlayerScreen(
                 .then(playerControlsDim)
         )
 
+        if (quickTracks && uiState.showSubtitleOverlay) {
+            QuickTracks(uiState, {
+                quickTracks = false
+                viewModel.onEvent(PlayerEvent.OnDismissTransientOverlay)
+            }) { event ->
+                quickTracks = false
+                viewModel.onEvent(event)
+                if (event != PlayerEvent.OnShowAudioOverlay && event != PlayerEvent.OnShowSubtitleOverlay) {
+                    viewModel.onEvent(PlayerEvent.OnDismissTransientOverlay)
+                }
+            }
+        }
         SubtitleSelectionOverlay(
-            visible = uiState.showSubtitleOverlay,
+            visible = uiState.showSubtitleOverlay && !quickTracks,
             internalTracks = uiState.serverSubtitleTracks.ifEmpty { uiState.subtitleTracks },
             selectedInternalIndex = if (uiState.serverSubtitleTracks.isEmpty()) {
                 uiState.selectedSubtitleTrackIndex

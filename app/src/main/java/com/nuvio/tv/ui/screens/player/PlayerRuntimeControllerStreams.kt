@@ -914,6 +914,7 @@ internal fun PlayerRuntimeController.switchToSourceStream(
     if (resolveUsenetForSwitch(stream, fromEpisodePanel = false)) return
     if (providerSources.isNotEmpty() && streamFallbackResumePosition == null) {
         failedCloudUrls.clear()
+        stream.url?.let { failedCloudUrls.add(it) }
         streamFallbackResumePosition = currentPlaybackPositionMs()?.takeIf { it > 0 }
         streamFallbackStartPaused = userPausedManually
     }

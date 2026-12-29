@@ -8,6 +8,29 @@ Pemutar media sumber terbuka untuk Android TV dengan menu horizontal, navigasi r
 
 [**Unduh APK Compact**](https://github.com/alfinzahalfin/NuvCloudTV/actions/workflows/nuvcloud-compact.yml) · [**Kode aplikasi NuvCloudTV**](https://github.com/alfinzahalfin/NuvCloudTV/tree/feat/lite-appletv-ui) · [**Panduan CloudStream**](#menambahkan-ekstensi)
 
+## Versi 2.0
+
+**Pemutar Cinema** memisahkan judul di atas dari kontrol di bawah agar video tetap terlihat. Tahan **OK** saat kontrol tersembunyi atau tekan **Menu** untuk memilih Cinema, Glass, Classic, atau Lite. Tema tersimpan per profil. Gunakan Lite untuk mengurangi efek visual.
+
+| Remote saat video diputar tanpa kontrol | Fungsi |
+| --- | --- |
+| OK | Putar atau jeda |
+| ↑ | Audio dan subtitle dalam panel bawah. Classic langsung membuka subtitle. |
+| ↓ | Tampilkan kontrol lengkap |
+| ← atau → | Geser 10 detik. Tahan untuk mempercepat. |
+| Back | Tutup panel aktif atau kembali |
+
+Bahasa Indonesia diprioritaskan pada TV berbahasa Indonesia jika preferensi belum diatur. Pemutar juga mengenali label seperti *Sub Indo*. Ketersediaan trek mengikuti sumber video.
+
+### Beranda dan pemutaran CloudStream
+
+- **Detail film dan serial** menampilkan poster, tahun, sinopsis jika tersedia, serta progres episode. Pilih episode untuk melihat tautan yang disediakan ekstensi.
+- **Lanjut nonton** menyimpan progres lokal per profil. Pilih judul lalu cari di provider aktif. Pencarian memeriksa halaman hasil pertama. Kecocokan lintas provider memakai judul, tipe, tahun, musim, dan episode. Jika tahun atau tipe tidak tersedia, aplikasi mencocokkan URL katalog. Perbedaan durasi antarversi film bisa menggeser posisi.
+- **Atur beranda** untuk memindahkan kategori ke atas, menyembunyikannya, atau mengatur rotasi sorotan. Rotasi berhenti saat poster mendapat fokus dan saat penghemat data aktif.
+- **Coba sumber lain jika gagal** memakai alternatif HTTP untuk film atau episode yang sama setelah pemulihan pemutar gagal. Setiap tautan dicoba terbatas. Matikan di Atur beranda jika ingin memilih sendiri.
+- **Status provider** menampilkan waktu respons terakhir dalam milidetik. ✓ menunjukkan berhasil, ◷ menunjukkan lebih dari empat detik, dan ! menunjukkan gagal. Favorit tetap diprioritaskan. Riwayat keberhasilan dan kecepatan ekstensi memengaruhi urutan berikutnya.
+- **Cadangkan katalog profil** menyimpan favorit, pilihan provider, tata letak kategori, pengaturan rotasi dan pemulihan sumber, judul serta progres ke JSON lokal. Simpan berkas secara pribadi. Pilih **Gabungkan dari cadangan** untuk memulihkan ke profil aktif. Nilai dengan kunci yang sama akan diganti. Ekstensi harus dipasang terpisah. Akun, PIN, daftar izin anak, dan tautan pemutaran tidak disalin. TV memerlukan pemilih dokumen Android.
+
 ## Fitur
 
 | Fitur | Kegunaan |
@@ -29,7 +52,7 @@ Di TV kelas 1 GB, aplikasi membatasi pencarian sumber ke tiga penyedia dan unduh
 - **Pemutar** menampilkan pilihan audio dan subtitle di bawah video. Panel sumber, episode, dan bab terbuka di samping. Saat memutar dari CloudStream, menu sumber berisi alternatif dari provider untuk episode atau film yang sama selama sesi pemutaran.
 - **CloudStream**. Tandai ekstensi terpasang sebagai **★ Favorit**. **★ Mix** mengambil halaman pertama dari maksimal delapan ekstensi favorit aktif (tiga di TV dengan RAM terbatas). **★ Cari bersama** mengirim judul hanya ke ekstensi tersebut. Pilih sumber alternatif dari hasil yang dikelompokkan. Simbol ✓ dan ! menunjukkan apakah permintaan terakhir selesai atau gagal. Sumber pemutaran bisa memiliki status berbeda.
 - **Pembaruan**. Tombol **Auto** membutuhkan persetujuan untuk setiap repositori. Saat pemeriksaan berkala di awal aplikasi, hanya ekstensi yang sudah terpasang dan aktif dengan versi lebih baru yang diperbarui. Aktifkan hanya untuk sumber tepercaya.
-- **Beranda provider**. Pilih poster untuk menandai favorit atau koleksi Keluarga. Filter berlaku pada halaman aktif. Keluarga adalah daftar pilihan manual. Pada profil yang sudah memiliki PIN, pilih **Mulai sesi anak** untuk membatasi pemilih pada judul Keluarga di halaman tersebut. Verifikasi PIN untuk keluar membutuhkan koneksi. Sesi ini tidak mengunci Android atau aplikasi lain. Untuk Anda mencocokkan jenis konten yang terakhir dipilih untuk diputar dari Beranda provider.
+- **Beranda provider**. Pilih poster untuk menandai favorit atau koleksi Keluarga. Filter berlaku pada kategori yang sudah dimuat. Keluarga adalah daftar pilihan manual. Pada profil yang sudah memiliki PIN, pilih **Mulai sesi anak** untuk membatasi pemilih pada judul Keluarga di halaman tersebut. Verifikasi PIN untuk keluar membutuhkan koneksi. Sesi ini tidak mengunci Android atau aplikasi lain. Untuk Anda mencocokkan jenis konten yang terakhir dipilih untuk diputar dari Beranda provider.
 - **Pemutar internal**. Tekan **Menu** atau tombol biru untuk memilih jeda otomatis 15, 30, atau 60 menit, membaca durasi tonton bulanan lokal per profil, atau memuat subtitle SRT kedua di bagian atas. Gunakan berkas UTF-8 hingga satu juta karakter.
 - **Tampilan → NuvCloudTV**. Atur mundur otomatis saat melanjutkan, nonaktifkan trailer otomatis di Beranda Modern dan prioritaskan hingga 720p pada video adaptif ExoPlayer, atau batasi cache gambar. Cadangkan dan pulihkan ketiga opsi ini lewat JSON. Akun, PIN, ekstensi, dan riwayat tidak disalin.
 - **Remote HP**. Pilih Remote HP di panel yang sama. Gunakan jaringan privat tepercaya karena koneksi HTTP lokal tidak terenkripsi. Pindai QR sendiri lalu tutup dialog dengan OK di TV. Remote hanya mengendalikan jendela utama aplikasi, berakhir setelah 15 menit atau saat aplikasi masuk latar belakang, dan bisa dihentikan di pengaturan.
@@ -53,7 +76,7 @@ Compact menyediakan bahasa Indonesia dan Inggris. Artefak bertanda tangan perman
 
 Buka **Pengaturan → Tentang** untuk memeriksa pembaruan. Jika tersedia di perangkat Anda, aktifkan **Pasang pembaruan secara otomatis** dan izinkan pemasangan dari NuvCloudTV saat diminta. Android dapat meminta konfirmasi lewat remote. Aplikasi memilih varian dan arsitektur yang sesuai, memeriksa checksum jika tersedia, lalu memeriksa nama paket, versi, dan tanda tangan.
 
-Untuk pengelola, build Actions menghasilkan APK tanpa menerbitkan rilis. Agar TV menerima pembaruan, naikkan versi dan `versionCode`, gunakan kunci yang sama, lalu lampirkan keempat APK dengan nama di atas ke GitHub Release yang sesuai dengan kanal pengguna.
+Untuk pengelola, build Actions menghasilkan APK tanpa menerbitkan rilis. Agar TV menerima pembaruan, naikkan versi dan `versionCode`, gunakan kunci yang sama, gunakan tag tiga angka seperti `v2.0.0` untuk versi 2.0, lalu lampirkan keempat APK dengan nama di atas ke GitHub Release yang sesuai dengan kanal pengguna.
 
 ## Menggunakan remote
 
