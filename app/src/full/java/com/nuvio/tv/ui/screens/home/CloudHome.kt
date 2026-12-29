@@ -47,6 +47,7 @@ import com.nuvio.tv.LocalTopTab
 import com.nuvio.tv.domain.model.ScraperInfo
 import com.nuvio.tv.ui.components.LocalStartupLoadingState
 import com.nuvio.tv.ui.screens.search.*
+import com.nuvio.tv.ui.screens.player.CloudMark
 
 private val ice = Color(0xFF89E4F8)
 private val secondary = Color(0xFFACBBD3)
@@ -141,8 +142,12 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
                 Text(if (loaded == null) "CloudStream…" else if (id) "Katalog tidak tersedia. Pilih provider lain."
                     else "Catalog unavailable. Choose another provider.", color = secondary, modifier = Modifier.align(Alignment.Center))
             } else androidx.compose.runtime.key(api, retry) {
-                ProviderShelf(api, model, prefs, source.id, id, onPlay, { picker = true }) { ok ->
-                    prefs.edit().putInt("last_${source.id}", if (ok) 1 else -1).apply()
+                ProviderShelf(api, model, prefs, source.id, id, onPlay, { picker = true }, {
+                    key = prefs.getString("home", "").orEmpty()
+                    index = prefs.getInt("homeIndex", 0)
+                    retry++
+                }) { ok, start ->
+                    prefs.recordHealth(source.id, ok, start)
                 }
             }
         }
@@ -242,7 +247,7 @@ private fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, String
 }
 
 @Composable
-private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android.content.SharedPreferences, sourceId: String, id: Boolean, onPlay: (String) -> Unit, switch: () -> Unit, health: (Boolean) -> Unit) {
+private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android.content.SharedPreferences, sourceId: String, id: Boolean, onPlay: (String) -> Unit, switch: () -> Unit, reload: () -> Unit, health: (Boolean, Long) -> Unit) {
     var categories by remember { mutableStateOf<List<String>?>(null) }
     var selected by remember { mutableStateOf<SearchResponse?>(null) }
     val sections = remember { mutableStateMapOf<Int, ProviderSection>() }
@@ -253,8 +258,10 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
         if (previous.loading || !previous.more) return
         sections[index] = previous.copy(loading = true, failed = false)
         scope.launch {
-            val result = gate.withPermit { loadProviderBatch(api, index, previous.next) }
-            health(result != null)
+            val result = gate.withPermit {
+                val start = android.os.SystemClock.elapsedRealtime()
+                loadProviderBatch(api, index, previous.next).also { health(it != null, start) }
+            }
             sections[index] = previous.append(result)
         }
     }
@@ -276,27 +283,70 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
     fun ref(hit: SearchResponse) = java.util.UUID.nameUUIDFromBytes(hit.url.toByteArray()).toString()
     var details by remember(selected) { mutableStateOf(false) }
     val names = categories.orEmpty()
-    val loadedRows = names.indices.flatMap { sections[it]?.rows.orEmpty() }
+    var customize by remember { mutableStateOf(false) }
+    var revision by remember { mutableIntStateOf(0) }
+    DisposableEffect(prefs) {
+        val observer = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, field ->
+            if (field?.startsWith("resume:") == true) revision++
+        }
+        prefs.registerOnSharedPreferenceChangeListener(observer)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(observer) }
+    }
+    val history = remember(revision, prefs) {
+        prefs.all.entries.filter { it.key.startsWith("resume:") }.mapNotNull {
+            val mark = CloudMark.parse(it.value as? String) ?: return@mapNotNull null
+            it.key.substringBeforeLast(':').substringBeforeLast(':') + ":" to mark.time
+        }.groupBy({ it.first }, { it.second }).mapValues { it.value.maxOrNull() ?: 0L }
+    }
+    val visible = remember(customize, names) {
+        val hidden = prefs.getStringSet("hidden:$storage", emptySet()).orEmpty()
+        categoryOrder(prefs, storage, names.size).filterNot { it.toString() in hidden }
+    }
+    val loadedRows = visible.flatMap { sections[it]?.rows.orEmpty() }
     val loadedHits = remember(loadedRows) { loadedRows.flatMap { it.hits }.distinctBy { it.url } }
     val family = remember(loadedHits, allowed) { loadedHits.filter { ref(it) in allowed } }
     if (kids && active != null) {
         FamilySession(model, api, id, family, onPlay, { kids = false })
         return
     }
-    val filtered = remember(loadedHits, shelf, favorites, family, recentType) {
+    val continuing = remember(history, loadedHits) {
+        loadedHits.mapNotNull { hit -> history[hit.progressPrefix()]?.let { it to hit } }
+            .sortedByDescending { it.first }.map { it.second }
+    }
+    val filtered = remember(loadedHits, shelf, favorites, family, recentType, continuing) {
         when (shelf) {
             1 -> loadedHits.filter { ref(it) in favorites }
             2 -> family
+            4 -> continuing
             3 -> loadedHits.filter { recentType != null && it.type?.name == recentType }
             else -> emptyList()
         }
     }
     var focusedHit by remember(shelf) { mutableStateOf<SearchResponse?>(null) }
-    val hero = focusedHit ?: if (shelf == 0) loadedHits.firstOrNull() else filtered.firstOrNull()
+    val highlights = remember(loadedHits, filtered, shelf) {
+        (if (shelf == 0) loadedHits else filtered).take(8)
+    }
+    var slide by remember(highlights) { mutableIntStateOf(0) }
+    var onPoster by remember { mutableStateOf(false) }
+    val hero = if (onPoster && focusedHit != null) focusedHit else highlights.getOrNull(slide)
     val saver = LocalContext.current.getSharedPreferences("tv_options", 0).getBoolean("saver", false)
+    LaunchedEffect(highlights, onPoster, selected, customize, saver) {
+        if (!saver && !onPoster && selected == null && !customize && highlights.size > 1 &&
+            prefs.getBoolean("rotate", true)) {
+            while (true) {
+                kotlinx.coroutines.delay(if (DeviceMemoryProfile.isLowRam) 14000L else 9000L)
+                slide = (slide + 1) % highlights.size
+            }
+        }
+    }
+    if (customize) CatalogSettings(prefs, storage, names, id, {
+        customize = false
+        shelf = 0
+        focusedHit = null
+    }, reload)
     val inset = LocalTopBarHeight.current
-    val tabs = if (id) listOf("Semua", "★ Favorit", "Keluarga", "Untuk Anda")
-        else listOf("All", "★ Favorites", "Family", "For you")
+    val tabs = if (id) listOf("Semua", "★ Favorit", "Keluarga", "Untuk Anda", "Lanjut nonton")
+        else listOf("All", "★ Favorites", "Family", "For you", "Continue watching")
     Box(Modifier.fillMaxSize().background(Color(0xFF0A111D))) {
         if (!saver && hero?.posterUrl != null) {
             val art = Modifier.fillMaxWidth(0.69f).fillMaxHeight(0.75f).align(Alignment.TopEnd)
@@ -322,6 +372,7 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
             LazyRow(contentPadding = PaddingValues(horizontal = 32.dp),
                 horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 itemsIndexed(tabs) { i, label -> CloudButton(label, active = shelf == i) { shelf = i } }
+                item { CloudButton(if (id) "Atur beranda" else "Customize") { customize = true } }
                 if (shelf == 2 && family.isNotEmpty() && active != null && locks[activeId] == true)
                     item { CloudButton(if (id) "Mulai sesi anak" else "Start kids session") { kids = true } }
             }
@@ -330,7 +381,8 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
                     else "No home catalog. Use Search titles.", color = secondary, modifier = Modifier.padding(32.dp))
                 if (categories != null) CloudButton(if (id) "Ganti provider" else "Switch provider", click = switch)
             } else key(shelf) {
-                LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 10.dp, bottom = 32.dp),
+                LazyColumn(modifier = Modifier.fillMaxSize().onFocusChanged { onPoster = it.hasFocus },
+                    contentPadding = PaddingValues(top = 10.dp, bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (shelf != 0) {
                         item {
@@ -339,7 +391,14 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
                             else MovieRail(ProviderRow(tabs[shelf], filtered), { focusedHit = it }, { selected = it })
                         }
                     } else {
-                        names.forEachIndexed { index, label ->
+                        if (continuing.isNotEmpty()) item(key = "resume") {
+                            MovieRail(ProviderRow(tabs[4], continuing), { focusedHit = it }, { selected = it })
+                        }
+                        if (visible.isEmpty()) item {
+                            CloudButton(if (id) "Tampilkan kategori" else "Show categories") { customize = true }
+                        }
+                        visible.forEach { index ->
+                            val label = names[index]
                             val section = sections[index]
                             if (section == null || section.rows.isEmpty()) {
                                 item(key = "placeholder-$index") {

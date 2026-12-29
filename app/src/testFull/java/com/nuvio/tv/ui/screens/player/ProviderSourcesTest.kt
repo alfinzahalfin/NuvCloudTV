@@ -7,6 +7,25 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProviderSourcesTest {
+    @Test fun progressMatchesAcrossProvidersButDoesNotMergeRemakes() {
+        val key = cloudTitleKey(" My  Film ", "Movie", 2000, "one")
+        assertEquals(key, cloudTitleKey("my film", "Movie", 2000, "two"))
+        assertTrue(key != cloudTitleKey("my film", "Movie", 2020, "one"))
+        assertTrue(key != cloudTitleKey("my film", "TvSeries", 2000, "one"))
+        assertTrue(cloudTitleKey("A", "Movie", null, "one") != cloudTitleKey("A", "Movie", null, "two"))
+        val mark = CloudMark(10000, 50000, 12345)
+        assertEquals(mark, CloudMark.parse(mark.encode()))
+        assertEquals(20, mark.percent)
+        assertTrue(CloudMark.parse("123,0,999") == null)
+    }
+
+    @Test fun fastHealthyProvidersRankAboveSlowOrFailedOnes() {
+        val fast = com.nuvio.tv.ui.screens.search.providerScore(65, true, 200)
+        val slow = com.nuvio.tv.ui.screens.search.providerScore(65, true, 9000)
+        val failed = com.nuvio.tv.ui.screens.search.providerScore(65, false, 200)
+        assertTrue(fast > slow && slow > failed)
+    }
+
     @Test fun onlyMatchingPlaybackReceivesEpisodeSourcesOnce() {
         val url = "https://example.org/movie"
         val streams = listOf(url, "$url-alt").map {

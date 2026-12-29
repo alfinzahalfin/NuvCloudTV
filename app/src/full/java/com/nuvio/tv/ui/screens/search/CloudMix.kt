@@ -13,11 +13,25 @@ import kotlinx.coroutines.sync.withPermit
 internal fun orderedSources(list: List<ScraperInfo>, prefs: SharedPreferences, preferId: Boolean): List<ScraperInfo> {
     val pinned = prefs.getStringSet("pins", emptySet()).orEmpty()
     return list.sortedWith(compareByDescending<ScraperInfo> { it.id in pinned }
+        .thenByDescending { prefs.getInt("score_${it.id}", 65) }
         .thenByDescending { preferId && it.contentLanguage.any { code -> code.lowercase() in setOf("id","in","ind","indonesian") } })
 }
 
+internal fun providerScore(previous: Int, success: Boolean, millis: Long): Int {
+    val sample = if (success) 100 - (millis.coerceIn(0, 12000) / 240).toInt() else 0
+    return (previous * 2 + sample) / 3
+}
+
+internal fun SharedPreferences.recordHealth(key: String, ok: Boolean, start: Long) {
+    val elapsed = (android.os.SystemClock.elapsedRealtime() - start).coerceAtLeast(0)
+    edit().putInt("last_$key", if (ok) 1 else -1).putLong("latency_$key", elapsed)
+        .putInt("score_$key", providerScore(getInt("score_$key", 65), ok, elapsed)).apply()
+}
+
 internal fun SharedPreferences.health(key: String): String = when (getInt("last_$key", 0)) {
-    1 -> "✓"
+    1 -> getLong("latency_$key", -1).let { ms ->
+        if (ms < 0) "✓" else (if (ms > 4000) "◷ " else "✓ ") + "$ms ms"
+    }
     -1 -> "!"
     else -> "–"
 }
@@ -63,6 +77,7 @@ internal fun CloudMix(model: CloudBrowserModel, prefs: SharedPreferences, source
         failed = 0
         selected.map { item -> async {
             gate.withPermit {
+                val started = android.os.SystemClock.elapsedRealtime()
                 // Provider registration mutates the shared CloudStream registry.
                 val apis = loadGate.withPermit {
                     providerCall {
@@ -78,7 +93,7 @@ internal fun CloudMix(model: CloudBrowserModel, prefs: SharedPreferences, source
                         pages.add(page.hits.take(40).map { Match(api, it) })
                     }
                 }
-                prefs.edit().putInt("last_${item.id}", if (ok) 1 else -1).apply()
+                prefs.recordHealth(item.id, ok, started)
                 if (!ok) failed++
                 done++
                 if (done == selected.size) results = groupMatches(pages)

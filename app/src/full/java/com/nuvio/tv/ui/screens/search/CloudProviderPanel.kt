@@ -37,6 +37,8 @@ import com.nuvio.tv.domain.model.LocalScraperResult
 import com.nuvio.tv.domain.model.RepositoryType
 import com.nuvio.tv.ui.navigation.Screen
 import com.nuvio.tv.domain.model.toStream
+import com.nuvio.tv.ui.screens.player.cloudTitleKey
+import com.nuvio.tv.ui.screens.player.cloudMark
 import com.nuvio.tv.ui.screens.player.ProviderSources
 import com.nuvio.tv.ui.screens.player.StreamSidecarSubtitles
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -74,6 +76,14 @@ internal suspend fun browseCloud(api: MainAPI, query: String, category: Int, pag
 }
 
 private data class ProviderOption(val api: MainAPI, val label: String, val sections: List<String>)
+
+internal fun SearchResponse.releaseYear(): Int? = when (this) {
+    is MovieSearchResponse -> year
+    is TvSeriesSearchResponse -> year
+    is AnimeSearchResponse -> year
+    else -> null
+}
+internal fun SearchResponse.progressPrefix() = cloudTitleKey(name, type?.name, releaseYear(), url) + ":"
 
 private data class Part(val data: String, val label: String, val season: Int? = null, val number: Int? = null)
 
@@ -157,10 +167,11 @@ internal fun CloudProviderPanel(
         }.orEmpty()
     }
     LaunchedEffect(api, query, category, page, retry) {
+        val started = android.os.SystemClock.elapsedRealtime()
         if (api == null) return@LaunchedEffect
         if (query.isNotBlank()) delay(450)
         val response = providerCall { browseCloud(api, query, category, page) }
-        source?.let { prefs.edit().putInt("last_${it.id}", if (response == null) -1 else 1).apply() }
+        source?.let { prefs.recordHealth(it.id, response != null, started) }
         failed = response == null
         results = response
     }
@@ -287,11 +298,17 @@ internal fun CloudList(title: String, close: () -> Unit, options: List<String>, 
 internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExtensionRunner,
     id: Boolean, close: () -> Unit, onPlay: (String) -> Unit) {
     val profile by hiltViewModel<CloudBrowserModel>().profiles.activeProfileId.collectAsState()
+    val prefs = LocalContext.current.getSharedPreferences("cloud_browser_$profile", 0)
+    val prefix = remember(hit) { hit.progressPrefix() }
+    fun markKey(item: Part) = "$prefix${item.season ?: 0}:${item.number ?: 0}"
+    var summary by remember(hit) { mutableStateOf<String?>(null) }
     var parts by remember(hit) { mutableStateOf<List<Part>?>(null) }
     var part by remember(hit) { mutableStateOf<Part?>(null) }
     var links by remember(part) { mutableStateOf<List<LocalScraperResult>?>(null) }
     LaunchedEffect(hit) {
-        val items = providerCall { api.load(hit.url)?.let(::partsOf) }.orEmpty()
+        val info = providerCall { api.load(hit.url)?.let { partsOf(it) to it.plot } }
+        summary = info?.second
+        val items = info?.first.orEmpty()
         parts = items
         part = items.singleOrNull()
     }
@@ -301,14 +318,21 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
     }
     val back = { if (part != null && parts.orEmpty().size > 1) part = null else close() }
     val episodes = part == null
-    val titles = if (episodes) parts?.map { it.label } else links?.map {
+    val resume = parts.orEmpty().indices.maxByOrNull { prefs.cloudMark(markKey(parts.orEmpty()[it]))?.time ?: 0L } ?: 0
+    val titles = if (episodes) parts?.map { item ->
+        item.label + (prefs.cloudMark(markKey(item))?.let { "   ▶ ${it.percent}%" } ?: "")
+    } else links?.map {
         listOfNotNull(it.title, it.quality).joinToString("  ·  ")
     }
     val message = if (titles == null) {
         if (id) "Memuat…" else "Loading…"
     } else if (id) "Tidak ada sumber yang dapat diputar" else "No playable sources"
     key(part, titles == null) {
-        CloudList(hit.name, back, titles?.takeIf { it.isNotEmpty() } ?: listOf(message)) { i ->
+        val mark = part?.let { prefs.cloudMark(markKey(it)) }
+        val caption = listOfNotNull(api.name, hit.type?.name, hit.releaseYear()?.toString(),
+            mark?.let { (if (id) "Lanjut " else "Resume ") + "${it.percent}%" }).joinToString("   ·   ")
+        CloudDetailSheet(hit, caption, summary, back, titles?.takeIf { it.isNotEmpty() } ?: listOf(message),
+            if (episodes) resume else 0) { i ->
             when {
                 titles == null -> Unit
                 titles.isEmpty() -> back()
@@ -317,7 +341,7 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
                     val episode = part
                     ProviderSources.set(profile, link.url, links.orEmpty().map {
                         it.toStream("cloudstream/${api.name}", api.name)
-                    })
+                    }, episode?.let { markKey(it) })
                     StreamSidecarSubtitles.set(link.url, link.subtitles)
                     val route = Screen.Player.createRoute(streamUrl = link.url, title = hit.name,
                         profileId = profile, clearKeys = link.clearKeys,
@@ -328,6 +352,40 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
                     onPlay(route)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CloudDetailSheet(hit: SearchResponse, caption: String, plot: String?, close: () -> Unit,
+    options: List<String>, start: Int, select: (Int) -> Unit) {
+    Dialog(onDismissRequest = close, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        val initial = remember { FocusRequester() }
+        Row(Modifier.fillMaxWidth(.86f).fillMaxHeight(.79f).clip(RoundedCornerShape(26.dp))
+            .background(Color(0xFF0E1726)), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.fillMaxHeight().weight(.32f)) {
+                AsyncImage(hit.posterUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(
+                    listOf(Color.Transparent, Color(0x500E1726)))))
+            }
+            Column(Modifier.weight(.68f).padding(22.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text(caption, color = Color(0xFF96E6FA), fontSize = 12.sp, maxLines = 1)
+                Text(hit.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 24.sp,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (!plot.isNullOrBlank()) Text(plot, color = Color(0xFFBCCADD), fontSize = 13.sp,
+                    maxLines = 3, overflow = TextOverflow.Ellipsis)
+                LazyColumn(Modifier.weight(1f), state = androidx.compose.foundation.lazy.rememberLazyListState(start),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    itemsIndexed(options) { index, label ->
+                        val focus = if (index == start) Modifier.focusRequester(initial) else Modifier
+                        CloudButton(label, focus.fillMaxWidth()) { select(index) }
+                    }
+                }
+            }
+        }
+        LaunchedEffect(Unit) {
+            withFrameNanos { }
+            runCatching { initial.requestFocus() }
         }
     }
 }

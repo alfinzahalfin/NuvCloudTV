@@ -81,6 +81,29 @@ internal fun PlayerRuntimeController.recordPlayedRelease() {
 /** Called only once the existing same-source/decoder recovery ladder has given up. */
 internal fun PlayerRuntimeController.tryNextStream(detailedError: String): Boolean {
     if (isInBackground || isReleasingPlayer || contentType.equals("cloud", ignoreCase = true)) return false
+    if (providerSources.isNotEmpty()) {
+        if (!context.getSharedPreferences("cloud_browser_$profileId", 0).getBoolean("fallback", true)) return false
+        if (streamFallbackJob?.isActive == true) return true
+        val failed = currentStreamUrl
+        failedCloudUrls.add(failed)
+        val next = providerSources.firstOrNull { candidate ->
+            val link = candidate.url
+            !link.isNullOrBlank() && link !in failedCloudUrls && link.startsWith("http", true)
+        } ?: return false
+        val resume = currentPlaybackPositionMs()?.takeIf { it > 0L }
+            ?: playbackTimeline.value.currentPosition.takeIf { it > 0L }
+            ?: streamFallbackResumePosition ?: resolvePendingInitialResumePosition()
+        streamFallbackJob = scope.launch {
+            yield()
+            if (isInBackground || isReleasingPlayer || currentStreamUrl != failed) return@launch
+            next.url?.let { failedCloudUrls.add(it) }
+            streamFallbackResumePosition = resume
+            streamFallbackStartPaused = userPausedManually
+            streamFallbackJob = null
+            switchToSourceStream(next)
+        }
+        return true
+    }
     val session = streamFallbackSession ?: return false
     val failedUrl = currentStreamUrl
     if (!session.canFallbackFrom(failedUrl)) return false

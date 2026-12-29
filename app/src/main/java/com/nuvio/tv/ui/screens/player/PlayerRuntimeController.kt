@@ -182,7 +182,10 @@ class PlayerRuntimeController(
 
     internal val navigationArgs = PlayerNavigationArgs.from(savedStateHandle)
     internal val initialStreamUrl: String = navigationArgs.streamUrl
-    internal val providerSources = ProviderSources.take(profileId, initialStreamUrl)
+    private val providerSession = ProviderSources.consume(profileId, initialStreamUrl)
+    internal val providerSources = providerSession?.streams.orEmpty()
+    internal val cloudProgressKey = providerSession?.key
+    internal val failedCloudUrls = mutableSetOf<String>()
     internal val title: String = navigationArgs.title
     internal val streamName: String? = navigationArgs.streamName
     internal val year: String? = navigationArgs.year

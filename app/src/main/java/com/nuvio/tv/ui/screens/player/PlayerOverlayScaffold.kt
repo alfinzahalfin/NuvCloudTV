@@ -111,7 +111,7 @@ internal fun PlayerOverlayScaffold(
                 val shape = RoundedCornerShape(20.dp)
                 Box(
                     Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 12.dp)
-                        .widthIn(max = 880.dp).fillMaxHeight(0.44f)
+                        .widthIn(max = 880.dp).fillMaxHeight(0.40f)
                         .background(Brush.verticalGradient(listOf(Color(0xDE101722), Color(0xFA080D16))), shape)
                         .border(1.dp, Color.White.copy(alpha = 0.17f), shape)
                         .padding(contentPadding),

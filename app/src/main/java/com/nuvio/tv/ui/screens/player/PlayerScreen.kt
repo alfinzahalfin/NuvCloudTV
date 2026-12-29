@@ -243,6 +243,9 @@ fun PlayerScreen(
     val uiState by viewModel.uiState.collectAsState()
     val playerBadges = rememberPlayerBadges(viewModel, uiState)
     var viewingTools by remember { mutableStateOf(false) }
+    var heldConfirm by remember { mutableStateOf(false) }
+    val themePrefs = LocalContext.current.getSharedPreferences("viewing_" + viewModel.controller.profileId, 0)
+    var playerTheme by remember(viewModel) { mutableStateOf(themePrefs.getString("theme", "Cinema") ?: "Cinema") }
     val previewFrames = rememberSeekFrames(viewModel, uiState)
     val partyState by viewModel.party.state.collectAsState()
     val partyPlayback by viewModel.party.playback.collectAsState()
@@ -899,7 +902,20 @@ fun PlayerScreen(
                         uiState.postPlayMode is PostPlayMode.StillWatching ||
                         postPlayRecommendationState.isVisible ||
                         uiState.error != null
-                if (panelOrDialogOpen) return@onKeyEvent false
+                if (panelOrDialogOpen || viewingTools) return@onKeyEvent false
+                val native = keyEvent.nativeKeyEvent
+                if (!uiState.showControls && !uiState.showPauseOverlay &&
+                    native.keyCode in listOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
+                ) {
+                    if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) heldConfirm = true
+                    if (native.action == KeyEvent.ACTION_UP && heldConfirm) {
+                        heldConfirm = false
+                        if (native.eventTime - native.downTime >= android.view.ViewConfiguration.getLongPressTimeout()) {
+                            viewingTools = true
+                        } else viewModel.onEvent(PlayerEvent.OnPlayPause)
+                    }
+                    return@onKeyEvent true
+                }
 
                 if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_UP) {
                     when (keyEvent.nativeKeyEvent.keyCode) {
@@ -965,7 +981,9 @@ fun PlayerScreen(
                         }
                         KeyEvent.KEYCODE_DPAD_UP -> {
                                 if (!uiState.showControls) {
-                                    viewModel.onEvent(PlayerEvent.OnToggleControls)
+                                    if (keyEvent.nativeKeyEvent.repeatCount == 0) {
+                                        viewModel.onEvent(PlayerEvent.OnShowSubtitleOverlay)
+                                    }
                                 } else {
                                     try {
                                         progressBarFocusRequester.requestFocus()
@@ -1599,6 +1617,7 @@ fun PlayerScreen(
         ) {
             val context = LocalContext.current
             PlayerControlsOverlay(
+                theme = playerTheme,
                 uiState = uiState,
                 playerBadges = playerBadges,
                 viewModel = viewModel,
@@ -2134,7 +2153,12 @@ fun PlayerScreen(
             )
         }
 
-        ViewingTools(viewModel, uiState, viewingTools) { viewingTools = false }
+        ViewingTools(viewModel, uiState, viewingTools, playerTheme, { selected ->
+            playerTheme = selected
+            themePrefs.edit().putString("theme", selected).apply()
+            viewingTools = false
+            if (!uiState.showControls) viewModel.onEvent(PlayerEvent.OnToggleControls)
+        }) { viewingTools = false }
         if (uiState.showDiscTitlesDialog) {
             DiscTitlesDialog(
                 titles = uiState.discTitles,
@@ -2876,6 +2900,7 @@ private fun android.widget.FrameLayout.removeAssOverlayChildren() {
 
 @Composable
 private fun PlayerControlsOverlay(
+    theme: String,
     uiState: PlayerUiState,
     playerBadges: List<StreamBadge>,
     viewModel: PlayerViewModel,
@@ -2942,6 +2967,9 @@ private fun PlayerControlsOverlay(
     } else {
         progressBarFocusRequester
     }
+    val classic = theme == "Classic"
+    val lite = theme == "Lite"
+    val glass = theme == "Glass"
     val topGradientBrush = remember {
         Brush.verticalGradient(
             colors = listOf(
@@ -2964,18 +2992,36 @@ private fun PlayerControlsOverlay(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(150.dp)
+                .height(if (classic) 150.dp else 105.dp)
                 .align(Alignment.TopCenter)
-                .background(topGradientBrush)
+                .then(if (lite) Modifier else Modifier.background(topGradientBrush))
         )
 
+        if (!classic) {
+            Column(Modifier.align(Alignment.TopStart).padding(start = 28.dp, top = 18.dp)
+                .fillMaxWidth(.72f).background(if (lite) Color(0xBD080B10) else Color.Transparent,
+                    RoundedCornerShape(10.dp)).padding(6.dp)) {
+                Text(uiState.contentName ?: uiState.title, color = Color.White, fontSize = 22.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val info = uiState.streamInfoData
+                val metadata = listOfNotNull(
+                    uiState.releaseYear,
+                    uiState.currentSeason?.let { "S$it" }, uiState.currentEpisode?.let { "E$it" },
+                    uiState.currentEpisodeTitle, info?.videoHeight?.takeIf { it > 0 }?.let { "${it}p" },
+                    "HDR".takeIf { uiState.isHdrVideo }, info?.audioChannels
+                ).filter { it.isNotBlank() }.joinToString("   ·   ")
+                if (metadata.isNotEmpty()) Text(metadata, color = Color(0xFFE2ECFA), fontSize = 13.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!lite && playerBadges.isNotEmpty()) PlayerBadges(badges = playerBadges, modifier = Modifier)
+            }
+        }
         // Bottom gradient
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(200.dp)
+                .height(if (classic) 200.dp else 146.dp)
                 .align(Alignment.BottomCenter)
-                .background(bottomGradientBrush)
+                .then(if (lite) Modifier else Modifier.background(bottomGradientBrush))
         )
 
         Column(
@@ -2989,16 +3035,21 @@ private fun PlayerControlsOverlay(
                         controlsClearancePx = (rootHeight - top - clearanceOffsetPx).coerceAtLeast(0f)
                     }
                 }
-                .padding(horizontal = 28.dp, vertical = 16.dp)
-                .clip(RoundedCornerShape(26.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xBD202633), Color(0xF00A0E16))))
-                .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(26.dp))
-                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .padding(horizontal = 28.dp, vertical = if (classic) 16.dp else 10.dp)
+                .then(when {
+                    lite -> Modifier.background(Color(0xC0101621), RoundedCornerShape(12.dp))
+                    classic || glass -> Modifier.clip(RoundedCornerShape(26.dp))
+                        .background(Brush.verticalGradient(if (glass) listOf(Color(0x87465F7A), Color(0xB0122036))
+                            else listOf(Color(0xBD202633), Color(0xF00A0E16))))
+                        .border(1.dp, Color.White.copy(alpha = if (glass) .32f else .15f), RoundedCornerShape(26.dp))
+                    else -> Modifier
+                })
+                .padding(horizontal = if (classic || glass) 20.dp else 8.dp, vertical = if (classic) 12.dp else 6.dp)
         ) {
             val skipIntroVisible = uiState.activeSkipInterval != null
 
             AnimatedVisibility(
-                visible = !skipIntroVisible,
+                visible = classic && !skipIntroVisible,
                 enter = fadeIn(animationSpec = tween(NuvioMotion.tokens.durations.fast)),
                 exit = fadeOut(animationSpec = tween(NuvioMotion.tokens.durations.fast))
             ) {
@@ -3065,7 +3116,7 @@ private fun PlayerControlsOverlay(
                 }
             }
 
-            Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
+            if (classic) Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
 
             if (!isLivePlayback) {
                 // Progress bar — always LTR regardless of locale

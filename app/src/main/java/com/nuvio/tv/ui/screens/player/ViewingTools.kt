@@ -47,7 +47,7 @@ internal fun readSrt(text: String): List<ExtraCue> {
 internal fun viewingMonth(): String = SimpleDateFormat("yyyy-MM", Locale.ROOT).format(Date())
 
 @Composable
-internal fun BoxScope.ViewingTools(vm: PlayerViewModel, state: PlayerUiState, open: Boolean, close: () -> Unit) {
+internal fun BoxScope.ViewingTools(vm: PlayerViewModel, state: PlayerUiState, open: Boolean, theme: String, choose: (String) -> Unit, close: () -> Unit) {
     val context = LocalContext.current
     val id = LocalConfiguration.current.locales[0].language in listOf("in", "id")
     val prefs = remember(vm) { context.getSharedPreferences("viewing_" + vm.controller.profileId, 0) }
@@ -113,6 +113,16 @@ internal fun BoxScope.ViewingTools(vm: PlayerViewModel, state: PlayerUiState, op
     Dialog(onDismissRequest = close) {
         Column(Modifier.fillMaxWidth().background(Color(0xFF111A2A), RoundedCornerShape(24.dp)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button(onClick = { close(); vm.onEvent(PlayerEvent.OnShowAudioOverlay) }) { Text("Audio") }
+                Button(onClick = { close(); vm.onEvent(PlayerEvent.OnShowSubtitleOverlay) }) { Text("Subtitle") }
+            }
+            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp),
+                contentPadding = PaddingValues(4.dp)) {
+                listOf("Cinema", "Glass", "Classic", "Lite").forEach { style ->
+                    item { Button(onClick = { choose(style) }) { Text(if (style == theme) "✓ $style" else style) } }
+                }
+            }
             Text(if (id) "Jeda otomatis" else "Sleep timer", color = Color.White, fontSize = 20.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(15, 30, 60, 0).forEach { minutes ->
