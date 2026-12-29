@@ -85,6 +85,7 @@ jobs:
           SIGNING_KEY_PASS: ${{ secrets.NUVIO_RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          trap 'echo "::error::TV verification failed at script line $LINENO"' ERR
           umask 077
           store=$(mktemp "$RUNNER_TEMP/tv.XXXXXXXX")
           trap 'rm -f "$store"' EXIT
@@ -96,6 +97,7 @@ jobs:
           cd app/build/outputs/apk/full/release
           for abi in arm64-v8a armeabi-v7a; do
             package=$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest application-id "app-full-$abi-release.apk")
+            echo "Checking $abi $variant application ID: $package"
             test "$package" = com.nuvcloud.tv
             unzip -Z1 "app-full-$abi-release.apk" > "$RUNNER_TEMP/libs.txt"
             for lib in libonnxruntime.so libsherpa-onnx-jni.so; do
@@ -106,9 +108,13 @@ jobs:
               fi
             done
             out="NuvCloudTV-$abi-$variant.apk"
+            echo "Signing $out"
             "$signer" sign --ks "$store" --ks-key-alias "$SIGNING_ALIAS" --ks-pass env:SIGNING_PASS --key-pass env:SIGNING_KEY_PASS --out "$out" "app-full-$abi-release.apk"
-            "$signer" verify --verbose --print-certs "$out" > "$RUNNER_TEMP/cert.txt"
-            grep -Fxi 'Signer #1 certificate SHA-256 digest: 49f9b00f44b520f10abe80303462e4d73d6341e43277fdb50873d5d391dcbb9c' "$RUNNER_TEMP/cert.txt"
+            "$signer" verify --verbose --print-certs "$out" | tee "$RUNNER_TEMP/cert.txt"
+            # Build Tools may include SDK ranges before the signer certificate label.
+            expected=49f9b00f44b520f10abe80303462e4d73d6341e43277fdb50873d5d391dcbb9c
+            digests=$(awk 'tolower($0) ~ /certificate sha-256 digest:/ {print tolower($NF)}' "$RUNNER_TEMP/cert.txt" | sort -u)
+            test "$digests" = "$expected"
             sha256sum "$out" >> "$GITHUB_STEP_SUMMARY"
           done
           du -h NuvCloudTV-*.apk | tee -a "$GITHUB_STEP_SUMMARY"
