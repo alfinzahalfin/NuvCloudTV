@@ -8,6 +8,12 @@ Pemutar media sumber terbuka untuk Android TV dengan menu horizontal, navigasi r
 
 [**Unduh APK Compact**](https://github.com/alfinzahalfin/NuvCloudTV/actions/workflows/nuvcloud-compact.yml) · [**Kode aplikasi NuvCloudTV**](https://github.com/alfinzahalfin/NuvCloudTV/tree/feat/lite-appletv-ui) · [**Panduan CloudStream**](#menambahkan-ekstensi)
 
+## Perbaikan katalog di 2.0.1
+
+Jika kategori kosong, aplikasi mencoba hingga tiga permintaan untuk memuat judul. Halaman berikutnya hanya diminta jika provider memberi tanda masih ada lanjutan. Gunakan **Coba lagi** pada kategori yang bermasalah atau **Cari judul** untuk mencari langsung. Sebagian provider tidak menyediakan beranda.
+
+Katalog kecil yang berhasil dimuat dapat ditampilkan sementara dengan label **Katalog tersimpan** jika pemuatan ulang gagal. Simpanan ini hanya ada di memori, terpisah per profil dan provider, dan dipakai kembali paling lama sepuluh menit. Respons kosong pada awal katalog tidak lagi dihitung sebagai keberhasilan.
+
 ## Versi 2.0
 
 **Pemutar Cinema** memisahkan judul di atas dari kontrol di bawah agar video tetap terlihat. Tahan **OK** saat kontrol tersembunyi atau tekan **Menu** untuk memilih Cinema, Glass, Classic, atau Lite. Tema tersimpan per profil. Gunakan Lite untuk mengurangi efek visual.
