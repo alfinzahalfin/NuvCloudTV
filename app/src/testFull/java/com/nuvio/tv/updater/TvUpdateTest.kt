@@ -39,6 +39,12 @@ class TvUpdateTest {
         assertTrue(VersionUtils.isRemoteNewer("v2.0.1", "2.0"))
     }
 
+    @Test fun earlyQaBuildReceivesTheSixRevisions() {
+        assertFalse(VersionUtils.isRemoteNewer("v2.0.1", "2.0.1"))
+        assertTrue(VersionUtils.isRemoteNewer("v2.0.2", "2.0.1"))
+        assertFalse(VersionUtils.isRemoteNewer("v2.0.2", "2.0.2"))
+    }
+
     @Test fun keepsEditionAndDevicePreference() {
         val devices = listOf("arm64-v8a", "armeabi-v7a")
         val choices = listOf("armeabi-v7a-small", "arm64-v8a-compact", "arm64-v8a-small")
