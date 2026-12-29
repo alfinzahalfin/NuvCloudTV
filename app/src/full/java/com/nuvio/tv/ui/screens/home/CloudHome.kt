@@ -141,7 +141,7 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
             if (api == null) {
                 Text(if (loaded == null) "CloudStream…" else if (id) "Katalog tidak tersedia. Pilih provider lain."
                     else "Catalog unavailable. Choose another provider.", color = secondary, modifier = Modifier.align(Alignment.Center))
-            } else androidx.compose.runtime.key(api, retry) {
+            } else androidx.compose.runtime.key(profile, source.id, api, retry) {
                 ProviderShelf(api, model, prefs, source.id, id, onPlay, { picker = true }, {
                     key = prefs.getString("home", "").orEmpty()
                     index = prefs.getInt("homeIndex", 0)
@@ -252,28 +252,44 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
     var selected by remember { mutableStateOf<SearchResponse?>(null) }
     val sections = remember { mutableStateMapOf<Int, ProviderSection>() }
     val scope = rememberCoroutineScope()
-    val gate = remember { Semaphore(if (DeviceMemoryProfile.isLowRam) 1 else 2) }
+    // A provider can share mutable HTTP/session state between its categories.
+    val gate = remember { Semaphore(1) }
+    val activeId by model.profiles.activeProfileId.collectAsState()
+    var categoryError by remember { mutableStateOf(false) }
+    var categoryRetry by remember { mutableIntStateOf(0) }
     fun fetch(index: Int) {
-        val previous = sections[index] ?: ProviderSection()
-        if (previous.loading || !previous.more) return
+        val label = categories?.getOrNull(index) ?: return
+        val key = CatalogKey(activeId, sourceId, api, index, label)
+        val previous = sections[index] ?: model.recentCatalogs.get(key, android.os.SystemClock.elapsedRealtime())
+            ?: ProviderSection()
+        if (previous.loading || (!previous.more && previous.rows.isNotEmpty() && !previous.stale)) return
+        val first = if (previous.stale || previous.rows.isEmpty()) 1 else previous.next
         sections[index] = previous.copy(loading = true, failed = false)
         scope.launch {
-            val result = gate.withPermit {
-                val start = android.os.SystemClock.elapsedRealtime()
-                loadProviderBatch(api, index, previous.next).also { health(it != null, start) }
+            val start = android.os.SystemClock.elapsedRealtime()
+            val batch = recoverCatalog(first) { page ->
+                gate.withPermit { loadProviderBatch(api, index, page) }
             }
-            sections[index] = previous.append(result)
+            if (first == 1 || batch == null || batch.usable) health(batch?.usable == true, start)
+            val updated = previous.afterRequest(batch)
+            if (first == 1 && batch?.usable == true) {
+                model.recentCatalogs.save(key, updated, android.os.SystemClock.elapsedRealtime())
+            }
+            sections[index] = updated
         }
     }
-    LaunchedEffect(api) {
-        categories = providerCall {
+    LaunchedEffect(api, categoryRetry) {
+        categoryError = false
+        categories = null
+        val names = providerCall {
             if (api.hasMainPage) api.mainPage.map { it.name }.ifEmpty { listOf(api.name) } else emptyList()
-        }.orEmpty()
+        }
+        categoryError = names == null
+        categories = names.orEmpty()
     }
     val storage = "$sourceId/${api.name}"
     var shelf by rememberSaveable { mutableIntStateOf(0) }
     val locks by model.profileLocks.pinEnabled.collectAsState(initial = emptyMap())
-    val activeId by model.profiles.activeProfileId.collectAsState()
     val profiles by model.profiles.profiles.collectAsState()
     val active = profiles.find { it.id == activeId }
     var kids by rememberSaveable(storage, activeId) { mutableStateOf(false) }
@@ -408,6 +424,10 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
                         CloudButton(entry.label(), Modifier.fillMaxWidth()) { savedTitle = entry }
                     }
                 }
+            } else if (categoryError) {
+                Text(if (id) "Daftar kategori gagal dimuat." else "Could not load categories.",
+                    color = secondary, modifier = Modifier.padding(24.dp))
+                CloudButton(if (id) "Coba lagi" else "Retry") { categoryRetry++ }
             } else if (names.isEmpty()) {
                 Text(if (categories == null) "CloudStream…" else if (id) "Provider ini hanya mendukung pencarian. Gunakan Cari judul."
                     else "No home catalog. Use Search titles.", color = secondary, modifier = Modifier.padding(32.dp))
@@ -438,8 +458,13 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
                                     Column(Modifier.padding(horizontal = 32.dp).heightIn(min = 82.dp)) {
                                         Text(label.ifBlank { api.name }, color = Color.White, fontSize = 16.sp, maxLines = 1)
                                         when {
-                                            section?.failed == true -> CloudButton(if (id) "Coba lagi" else "Retry") { fetch(index) }
-                                            section?.more == false -> Text(if (id) "Tidak ada judul" else "No titles", color = secondary)
+                                            section?.loading == true -> Text(if (id) "Memuat…" else "Loading…", color = secondary)
+                                            section?.failed == true || section?.more == false -> {
+                                                val message = if (section?.failed == true) {
+                                                    if (id) "Gagal memuat kategori" else "Category unavailable"
+                                                } else if (id) "Kategori kosong" else "Empty category"
+                                                CloudButton(message + if (id) "  ·  Coba lagi" else "  ·  Retry") { fetch(index) }
+                                            }
                                             else -> Text(if (id) "Memuat…" else "Loading…", color = secondary)
                                         }
                                     }
@@ -447,9 +472,15 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
                             } else {
                                 section.rows.forEach { row ->
                                     item(key = "$index/${row.name}") {
+                                        if (section.stale && row === section.rows.first()) {
+                                            if (section.loading) Text(if (id) "Memperbarui katalog…" else "Refreshing catalog…",
+                                                color = secondary, modifier = Modifier.padding(horizontal = 32.dp))
+                                            else CloudButton(if (id) "Katalog tersimpan  ·  Coba lagi" else "Cached catalog  ·  Retry",
+                                                Modifier.padding(horizontal = 32.dp)) { fetch(index) }
+                                        }
                                         MovieRail(row, { focusedHit = it }, { selected = it },
-                                            loading = section.loading, retry = section.failed,
-                                            more = section.more, fetch = { fetch(index) })
+                                            loading = section.loading, retry = section.failed && !section.stale,
+                                            more = section.more && !section.stale, fetch = { fetch(index) })
                                     }
                                 }
                             }

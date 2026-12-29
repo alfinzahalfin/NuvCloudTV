@@ -37,6 +37,8 @@ import com.nuvio.tv.domain.model.LocalScraperResult
 import com.nuvio.tv.domain.model.RepositoryType
 import com.nuvio.tv.ui.navigation.Screen
 import com.nuvio.tv.domain.model.toStream
+import com.nuvio.tv.ui.screens.home.loadProviderBatch
+import com.nuvio.tv.ui.screens.home.recoverCatalog
 import com.nuvio.tv.ui.screens.player.cloudTitleKey
 import com.nuvio.tv.ui.screens.player.cloudMark
 import com.nuvio.tv.ui.screens.player.ProviderSources
@@ -60,9 +62,12 @@ internal class CloudBrowserModel @Inject constructor(
         entries.filter { it.type == RepositoryType.EXTERNAL_DEX && it.repositoryId in enabled }.sortedBy { it.name.lowercase() }
     }
     val repositories = manager.repositories
+    val recentCatalogs = com.nuvio.tv.ui.screens.home.RecentCatalogs(
+        if (com.nuvio.tv.core.runtime.DeviceMemoryProfile.isLowRam) 4 else 10
+    )
 }
 
-internal data class CloudPage(val hits: List<SearchResponse>, val more: Boolean)
+internal data class CloudPage(val hits: List<SearchResponse>, val more: Boolean, val loadedPage: Int? = null)
 
 internal suspend fun browseCloud(api: MainAPI, query: String, category: Int, page: Int): CloudPage {
     if (query.isNotBlank()) {
@@ -70,9 +75,11 @@ internal suspend fun browseCloud(api: MainAPI, query: String, category: Int, pag
         return CloudPage(result?.items.orEmpty(), result?.hasNext == true)
     }
     if (!api.hasMainPage) return CloudPage(emptyList(), false)
-    val row = api.mainPage.getOrNull(category) ?: return CloudPage(emptyList(), false)
-    val result = api.getMainPage(page, MainPageRequest(row.name, row.data, row.horizontalImages))
-    return CloudPage(result?.items.orEmpty().flatMap { it.list }.distinctBy { it.url }, result?.hasNext == true)
+    if (category != 0 && category !in api.mainPage.indices) return CloudPage(emptyList(), false)
+    val batch = recoverCatalog(page) { loadProviderBatch(api, category, it) }
+        ?: error("Catalog unavailable")
+    val hits = batch.rows.flatMap { it.hits }.filter { it.url.isNotBlank() }.distinctBy { it.url }
+    return CloudPage(hits, batch.more && hits.isNotEmpty(), batch.page)
 }
 
 private data class ProviderOption(val api: MainAPI, val label: String, val sections: List<String>)
@@ -152,6 +159,7 @@ internal fun CloudProviderPanel(
     val sections = option?.sections.orEmpty()
     var category by remember(api) { mutableIntStateOf(0) }
     var page by remember(api, category, query) { mutableIntStateOf(1) }
+    val priorPages = remember(api, category, query) { mutableListOf<Int>() }
     var results by remember(api, category, query, page, retry) { mutableStateOf<CloudPage?>(null) }
     var failed by remember(api, category, query, page, retry) { mutableStateOf(false) }
     var selected by remember(results) { mutableStateOf<SearchResponse?>(null) }
@@ -160,7 +168,7 @@ internal fun CloudProviderPanel(
             vm.loader.ensureExtractorsLoaded(listOf(source.id))
             vm.loader.loadExtension(source.id).map { entry ->
                 val names = providerCall {
-                    if (entry.hasMainPage) entry.mainPage.map { it.name } else emptyList()
+                    if (entry.hasMainPage) entry.mainPage.map { it.name }.ifEmpty { listOf(entry.name) } else emptyList()
                 }.orEmpty()
                 ProviderOption(entry, entry.name, names)
             }
@@ -171,7 +179,10 @@ internal fun CloudProviderPanel(
         if (api == null) return@LaunchedEffect
         if (query.isNotBlank()) delay(450)
         val response = providerCall { browseCloud(api, query, category, page) }
-        source?.let { prefs.recordHealth(it.id, response != null, started) }
+        // A missing search match is neutral. An empty first catalog is not a healthy response.
+        if (response == null || response.hits.isNotEmpty() || (query.isBlank() && sections.isNotEmpty() && page == 1)) {
+            source?.let { prefs.recordHealth(it.id, !response?.hits.isNullOrEmpty(), started) }
+        }
         failed = response == null
         results = response
     }
@@ -233,8 +244,11 @@ internal fun CloudProviderPanel(
                 }
             }
             if (page > 1 || current?.more == true) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (page > 1) CloudButton("‹  ${page - 1}") { page-- }
-                if (current?.more == true) CloudButton("${page + 1}  ›") { page++ }
+                if (priorPages.isNotEmpty()) CloudButton("‹  ${priorPages.last()}") { page = priorPages.removeAt(priorPages.lastIndex) }
+                if (current?.more == true) {
+                    val nextPage = (current.loadedPage ?: page) + 1
+                    CloudButton("$nextPage  ›") { priorPages.add(page); page = nextPage }
+                }
             }
         }
     }

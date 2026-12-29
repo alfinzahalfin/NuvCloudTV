@@ -86,15 +86,17 @@ internal fun CloudMix(model: CloudBrowserModel, prefs: SharedPreferences, source
                     }.orEmpty()
                 }
                 var ok = false
+                var responded = false
                 for (api in apis) {
                     val page = providerCall { withTimeoutOrNull(16000) { browseCloud(api, query, 0, 1) } }
-                    if (page != null) {
+                    if (page != null) responded = true
+                    if (page != null && page.hits.isNotEmpty()) {
                         ok = true
                         pages.add(page.hits.take(40).map { Match(api, it) })
                     }
                 }
-                prefs.recordHealth(item.id, ok, started)
-                if (!ok) failed++
+                if (ok || !responded || query.isBlank()) prefs.recordHealth(item.id, ok, started)
+                if (!responded) failed++
                 done++
                 if (done == selected.size) results = groupMatches(pages)
             }

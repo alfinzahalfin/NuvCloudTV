@@ -37,4 +37,63 @@ class ProviderRowsTest {
         assertEquals(2, failed.next)
         assertFalse(failed.append(ProviderBatch(emptyList(), false)).more)
     }
+
+    @Test fun temporaryEmptyCatalogRetriesTheSamePage() = runBlocking {
+        val calls = mutableListOf<Int>()
+        val valid = ProviderBatch(listOf(ProviderRow("OK", listOf(hit("a")))), false, 1)
+        val result = recoverCatalog(1, {}) { page ->
+            calls.add(page)
+            when (calls.size) {
+                1 -> null
+                2 -> ProviderBatch(listOf(ProviderRow("Empty", listOf(hit("")))), false, 1)
+                else -> valid
+            }
+        }
+        assertEquals(listOf(1, 1, 1), calls)
+        assertEquals(valid, result)
+    }
+
+    @Test fun skipsAdvertisedEmptyPageAndKeepsActualCursor() = runBlocking {
+        val calls = mutableListOf<Int>()
+        val result = recoverCatalog(1, {}) { page ->
+            calls.add(page)
+            if (page == 1) ProviderBatch(emptyList(), true, page)
+            else ProviderBatch(listOf(ProviderRow("New", listOf(hit("a")))), true, page)
+        }
+        assertEquals(listOf(1, 2), calls)
+        assertEquals(3, ProviderSection().afterRequest(result).next)
+    }
+
+    @Test fun permanentEmptyCatalogStopsAndDoesNotAdvanceWithoutPermission() = runBlocking {
+        val calls = mutableListOf<Int>()
+        val result = recoverCatalog(1, {}) { page ->
+            calls.add(page)
+            ProviderBatch(emptyList(), false, page)
+        }
+        assertEquals(listOf(1, 1, 1), calls)
+        assertFalse(ProviderSection().afterRequest(result).more)
+        calls.clear()
+        recoverCatalog(1, {}) { page -> calls.add(page); ProviderBatch(emptyList(), true, page) }
+        assertEquals(listOf(1, 2, 3), calls)
+        calls.clear()
+        recoverCatalog(2, {}) { page -> calls.add(page); ProviderBatch(emptyList(), false, page) }
+        assertEquals(listOf(2), calls)
+    }
+
+    @Test fun cachedRowsSurviveFailureButAreIsolatedAndExpire() {
+        val cache = RecentCatalogs(1)
+        val key = CatalogKey(1, "ext", mockk<MainAPI>(), 0, "Movies")
+        val prior = ProviderSection(listOf(ProviderRow("Old", listOf(hit("a")))), 2)
+        cache.save(key, prior, 0L)
+        assertNull(cache.get(key.copy(profile = 2), 1L))
+        assertNull(cache.get(key.copy(category = 1), 1L))
+        val stale = requireNotNull(cache.get(key, 2L))
+        val failed = stale.afterRequest(ProviderBatch(emptyList(), false))
+        assertTrue(failed.stale && failed.failed)
+        assertEquals(prior.rows, failed.rows)
+        val fresh = failed.afterRequest(ProviderBatch(listOf(ProviderRow("Fresh", listOf(hit("b")))), false, 1))
+        assertFalse(fresh.stale)
+        assertEquals("Fresh", fresh.rows.single().name)
+        assertNull(cache.get(key, 600001L))
+    }
 }
