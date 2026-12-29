@@ -22,6 +22,15 @@ import org.junit.Test
 class RemoteTextFieldTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun snapshotHistoryIsBounded() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val archive = com.nuvio.tv.ui.screens.settings.TvArchive(ctx, 98272)
+        try {
+            repeat(7) { archive.save(archive.create(false)); android.os.SystemClock.sleep(4) }
+            org.junit.Assert.assertEquals(5, archive.list().size)
+        } finally { archive.list().forEach { it.delete() } }
+    }
+
     @Test fun tvSnapshotRoundTripWithoutDocumentPicker() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val prefs = ctx.getSharedPreferences("viewing_98271", 0)

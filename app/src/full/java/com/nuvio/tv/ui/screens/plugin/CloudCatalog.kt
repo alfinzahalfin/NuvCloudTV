@@ -81,6 +81,8 @@ internal fun CloudCatalog(state: PluginUiState, vm: PluginViewModel, more: () ->
     val cards = remember(repos, state.scrapers, vm.isReadOnly) {
         extensionCards(repos, state.scrapers).filter { !vm.isReadOnly || it.installed != null }
     }
+    var checks by remember { mutableStateOf<List<ExtensionCard>?>(null) }
+    checks?.let { sample -> ProviderChecks(sample, model, prefs, id) { checks = null } }
     val languages = cards.map { it.language }.distinct().sorted()
     var url by remember { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
@@ -132,6 +134,11 @@ internal fun CloudCatalog(state: PluginUiState, vm: PluginViewModel, more: () ->
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item { CloudButton("CloudStream", active = true) { repoId = ""; lang = ""; query = ""; status = 0; type = 0 } }
                 item { CloudButton("Stremio", click = addons) }
+                if (state.pluginsEnabled && !vm.isReadOnly) item {
+                    CloudButton(t("Tes provider", "Test providers")) {
+                        checks = cards.filter { it.repo.enabled && it.installed?.enabled == true }
+                    }
+                }
                 item { CloudButton(t("Pengaturan & QR", "Settings & QR"), click = more) }
                 if (!vm.isReadOnly) item {
                     CloudButton(if (state.pluginsEnabled) t("Plugin aktif", "Plugins on") else t("Plugin nonaktif", "Plugins off"),
@@ -147,6 +154,8 @@ internal fun CloudCatalog(state: PluginUiState, vm: PluginViewModel, more: () ->
                     Text(t("${cards.size} tersedia   ·   $count terpasang   ·   $loaded provider dimuat",
                         "${cards.size} available   ·   $count installed   ·   $loaded providers loaded"), color = muted, fontSize = 12.sp)
                 }
+                val pending = cards.count { it.update }
+                if (pending != 0) CloudButton("↑ $pending") { status = 2 }
                 if (!vm.isReadOnly && repos.isNotEmpty()) {
                     CloudButton(t("Cek versi", "Check versions")) {
                         work { repos.forEach { manager.refreshRepository(it.id).getOrThrow() }; t("Daftar diperbarui", "List refreshed") }
@@ -287,6 +296,17 @@ internal fun CloudCatalog(state: PluginUiState, vm: PluginViewModel, more: () ->
                 }
             }
         }
+        "rollback" -> chosen?.let { card ->
+            CloudList(t("Auto update repo ini akan dimatikan", "Auto update for this repo will be turned off"), close,
+                listOf(cancel, t("Pulihkan versi sebelumnya", "Restore previous version"))) { i ->
+                close()
+                if (i == 1 && !vm.isReadOnly) work {
+                    manager.rollbackCloud(card.key)
+                    model.recentCatalogs.clear(card.key)
+                    t("Dipulihkan. Buka ulang aplikasi.", "Restored. Restart the app.")
+                }
+            }
+        }
         "remove" -> chosen?.let { card ->
             CloudList(card.name, close, listOf(cancel, uninstall)) { i ->
                 close()
@@ -313,6 +333,9 @@ internal fun CloudCatalog(state: PluginUiState, vm: PluginViewModel, more: () ->
                 }
             })
             if (local != null) {
+                if (state.pluginsEnabled && local.enabled && card.repo.enabled && !vm.isReadOnly) {
+                    actions.add(t("Tes provider & DNS", "Provider test & DNS") to { checks = listOf(card) })
+                }
                 val pinned = card.key in pins
                 actions.add((if (pinned) t("Hapus favorit", "Unpin") else t("★ Favorit", "★ Favorite")) to {
                     pins = if (pinned) pins - card.key else pins + card.key
@@ -333,6 +356,9 @@ internal fun CloudCatalog(state: PluginUiState, vm: PluginViewModel, more: () ->
                     actions.add((if (local.enabled) t("Nonaktifkan", "Disable") else t("Aktifkan", "Enable")) to {
                         vm.onEvent(PluginUiEvent.ToggleScraper(card.key, !local.enabled))
                     })
+                    model.loader.previousVersion(card.key)?.takeIf { it != local.version }?.let { old ->
+                        actions.add("Rollback · v$old" to { dialog = "rollback" })
+                    }
                     actions.add(uninstall to { dialog = "remove" })
                 }
             }

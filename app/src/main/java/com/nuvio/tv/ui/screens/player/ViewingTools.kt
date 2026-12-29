@@ -125,6 +125,11 @@ internal fun BoxScope.ViewingTools(vm: PlayerViewModel, state: PlayerUiState, op
                     item { Button(onClick = { choose(style) }) { Text(if (style == theme) "✓ $style" else style) } }
                 }
             }
+            vm.controller.previousCloudSource?.let { previous ->
+                Button(onClick = { close(); vm.onEvent(PlayerEvent.OnSourceStreamSelected(previous)) }) {
+                    Text(if (id) "Sumber sebelumnya" else "Previous source")
+                }
+            }
             Text(if (id) "Jeda otomatis" else "Sleep timer", color = Color.White, fontSize = 20.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(15, 30, 60, 0).forEach { minutes ->
@@ -143,6 +148,18 @@ internal fun BoxScope.ViewingTools(vm: PlayerViewModel, state: PlayerUiState, op
             if (error) Text(if (id) "SRT gagal dibuka" else "Cannot open SRT", color = Color.White)
             Text((if (id) "Bulan ini" else "This month") + " · " + prefs.getLong(viewingMonth(), 0) / 60 + " min",
                 color = Color.LightGray)
+        }
+    }
+}
+
+@Composable
+internal fun ConfirmLeave(cancel: () -> Unit, exit: () -> Unit) {
+    val id = LocalConfiguration.current.locales[0].language in listOf("in", "id")
+    Dialog(onDismissRequest = cancel) {
+        Row(Modifier.background(Color(0xFF111A2A), RoundedCornerShape(20.dp)).padding(22.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = cancel) { Text(if (id) "Lanjutkan" else "Continue") }
+            Button(onClick = exit) { Text(if (id) "Keluar" else "Exit") }
         }
     }
 }

@@ -483,7 +483,7 @@ class PluginManagerRefreshTest {
         )
         val extensionLoader = mockk<ExternalExtensionLoader>(relaxed = true)
         val fakeFile = mockk<File>(relaxed = true)
-        coEvery { extensionLoader.downloadExtension(any(), any()) } returns fakeFile
+        coEvery { extensionLoader.downloadExtension(any(), any(), any()) } returns fakeFile
 
         val updated = slot<PluginRepository>()
         coEvery { dataStore.updateRepository(capture(updated)) } returns Unit
@@ -494,7 +494,7 @@ class PluginManagerRefreshTest {
         )
         manager.refreshRepository(repo.id).getOrThrow()
         assertEquals(2, updated.captured.catalog.size)
-        coVerify(exactly = 0) { extensionLoader.downloadExtension(any(), any()) }
+        coVerify(exactly = 0) { extensionLoader.downloadExtension(any(), any(), any()) }
         repos.value = listOf(updated.captured)
         assertEquals(1, manager.installCloud(repo.id, "NewExt"))
         coVerify(exactly = 1) { extensionLoader.downloadExtension("repo-dex-off:NewExt", any()) }

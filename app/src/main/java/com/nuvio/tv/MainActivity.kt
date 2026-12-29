@@ -480,6 +480,11 @@ open class MainActivity : ComponentActivity() {
             }
 
             val activeProfileId by profileManager.activeProfileId.collectAsState()
+            androidx.compose.runtime.LaunchedEffect(activeProfileId) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.nuvio.tv.ui.screens.settings.weeklySnapshot(applicationContext, activeProfileId)
+                }
+            }
             val startupSplashEnabled by profileManager.startupSplashEnabled.collectAsState()
             val motionScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]
             val intro = launchAnimation?.takeIf { startupSplashEnabled && motionScale?.scaleFactor != 0f }

@@ -185,6 +185,7 @@ class PlayerRuntimeController(
     private val providerSession = ProviderSources.consume(profileId, initialStreamUrl)
     internal val providerSources = providerSession?.streams.orEmpty()
     internal val cloudProgressKey = providerSession?.key
+    internal var previousCloudSource: com.nuvio.tv.domain.model.Stream? = null
     internal val failedCloudUrls = mutableSetOf<String>()
     internal val title: String = navigationArgs.title
     internal val streamName: String? = navigationArgs.streamName

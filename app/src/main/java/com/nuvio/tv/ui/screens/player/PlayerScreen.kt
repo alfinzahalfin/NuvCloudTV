@@ -247,6 +247,7 @@ fun PlayerScreen(
     LaunchedEffect(uiState.showSubtitleOverlay) {
         if (!uiState.showSubtitleOverlay) quickTracks = false
     }
+    var confirmLeave by remember { mutableStateOf(false) }
     var heldConfirm by remember { mutableStateOf(false) }
     val themePrefs = LocalContext.current.getSharedPreferences("viewing_" + viewModel.controller.profileId, 0)
     var playerTheme by remember(viewModel) { mutableStateOf(themePrefs.getString("theme", "Cinema") ?: "Cinema") }
@@ -454,10 +455,14 @@ fun PlayerScreen(
             viewModel.onEvent(PlayerEvent.OnDismissStillWatchingPrompt)
         } else if (uiState.showControls) {
             viewModel.hideControls()
+        } else if (themePrefs.getBoolean("confirmLeave", false)) {
+            confirmLeave = true
         } else {
             exitPlayer()
         }
     }
+
+    if (confirmLeave) ConfirmLeave({ confirmLeave = false }, { confirmLeave = false; exitPlayer() })
 
     BackHandler {
         handleBackPress()
@@ -3610,7 +3615,14 @@ private fun ProgressBar(
     /** Each chapter after the first gets a mark where it starts. */
     chapters: List<PlayerChapter> = emptyList()
 ) {
-    val accentBrush = NuvioTheme.palette.accentBrush()
+    val barPrefs = LocalContext.current.getSharedPreferences("tv_options", 0)
+    val barHeight = barPrefs.getInt("barHeight", 5).coerceIn(3, 7)
+    val accentBrush = when (barPrefs.getString("barColor", "Auto")) {
+        "Ice" -> Brush.horizontalGradient(listOf(Color(0xFF5CB0FF), Color(0xFF83EBFF)))
+        "Red" -> Brush.horizontalGradient(listOf(Color(0xFFDB284F), Color(0xFFFF6047)))
+        "White" -> Brush.horizontalGradient(listOf(Color.White, Color.White))
+        else -> NuvioTheme.palette.accentBrush()
+    }
     val seekBarLabel = stringResource(R.string.cd_seek_bar)
     val progress = if (duration > 0) {
         (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
@@ -3744,7 +3756,7 @@ private fun ProgressBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (isFocused) NuvioTheme.spacing.md else NuvioTheme.spacing.sm)
+                .height(if (isFocused) (barHeight + 2).dp else barHeight.dp)
                 .clip(RoundedCornerShape(3.dp))
                 .background(
                     if (isFocused) Color.White.copy(alpha = 0.45f)

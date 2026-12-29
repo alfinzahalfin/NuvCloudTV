@@ -1016,6 +1016,9 @@ internal fun PlayerRuntimeController.switchToSourceStream(
     nextEpisodeAutoPlayJob?.cancel()
     nextEpisodeAutoPlayJob = null
 
+    if (providerSources.isNotEmpty()) {
+        previousCloudSource = providerSources.firstOrNull { it.url == currentStreamUrl && it.url != url }
+    }
     val resumePositionMs = currentPlaybackPositionMs()?.coerceAtLeast(0L) ?: 0L
     flushPlaybackSnapshotForSwitchOrExit()
 

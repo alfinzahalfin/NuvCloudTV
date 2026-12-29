@@ -4,8 +4,34 @@ import com.nuvio.tv.data.remote.dto.GitHubAssetDto
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
+import okhttp3.ResponseBody.Companion.toResponseBody
 
 class TvUpdateTest {
+    @Test fun resumeOnlyUsesTheCorrectRange() {
+        val directory = java.nio.file.Files.createTempDirectory("resume").toFile()
+        try {
+            val digest = "f".repeat(64)
+            val dest = File(directory, "tv.apk")
+            val partial = File(directory, "tv.apk.$digest.part")
+            for (status in listOf(206, 200, 416)) {
+                partial.writeText("abc")
+                val client = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+                    assertEquals("bytes=3-", chain.request().header("Range"))
+                    okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
+                        .code(status).message("Test").header("Content-Range","bytes 3-5/6")
+                        .body((if (status == 200) "abcdef" else "def").toResponseBody()).build()
+                }.build()
+                val result = kotlinx.coroutines.runBlocking {
+                    ApkDownloader(client).download("https://example.org/tv", dest, { _, _ -> }, digest)
+                }
+                if (status == 416) assertTrue(result.isFailure)
+                else assertEquals("abcdef", result.getOrThrow().readText())
+                assertFalse(partial.exists())
+                dest.delete()
+            }
+        } finally { directory.deleteRecursively() }
+    }
+
     @Test fun twoPointZeroReceivesPatchUpdates() {
         assertTrue(VersionUtils.isRemoteNewer("v2.0.0", "1.2.0-beta.10"))
         assertEquals(VersionUtils.parse("v2.0.0"), VersionUtils.parse("2.0"))

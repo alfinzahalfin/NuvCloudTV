@@ -24,6 +24,7 @@ internal fun providerScore(previous: Int, success: Boolean, millis: Long): Int {
 
 internal fun SharedPreferences.recordHealth(key: String, ok: Boolean, start: Long) {
     val elapsed = (android.os.SystemClock.elapsedRealtime() - start).coerceAtLeast(0)
+    if (ok) edit().putLong("success:$key", System.currentTimeMillis()).apply()
     edit().putInt("last_$key", if (ok) 1 else -1).putLong("latency_$key", elapsed)
         .putInt("score_$key", providerScore(getInt("score_$key", 65), ok, elapsed)).apply()
 }

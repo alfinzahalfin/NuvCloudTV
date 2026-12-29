@@ -724,6 +724,15 @@ class PluginManager @Inject constructor(
             count
         }
 
+    suspend fun rollbackCloud(scraperId: String) = reconcileMutex.withLock {
+        val all = dataStore.scrapers.first()
+        val target = all.first { it.id == scraperId && it.type == RepositoryType.EXTERNAL_DEX }
+        val repo = repositories.first().first { it.id == target.repositoryId }
+        if (repo.autoUpdateInstalled) dataStore.updateRepository(repo.copy(autoUpdateInstalled = false))
+        val version = withContext(Dispatchers.IO) { externalExtensionLoader.restoreInstalled(scraperId) }
+        dataStore.saveScrapers(all.map { if (it.id == scraperId) it.copy(version = version) else it })
+    }
+
     suspend fun uninstallCloud(scraperId: String) = reconcileMutex.withLock {
         val all = dataStore.scrapers.first()
         val target = all.first { it.id == scraperId && it.type == RepositoryType.EXTERNAL_DEX }
@@ -1314,7 +1323,8 @@ class PluginManager @Inject constructor(
                     try {
                         val scraperId = "$repoId:${plugin.internalName}"
 
-                        val file = externalExtensionLoader.downloadExtension(scraperId, plugin.url)
+                        val previous = existingScrapers.firstOrNull { it.id == scraperId && it.version != plugin.version.toString() }
+                        val file = externalExtensionLoader.downloadExtension(scraperId, plugin.url, previous?.version)
                         if (file == null) {
                             Log.e(TAG, "Failed to download extension: ${plugin.name}")
                             return@withPermit

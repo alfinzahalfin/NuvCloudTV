@@ -8,7 +8,18 @@ Pemutar media sumber terbuka untuk Android TV dengan menu horizontal, navigasi r
 
 [**Unduh APK Compact**](https://github.com/alfinzahalfin/NuvCloudTV/actions/workflows/nuvcloud-compact.yml) · [**Kode aplikasi NuvCloudTV**](https://github.com/alfinzahalfin/NuvCloudTV/tree/feat/lite-appletv-ui) · [**Panduan CloudStream**](#menambahkan-ekstensi)
 
-## Perbaikan katalog di 2.0.1
+## Uji coba 2.0.1
+
+Versi ini sedang diuji melalui GitHub Actions. Pembaruan otomatis di TV mengikuti GitHub Releases.
+
+- **Beranda** memakai navigasi mengambang. Di daftar provider, tekan Kiri untuk kembali ke filter terakhir atau Atas dari baris pertama. Tekan Bawah dari filter untuk kembali ke daftar. Tahan OK pada provider untuk mengelola favorit dan cache.
+- **Detail CloudStream** menampilkan latar layar penuh, sinopsis, musim, episode dan informasi tambahan yang tersedia dari provider.
+- **Tes provider** memeriksa kategori pertama secara berurutan. Kategori kosong belum tentu berarti semua judul hilang. Untuk koneksi yang memakai klien bersama, coba DNS sistem atau DNS melalui HTTPS di pengaturan NuvCloudTV. Ekstensi yang membuat koneksi sendiri dapat mengabaikan pilihan ini.
+- **Pemutar** menyediakan pengaturan durasi kontrol, langkah lompat, warna dan tebal progres serta konfirmasi keluar.
+- **Cadangan TV** menyimpan hingga lima salinan lokal per profil tanpa aplikasi pengelola berkas. Aktifkan cadangan mingguan untuk menyimpan opsi saat aplikasi dibuka. Salinan lokal ikut hilang jika data aplikasi dihapus. Ekspor ke Download pada Android 10 ke atas atau pindai QR untuk transfer lewat HP. Gunakan jaringan pribadi tepercaya karena transfer menggunakan HTTP lokal selama maksimal dua menit. Tinjau isi sebelum memulihkan. Cadangan tidak memuat akun, PIN atau berkas ekstensi.
+- **Pembaruan** dapat melanjutkan unduhan APK jika ada checksum yang cocok dan server mendukung permintaan sebagian. Saat mengganti versi ekstensi, aplikasi menyimpan satu versi sebelumnya untuk pemulihan lokal.
+
+### Perbaikan katalog
 
 Jika kategori kosong, aplikasi mencoba hingga tiga permintaan untuk memuat judul. Halaman berikutnya hanya diminta jika provider memberi tanda masih ada lanjutan. Gunakan **Coba lagi** pada kategori yang bermasalah atau **Cari judul** untuk mencari langsung. Sebagian provider tidak menyediakan beranda.
 

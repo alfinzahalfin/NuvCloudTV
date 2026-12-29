@@ -51,6 +51,7 @@ internal fun TvControls(profile: Int, id: Boolean, prefs: SharedPreferences) {
             RoundedCornerShape(22.dp)).padding(18.dp)) {
             if (panel == "player") {
                 var menu by remember { mutableStateOf(player.getBoolean("okMenu", false)) }
+                var confirm by remember { mutableStateOf(player.getBoolean("confirmLeave", false)) }
                 Text(t("Pemutar dan beranda", "Player and home"), color = Color.White, fontSize = 20.sp)
                 LazyColumn(Modifier.weight(1f)) {
                     item { Option(player,"theme", t("Tema pemutar", "Player theme"), listOf("Cinema","Glass","Classic","Lite"), "Cinema") }
@@ -61,6 +62,11 @@ internal fun TvControls(profile: Int, id: Boolean, prefs: SharedPreferences) {
                         t("Jika mati, OK memutar atau menjeda", "Off uses play/pause"), menu, {
                             menu = !menu; player.edit().putBoolean("okMenu", menu).apply()
                         }) }
+                    item { SettingsToggleRow(t("Konfirmasi keluar", "Confirm before leaving"), null, confirm, {
+                        confirm = !confirm; player.edit().putBoolean("confirmLeave", confirm).apply()
+                    }) }
+                    item { Option(prefs,"barHeight",t("Ketebalan progres","Progress bar thickness"), listOf("3","5","7"), "5"," dp") }
+                    item { Option(prefs,"barColor",t("Warna progres","Progress color"), listOf("Auto","Ice","Red","White"), "Auto") }
                     item { Option(prefs,"interval", t("Rotasi sorotan CloudStream", "CloudStream rotation"),
                         listOf("6","9","14","20","30"), if (com.nuvio.tv.core.runtime.DeviceMemoryProfile.isLowRam) "14" else "9"," s") }
                     item { Option(prefs,"poster", t("Lebar poster CloudStream", "CloudStream poster width"),

@@ -203,7 +203,7 @@ class ExternalExtensionLoader @Inject constructor(
      * Download a .cs3 DEX file for the given scraper.
      * Returns the local file path, or null on failure.
      */
-    suspend fun downloadExtension(scraperId: String, downloadUrl: String): File? = withContext(Dispatchers.IO) {
+    suspend fun downloadExtension(scraperId: String, downloadUrl: String, previous: String? = null): File? = withContext(Dispatchers.IO) {
         com.nuvio.tv.core.runtime.PluginRuntimeHooks.ensureCloudstreamInitialized()
         try {
             val targetFile = File(extensionsDir, "${safeFileName(scraperId)}.cs3")
@@ -235,16 +235,16 @@ class ExternalExtensionLoader @Inject constructor(
                 val partialFile = File(extensionsDir, "${safeFileName(scraperId)}.cs3.part")
                 partialFile.writeBytes(bytes)
 
-                // Remove existing read-only file before writing (DEX files are set
-                // read-only for API 28+ compat, so overwriting would fail with EACCES)
-                if (targetFile.exists()) {
-                    targetFile.setWritable(true)
-                    targetFile.delete()
-                }
-                if (!partialFile.renameTo(targetFile)) {
+                // Validate the archive before replacing a working installation.
+                try {
+                    java.util.zip.ZipFile(partialFile).use { zip ->
+                        check(zip.getEntry("classes.dex") != null) { "Missing classes.dex" }
+                    }
+                    if (Build.VERSION.SDK_INT >= 28) check(partialFile.setReadOnly())
+                    if (previous != null) preserveInstalled(scraperId, previous)
+                    check(partialFile.renameTo(targetFile))
+                } finally {
                     partialFile.delete()
-                    Log.e(TAG, "Failed to install extension $scraperId")
-                    return@withContext null
                 }
 
                 // Fix for Android API 28+: DEX files must be read-only
@@ -654,7 +654,37 @@ class ExternalExtensionLoader @Inject constructor(
         diagnostics?.addStep("Preloaded $totalExtractors extractors from $totalScanned .cs3 files")
     }
 
+    // Private storage only. Never restore executable bytes from a user-supplied backup.
+    private fun rollbackFile(id: String) = File(extensionsDir, "${safeFileName(id)}.previous")
+    private val previousVersions by lazy { context.getSharedPreferences("cs_previous", 0) }
+
+    private fun preserveInstalled(id: String, version: String) {
+        val installed = File(extensionsDir, "${safeFileName(id)}.cs3")
+        if (!installed.isFile || version.isBlank()) return
+        val temp = File.createTempFile("previous-", ".tmp", extensionsDir)
+        try {
+            installed.inputStream().use { input -> temp.outputStream().use { output -> input.copyTo(output) } }
+            check(temp.setReadOnly())
+            check(temp.renameTo(rollbackFile(id)))
+            previousVersions.edit().putString(id, version).apply()
+        } finally { temp.delete() }
+    }
+
+    fun previousVersion(id: String): String? =
+        previousVersions.getString(id, null)?.takeIf { rollbackFile(id).isFile }
+
+    fun restoreInstalled(id: String): String {
+        val version = checkNotNull(previousVersion(id))
+        val previous = rollbackFile(id)
+        check(previous.renameTo(File(extensionsDir, "${safeFileName(id)}.cs3")))
+        previousVersions.edit().remove(id).apply()
+        evictCache(id)
+        return version
+    }
+
     fun deleteExtension(scraperId: String) {
+        rollbackFile(scraperId).delete()
+        previousVersions.edit().remove(scraperId).apply()
         apiCache.remove(scraperId)
         classLoaderCache.remove(scraperId)
         extractorPreloadedIds.remove(scraperId)

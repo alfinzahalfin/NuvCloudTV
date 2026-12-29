@@ -307,7 +307,10 @@ private fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, String
                             ProviderLogo(item)
                             Column(Modifier.weight(1f)) {
                                 Text(if (item != null && item.id in pins) "★  ${item.name}" else item?.name ?: ordinary, color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                if (item != null) Text(listOfNotNull(prefs.health(item.id), repos[item.repositoryId], item.contentLanguage.firstOrNull())
+                                if (item != null) Text(listOfNotNull(prefs.health(item.id), repos[item.repositoryId], item.contentLanguage.firstOrNull(),
+                                    prefs.getLong("success:${item.id}", 0L).takeIf { it > 0L }?.let {
+                                        java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(it))
+                                    })
                                     .joinToString("  ·  "), color = if (focus) Color.DarkGray else secondary, maxLines = 1, fontSize = 11.sp)
                             }
                             Text(if (active) "✓" else "›", color = if (focus) Color.Black else ice)
