@@ -1,8 +1,12 @@
 package com.nuvio.tv.ui.screens.player
 
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.input.pointer.pointerInput
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.unit.dp
 import android.view.KeyEvent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -33,6 +37,7 @@ internal fun PlayerOverlayScaffold(
     visible: Boolean,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    bottomDock: Boolean = false,
     captureKeys: Boolean = true,
     dismissOnCenter: Boolean = false,
     dismissOnBackgroundClick: Boolean = false,
@@ -102,7 +107,17 @@ internal fun PlayerOverlayScaffold(
                     }
                 )
         ) {
-            Box(
+            if (bottomDock) {
+                val shape = RoundedCornerShape(20.dp)
+                Box(
+                    Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 12.dp)
+                        .widthIn(max = 880.dp).fillMaxHeight(0.44f)
+                        .background(Brush.verticalGradient(listOf(Color(0xDE101722), Color(0xFA080D16))), shape)
+                        .border(1.dp, Color.White.copy(alpha = 0.17f), shape)
+                        .padding(contentPadding),
+                    contentAlignment = Alignment.TopStart, content = content
+                )
+            } else Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .drawWithCache {

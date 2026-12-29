@@ -22,9 +22,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - artifact: NuvCloudTV-ARM-test
+          - artifact: NuvCloudTV-ARM-compact
             omitSpeechSync: 'false'
-          - artifact: NuvCloudTV-ARM-small-test
+          - artifact: NuvCloudTV-ARM-small
             omitSpeechSync: 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -59,7 +59,7 @@ jobs:
           done
           SH
           bash "$RUNNER_TEMP/compact-build.sh" :app:testFullDebugUnitTest \
-            --tests '*DeviceMemoryProfileTest' --tests '*CloudStreamUrlTest' --tests '*CloudBrowserTest' --tests '*CloudToolsTest' --tests '*CloudCatalogTest' --tests '*PluginManagerRefreshTest.*DEX*' \
+            --tests '*DeviceMemoryProfileTest' --tests '*CloudStreamUrlTest' --tests '*CloudBrowserTest' --tests '*CloudToolsTest' --tests '*TvUpdateTest' --tests '*ProviderRowsTest' --tests '*CloudCatalogTest' --tests '*PluginManagerRefreshTest.*DEX*' \
             --tests '*QrCodeGeneratorTest' --tests '*ServerDiscoveryPolicyTest' --tests '*FocusRingStyleTest'
       # Keep the two Kotlin compilations out of the same worker pool.
       - name: Build ARM packages
@@ -77,8 +77,22 @@ jobs:
               for line in details[:10]:
                   print("::error::" + line[:600].replace("%", "%25"))
           PY
-      - name: Report package sizes
+      - name: Sign and verify both TV packages
+        env:
+          SIGNING_STORE: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
+          SIGNING_ALIAS: ${{ secrets.NUVIO_RELEASE_KEY_ALIAS }}
+          SIGNING_PASS: ${{ secrets.NUVIO_RELEASE_STORE_PASSWORD }}
+          SIGNING_KEY_PASS: ${{ secrets.NUVIO_RELEASE_KEY_PASSWORD }}
         run: |
+          set -euo pipefail
+          umask 077
+          store=$(mktemp "$RUNNER_TEMP/tv.XXXXXXXX")
+          trap 'rm -f "$store"' EXIT
+          printf '%s' "$SIGNING_STORE" | base64 --decode > "$store"
+          unset SIGNING_STORE
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          variant=compact
+          if [[ "$ORG_GRADLE_PROJECT_omitSpeechSync" == true ]]; then variant=small; fi
           cd app/build/outputs/apk/full/release
           for abi in arm64-v8a armeabi-v7a; do
             package=$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest application-id "app-full-$abi-release.apk")
@@ -91,7 +105,11 @@ jobs:
                 grep -Fxq "lib/$abi/$lib" "$RUNNER_TEMP/libs.txt"
               fi
             done
-            mv "app-full-$abi-release.apk" "NuvCloudTV-$abi-test.apk"
+            out="NuvCloudTV-$abi-$variant.apk"
+            "$signer" sign --ks "$store" --ks-key-alias "$SIGNING_ALIAS" --ks-pass env:SIGNING_PASS --key-pass env:SIGNING_KEY_PASS --out "$out" "app-full-$abi-release.apk"
+            "$signer" verify --verbose --print-certs "$out" > "$RUNNER_TEMP/cert.txt"
+            grep -Fxi 'Signer #1 certificate SHA-256 digest: 49f9b00f44b520f10abe80303462e4d73d6341e43277fdb50873d5d391dcbb9c' "$RUNNER_TEMP/cert.txt"
+            sha256sum "$out" >> "$GITHUB_STEP_SUMMARY"
           done
           du -h NuvCloudTV-*.apk | tee -a "$GITHUB_STEP_SUMMARY"
           echo "::notice::Verified ARM APKs, com.nuvcloud.tv. $(du -h NuvCloudTV-*.apk | xargs)"
@@ -100,4 +118,4 @@ jobs:
           name: ${{ matrix.artifact }}
           path: app/build/outputs/apk/full/release/NuvCloudTV-*.apk
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30

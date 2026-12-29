@@ -22,6 +22,7 @@ class UpdateRepository @Inject constructor(
             val releases = when (channel) {
                 UpdateChannel.STABLE -> {
                     val response = gitHubReleaseApi.getLatestRelease(owner = owner, repo = repo)
+                    if (response.code() == 404) throw NoEligibleUpdateException(channel)
                     if (!response.isSuccessful) {
                         error("GitHub API error: ${response.code()}")
                     }
@@ -29,6 +30,7 @@ class UpdateRepository @Inject constructor(
                 }
                 UpdateChannel.BETA -> {
                     val response = gitHubReleaseApi.getReleases(owner = owner, repo = repo)
+                    if (response.code() == 404) throw NoEligibleUpdateException(channel)
                     if (!response.isSuccessful) {
                         error("GitHub API error: ${response.code()}")
                     }
@@ -56,7 +58,8 @@ class UpdateRepository @Inject constructor(
                 releaseUrl = dto.htmlUrl,
                 assetName = asset.name,
                 assetUrl = asset.browserDownloadUrl,
-                assetSizeBytes = asset.size
+                assetSizeBytes = asset.size,
+                digest = asset.digest
             )
         }
     }

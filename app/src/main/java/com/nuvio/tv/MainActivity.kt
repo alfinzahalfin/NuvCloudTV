@@ -1603,6 +1603,7 @@ private fun SidebarFocusRecoveryEffect(
     }
 }
 
+val LocalProviderBackdrop = compositionLocalOf<MutableState<Boolean>?> { null }
 val LocalCloudMenuHidden = compositionLocalOf<MutableState<Boolean>?> { null }
 val LocalTopBarHeight = compositionLocalOf { 0.dp }
 val LocalTopTab = compositionLocalOf { FocusRequester.Default }
@@ -1629,6 +1630,7 @@ private fun CloudNavigation(
     val content = remember { FocusRequester() }
     val focus = LocalFocusManager.current
     var inBar by remember { mutableStateOf(false) }
+    val immersive = remember(currentRoute) { mutableStateOf(false) }
     val menuHidden = remember(currentRoute) { mutableStateOf(false) }
     val collapsed = visible && currentRoute == Screen.Home.route && menuHidden.value && !inBar
     val barHeight = if (visible && !collapsed) 56.dp else 0.dp
@@ -1662,7 +1664,9 @@ private fun CloudNavigation(
             Box(
                 Modifier.fillMaxWidth().height(56.dp).zIndex(2f)
                     .graphicsLayer { alpha = reveal; translationY = (reveal - 1f) * size.height }
-                    .background(Brush.verticalGradient(listOf(NuvioTheme.colors.BackgroundElevated, NuvioTheme.colors.Background)))
+                    .background(Brush.verticalGradient(if (immersive.value)
+                        listOf(Color.Black.copy(alpha = 0.62f), Color.Transparent)
+                    else listOf(NuvioTheme.colors.BackgroundElevated, NuvioTheme.colors.Background)))
                     .padding(horizontal = 18.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -1742,7 +1746,7 @@ private fun CloudNavigation(
                 }
             }
         }
-        Box(Modifier.fillMaxSize().padding(top = barHeight).focusProperties {
+        Box(Modifier.fillMaxSize().padding(top = if (immersive.value) 0.dp else barHeight).focusProperties {
             onExit = {
                 if (visible && requestedFocusDirection == FocusDirection.Up) currentTab.requestFocus()
             }
@@ -1750,6 +1754,7 @@ private fun CloudNavigation(
             CompositionLocalProvider(
                 LocalSidebarExpanded provides (visible && inBar),
                 LocalTopBarHeight provides barHeight,
+                LocalProviderBackdrop provides immersive,
                 LocalCloudMenuHidden provides menuHidden,
                 LocalTopTab provides if (visible) currentTab else FocusRequester.Default,
                 LocalContentFocusRequester provides content

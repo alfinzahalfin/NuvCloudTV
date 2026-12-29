@@ -9,7 +9,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import com.nuvio.tv.core.runtime.DeviceMemoryProfile
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -87,13 +92,19 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
             model.loader.loadExtension(source.id)
         }.orEmpty()
     }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 32.dp),
+    val immersive = com.nuvio.tv.LocalProviderBackdrop.current
+    DisposableEffect(source, immersive) {
+        immersive?.value = source != null
+        onDispose { immersive?.value = false }
+    }
+    val topInset = if (source == null) 0.dp else LocalTopBarHeight.current
+    Box(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().zIndex(3f).padding(top = topInset, start = 30.dp, end = 30.dp).height(46.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             var focus by remember { mutableStateOf(false) }
             val pill = RoundedCornerShape(50)
             Row(Modifier.widthIn(max = 260.dp).clip(pill)
-                .background(if (focus) Color.White else Color(0xFF1B293D))
+                .background(if (focus) Color.White else Color(0x96122137))
                 .border(1.dp, if (focus) Color.White else Color(0xFF395978), pill)
                 .focusRequester(selector)
                 .then(if (source != null && target != FocusRequester.Default) Modifier.focusRequester(target) else Modifier)
@@ -118,18 +129,17 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
                     onSearch()
                 }
                 CloudButton(if (id) "Muat ulang" else "Reload") { retry++ }
-            } else Text(ordinary, color = secondary, fontSize = 12.sp)
+            }
         }
         if (source == null) {
-            CompositionLocalProvider(LocalTopTab provides selector,
-                LocalTopBarHeight provides LocalTopBarHeight.current + 46.dp) { standard() }
+            CompositionLocalProvider(LocalTopTab provides selector) { standard() }
         } else {
             val startup = LocalStartupLoadingState.current
             LaunchedEffect(startup) { startup?.complete = true }
             ReportDrawnWhen { loaded != null }
             if (api == null) {
                 Text(if (loaded == null) "CloudStream…" else if (id) "Katalog tidak tersedia. Pilih provider lain."
-                    else "Catalog unavailable. Choose another provider.", color = secondary, modifier = Modifier.padding(32.dp))
+                    else "Catalog unavailable. Choose another provider.", color = secondary, modifier = Modifier.align(Alignment.Center))
             } else androidx.compose.runtime.key(api, retry) {
                 ProviderShelf(api, model, prefs, source.id, id, onPlay, { picker = true }) { ok ->
                     prefs.edit().putInt("last_${source.id}", if (ok) 1 else -1).apply()
@@ -234,21 +244,24 @@ private fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, String
 @Composable
 private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android.content.SharedPreferences, sourceId: String, id: Boolean, onPlay: (String) -> Unit, switch: () -> Unit, health: (Boolean) -> Unit) {
     var categories by remember { mutableStateOf<List<String>?>(null) }
-    var category by rememberSaveable { mutableIntStateOf(0) }
-    var page by rememberSaveable(category) { mutableIntStateOf(1) }
-    var results by remember(category, page) { mutableStateOf<CloudPage?>(null) }
-    var failed by remember(category, page) { mutableStateOf(false) }
-    var selected by remember(category, page) { mutableStateOf<SearchResponse?>(null) }
-    LaunchedEffect(api) {
-        categories = providerCall { if (api.hasMainPage) api.mainPage.map { it.name } else emptyList() }.orEmpty()
-        if (category !in categories.orEmpty().indices) category = 0
+    var selected by remember { mutableStateOf<SearchResponse?>(null) }
+    val sections = remember { mutableStateMapOf<Int, ProviderSection>() }
+    val scope = rememberCoroutineScope()
+    val gate = remember { Semaphore(if (DeviceMemoryProfile.isLowRam) 1 else 2) }
+    fun fetch(index: Int) {
+        val previous = sections[index] ?: ProviderSection()
+        if (previous.loading || !previous.more) return
+        sections[index] = previous.copy(loading = true, failed = false)
+        scope.launch {
+            val result = gate.withPermit { loadProviderBatch(api, index, previous.next) }
+            health(result != null)
+            sections[index] = previous.append(result)
+        }
     }
-    LaunchedEffect(categories, category, page) {
-        if (categories.isNullOrEmpty()) return@LaunchedEffect
-        val response = providerCall { browseCloud(api, "", category, page) }
-        health(response != null)
-        failed = response == null
-        results = response
+    LaunchedEffect(api) {
+        categories = providerCall {
+            if (api.hasMainPage) api.mainPage.map { it.name }.ifEmpty { listOf(api.name) } else emptyList()
+        }.orEmpty()
     }
     val storage = "$sourceId/${api.name}"
     var shelf by rememberSaveable { mutableIntStateOf(0) }
@@ -262,91 +275,94 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
     var recentType by remember(storage) { mutableStateOf(prefs.getString("type:$storage", null)) }
     fun ref(hit: SearchResponse) = java.util.UUID.nameUUIDFromBytes(hit.url.toByteArray()).toString()
     var details by remember(selected) { mutableStateOf(false) }
-    val current = results
-    val itemsToShow = remember(current, shelf, favorites, allowed, recentType) {
-        val hits = current?.hits.orEmpty()
-        when (shelf) {
-            1 -> hits.filter { ref(it) in favorites }
-            2 -> hits.filter { ref(it) in allowed }
-            3 -> hits.filter { it.type?.name == recentType }
-            else -> hits
-        }
-    }
+    val names = categories.orEmpty()
+    val loadedRows = names.indices.flatMap { sections[it]?.rows.orEmpty() }
+    val loadedHits = remember(loadedRows) { loadedRows.flatMap { it.hits }.distinctBy { it.url } }
+    val family = remember(loadedHits, allowed) { loadedHits.filter { ref(it) in allowed } }
     if (kids && active != null) {
-        FamilySession(model, api, id, current?.hits.orEmpty().filter { ref(it) in allowed },
-            onPlay, { kids = false })
+        FamilySession(model, api, id, family, onPlay, { kids = false })
         return
     }
-    var spotlight by remember(itemsToShow) { mutableStateOf(itemsToShow.firstOrNull()) }
-    Column(Modifier.fillMaxSize().padding(horizontal = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (!categories.isNullOrEmpty()) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                itemsIndexed(categories.orEmpty()) { i, name ->
-                    CloudButton(name.ifBlank { "#${i + 1}" }, active = i == category) { category = i }
+    val filtered = remember(loadedHits, shelf, favorites, family, recentType) {
+        when (shelf) {
+            1 -> loadedHits.filter { ref(it) in favorites }
+            2 -> family
+            3 -> loadedHits.filter { recentType != null && it.type?.name == recentType }
+            else -> emptyList()
+        }
+    }
+    var focusedHit by remember(shelf) { mutableStateOf<SearchResponse?>(null) }
+    val hero = focusedHit ?: if (shelf == 0) loadedHits.firstOrNull() else filtered.firstOrNull()
+    val saver = LocalContext.current.getSharedPreferences("tv_options", 0).getBoolean("saver", false)
+    val inset = LocalTopBarHeight.current
+    val tabs = if (id) listOf("Semua", "★ Favorit", "Keluarga", "Untuk Anda")
+        else listOf("All", "★ Favorites", "Family", "For you")
+    Box(Modifier.fillMaxSize().background(Color(0xFF0A111D))) {
+        if (!saver && hero?.posterUrl != null) {
+            val art = Modifier.fillMaxWidth(0.69f).fillMaxHeight(0.75f).align(Alignment.TopEnd)
+            if (DeviceMemoryProfile.isLowRam) {
+                AsyncImage(hero.posterUrl, null, art, contentScale = ContentScale.Crop)
+            } else {
+                androidx.compose.animation.Crossfade(targetState = hero.posterUrl, modifier = art,
+                    label = "cloudArt") { url ->
+                    AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 }
             }
         }
-        val label = when {
-            failed -> if (id) "Provider tidak merespons. Coba muat ulang." else "Provider unavailable. Try reloading."
-            categories?.isEmpty() == true -> if (id) "Tanpa katalog beranda. Gunakan Cari judul atau ganti provider."
-                else "No home catalog. Search titles or switch provider."
-            current == null -> if (id) "Memuat katalog…" else "Loading catalog…"
-            current.hits.isEmpty() -> if (id) "Tidak ada judul di kategori ini." else "No titles in this category."
-            else -> null
-        }
-        if (label != null) Text(label, color = secondary, fontSize = 15.sp)
-        if (failed || current?.hits?.isEmpty() == true || categories?.isEmpty() == true)
-            CloudButton(if (id) "Ganti provider" else "Switch provider", click = switch)
-        if (page > 1 || current?.more == true) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (page > 1) CloudButton("‹  ${page - 1}") { page-- }
-                Text(if (id) "Halaman $page" else "Page $page", color = secondary, fontSize = 12.sp)
-                if (current?.more == true) CloudButton("${page + 1}  ›") { page++ }
+        Box(Modifier.fillMaxSize()
+            .background(Brush.horizontalGradient(0f to Color(0xFF0A111D), 0.32f to Color(0xFF0A111D), 1f to Color(0x240A111D)))
+            .background(Brush.verticalGradient(0f to Color.Transparent, 0.37f to Color(0x560A111D),
+                0.68f to Color(0xFF0A111D), 1f to Color(0xFF0A111D))))
+        Column(Modifier.fillMaxSize().padding(top = inset + 48.dp)) {
+            Column(Modifier.fillMaxWidth(0.8f).padding(horizontal = 32.dp, vertical = 6.dp)) {
+                Text(hero?.type?.name ?: api.name, color = ice, fontSize = 12.sp, maxLines = 1)
+                Text(hero?.name ?: api.name, color = Color.White, fontWeight = FontWeight.Bold,
+                    fontSize = 25.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-        }
-        if (current != null) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                val tabs = if (id) listOf("Semua", "★ Favorit", "Keluarga", "Untuk Anda")
-                    else listOf("All", "★ Favorites", "Family", "For you")
-                itemsIndexed(tabs) { i, text -> CloudButton(text, active = shelf == i) { shelf = i } }
-                if (shelf == 2 && itemsToShow.isNotEmpty() && active != null && locks[activeId] == true)
+            LazyRow(contentPadding = PaddingValues(horizontal = 32.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                itemsIndexed(tabs) { i, label -> CloudButton(label, active = shelf == i) { shelf = i } }
+                if (shelf == 2 && family.isNotEmpty() && active != null && locks[activeId] == true)
                     item { CloudButton(if (id) "Mulai sesi anak" else "Start kids session") { kids = true } }
             }
-            if (itemsToShow.isEmpty() && current.hits.isNotEmpty()) {
-                Text(if (id) "Belum ada judul yang cocok di halaman ini." else "No matching titles on this page.", color = secondary)
-            }
-            val hero = spotlight
-            if (hero != null && !com.nuvio.tv.core.runtime.DeviceMemoryProfile.isLowRam &&
-                !LocalContext.current.getSharedPreferences("tv_options", 0).getBoolean("saver", false)) {
-                Box(Modifier.fillMaxWidth().height(94.dp).clip(RoundedCornerShape(17.dp)).background(Color(0xFF132339))) {
-                    androidx.compose.animation.Crossfade(targetState = hero.posterUrl, label = "posterWash") { url ->
-                        AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    }
-                    Column(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFF0C1829),
-                        Color(0xE7142032), Color(0x381A3150)))).padding(horizontal = 20.dp), verticalArrangement = Arrangement.Center) {
-                        Text(api.name + "   ·   " + categories.orEmpty().getOrNull(category).orEmpty(),
-                            color = ice, fontSize = 12.sp, maxLines = 1)
-                        Text(hero.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-            LazyVerticalGrid(columns = GridCells.Adaptive(122.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(bottom = 32.dp)) {
-                items(itemsToShow) { hit ->
-                    var focused by remember { mutableStateOf(false) }
-                    val shape = RoundedCornerShape(15.dp)
-                    Box(Modifier.fillMaxWidth().aspectRatio(0.69f).clip(shape).background(Color(0xFF172942))
-                        .border(if (focused) 3.dp else 1.dp, if (focused) Color.White else Color(0xFF2A384B), shape)
-                        .onFocusChanged { focused = it.isFocused; if (it.isFocused) spotlight = hit }
-                        .clickable { selected = hit }) {
-                        AsyncImage(hit.posterUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        Text(hit.name, modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                            .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0050C18))))
-                            .padding(start = 10.dp, end = 10.dp, top = 34.dp, bottom = 12.dp),
-                            fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                            color = if (focused) ice else Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (names.isEmpty()) {
+                Text(if (categories == null) "CloudStream…" else if (id) "Provider ini hanya mendukung pencarian. Gunakan Cari judul."
+                    else "No home catalog. Use Search titles.", color = secondary, modifier = Modifier.padding(32.dp))
+                if (categories != null) CloudButton(if (id) "Ganti provider" else "Switch provider", click = switch)
+            } else key(shelf) {
+                LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 10.dp, bottom = 32.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (shelf != 0) {
+                        item {
+                            if (filtered.isEmpty()) Text(if (id) "Belum ada judul yang cocok dalam katalog yang dimuat."
+                                else "No matching titles in loaded catalogs.", color = secondary, modifier = Modifier.padding(32.dp))
+                            else MovieRail(ProviderRow(tabs[shelf], filtered), { focusedHit = it }, { selected = it })
+                        }
+                    } else {
+                        names.forEachIndexed { index, label ->
+                            val section = sections[index]
+                            if (section == null || section.rows.isEmpty()) {
+                                item(key = "placeholder-$index") {
+                                    LaunchedEffect(index) { if (sections[index] == null) fetch(index) }
+                                    Column(Modifier.padding(horizontal = 32.dp).heightIn(min = 82.dp)) {
+                                        Text(label.ifBlank { api.name }, color = Color.White, fontSize = 16.sp, maxLines = 1)
+                                        when {
+                                            section?.failed == true -> CloudButton(if (id) "Coba lagi" else "Retry") { fetch(index) }
+                                            section?.more == false -> Text(if (id) "Tidak ada judul" else "No titles", color = secondary)
+                                            else -> Text(if (id) "Memuat…" else "Loading…", color = secondary)
+                                        }
+                                    }
+                                }
+                            } else {
+                                section.rows.forEach { row ->
+                                    item(key = "$index/${row.name}") {
+                                        MovieRail(row, { focusedHit = it }, { selected = it },
+                                            loading = section.loading, retry = section.failed,
+                                            more = section.more, fetch = { fetch(index) })
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -379,6 +395,43 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
                     else -> { selected = null; switch() }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MovieRail(row: ProviderRow, focus: (SearchResponse) -> Unit, select: (SearchResponse) -> Unit,
+    loading: Boolean = false, retry: Boolean = false, more: Boolean = false, fetch: () -> Unit = {}) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(row.name, fontSize = 16.sp, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 32.dp))
+        LazyRow(contentPadding = PaddingValues(horizontal = 32.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            itemsIndexed(row.hits, key = { _, hit -> hit.url }) { index, hit ->
+                var focused by remember { mutableStateOf(false) }
+                LaunchedEffect(focused, row.hits.size, more, loading, retry) {
+                    if (focused) {
+                        focus(hit)
+                        if (more && !loading && !retry && index >= row.hits.size - 3) fetch()
+                    }
+                }
+                val scale by androidx.compose.animation.core.animateFloatAsState(
+                    if (focused) 1.045f else 1f, label = "posterFocus")
+                val shape = RoundedCornerShape(13.dp)
+                Box(Modifier.width(120.dp).height(172.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+                    .clip(shape).background(Color(0xFF1B2A3F))
+                    .border(if (focused) 3.dp else 1.dp, if (focused) Color.White else Color(0x302F5273), shape)
+                    .onFocusChanged { focused = it.isFocused }.clickable { select(hit) }) {
+                    AsyncImage(hit.posterUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    Text(hit.name, modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFA040B15))))
+                        .padding(start = 9.dp, end = 9.dp, top = 26.dp, bottom = 10.dp),
+                        fontSize = 12.sp, color = if (focused) ice else Color.White, maxLines = 2,
+                        overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (retry) item { CloudButton("↻", click = fetch) }
+            else if (loading) item { Text("…", color = secondary) }
         }
     }
 }
