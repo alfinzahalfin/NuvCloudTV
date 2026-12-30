@@ -32,9 +32,13 @@ class ProviderRemoteTest {
         button.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.onNode(hasText("Testing…") or hasText("Network & DNS test")).assertIsFocused()
-        compose.onNodeWithText("Google").performScrollTo().performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Google"))
+        compose.onNodeWithText("Google").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
         compose.onNodeWithText("Extension DNS · Google").assertExists()
-        compose.onNodeWithText("System").performScrollTo().performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("System"))
+        compose.onNodeWithText("System").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
         compose.onNodeWithText("Extension DNS · System").assertExists()
     }
 

@@ -311,7 +311,7 @@ class ExternalExtensionLoader @Inject constructor(
             // Check for critical class shadowing
             try {
                 @Suppress("DEPRECATION")
-                val allEntries = dalvik.system.DexFile(dexFile).use { it.entries().toList() }
+                val allEntries = dexEntries(dexFile)
                 val criticalShadows = allEntries.filter { className ->
                     className == "com.lagradost.cloudstream3.MainActivityKt" ||
                     className == "com.lagradost.cloudstream3.MainAPIKt" ||
@@ -366,7 +366,7 @@ class ExternalExtensionLoader @Inject constructor(
                 val fallbackExtractors = mutableListOf<ExtractorApi>()
                 try {
                     @Suppress("DEPRECATION")
-                    val allClasses = dalvik.system.DexFile(dexFile).use { it.entries().toList() }
+                    val allClasses = dexEntries(dexFile)
 
                     scanProviders(classLoader, allClasses, apis.isEmpty(), fallbackApis, fallbackExtractors) {
                         Log.d(TAG, it)
@@ -449,7 +449,7 @@ class ExternalExtensionLoader @Inject constructor(
             val allClasses: List<String>
             try {
                 @Suppress("DEPRECATION")
-                allClasses = dalvik.system.DexFile(dexFile).use { it.entries().toList() }
+                allClasses = dexEntries(dexFile)
             } catch (e: Exception) {
                 diagnostics.addStep("DEX inspection failed: ${e.message?.take(100)}")
                 return emptyList()
@@ -579,7 +579,7 @@ class ExternalExtensionLoader @Inject constructor(
                 }
 
                 @Suppress("DEPRECATION")
-                val allClasses = dalvik.system.DexFile(dexFile).use { it.entries().toList() }
+                val allClasses = dexEntries(dexFile)
 
                 for (className in allClasses) {
                     if (className.contains('$')) continue
@@ -666,6 +666,12 @@ class ExternalExtensionLoader @Inject constructor(
         val msg = e.message ?: return null
         val match = Regex("""(?:L?)([\w/.]+)(?:;)?""").find(msg)
         return match?.groupValues?.get(1)?.replace('/', '.')
+    }
+
+    @Suppress("DEPRECATION")
+    private fun dexEntries(file: File): List<String> {
+        val dex = dalvik.system.DexFile(file)
+        return try { dex.entries().toList() } finally { dex.close() }
     }
 
     private fun scanProviders(

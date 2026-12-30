@@ -373,6 +373,15 @@ android {
         }
     }
 
+    if (providers.gradleProperty("reportTvLint").isPresent) {
+        lint {
+            xmlReport = true
+            ignoreWarnings = true
+            // The workflow checks the XML against changed lines and uploads the complete report.
+            abortOnError = false
+        }
+    }
+
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
@@ -524,7 +533,9 @@ dependencies {
     implementation(libs.retrofit)
     implementation(libs.retrofit.moshi)
     implementation(libs.okhttp)
-    implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0")
+    // CloudStream pulls OkHttp 5. Keep DoH, logging and core on the same ABI per flavor.
+    add("fullImplementation", platform("com.squareup.okhttp3:okhttp-bom:5.3.2"))
+    implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:${libs.versions.okhttp.get()}")
     // Bounded-time matching for native stream profile rules.
     implementation(libs.re2j)
     implementation(libs.okhttp.logging)
