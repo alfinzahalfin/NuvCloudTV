@@ -64,8 +64,19 @@ object CatalogDns : Dns {
         }
     }
 
-    fun resolve(option: String, host: String): List<InetAddress> =
+    // OkHttp expects DNS failures to be IOExceptions, including on its async dispatcher.
+    internal fun checkedLookup(host: String, lookup: () -> List<InetAddress>): List<InetAddress> =
+        try {
+            lookup()
+        } catch (failure: RuntimeException) {
+            throw UnknownHostException(host).apply { initCause(failure) }
+        } catch (failure: LinkageError) {
+            throw UnknownHostException(host).apply { initCause(failure) }
+        }
+
+    fun resolve(option: String, host: String): List<InetAddress> = checkedLookup(host) {
         if (option == "System" || local(host)) Dns.SYSTEM.lookup(host) else resolver(option).lookup(host)
+    }
 
     override fun lookup(hostname: String): List<InetAddress> {
         val settings = prefs ?: return Dns.SYSTEM.lookup(hostname)

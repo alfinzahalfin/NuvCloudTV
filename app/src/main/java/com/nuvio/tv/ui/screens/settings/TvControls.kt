@@ -129,8 +129,8 @@ internal fun NetworkPanel(ctx: Context, id: Boolean) {
         result = t("Berlaku untuk koneksi baru.", "Applies to new connections.")
     }
     Text(stats, color = Color(0xFFB9DFFF), fontSize = 14.sp)
+    Text(t("DNS ekstensi · $selected", "Extension DNS · $selected"), color = Color.White, fontSize = 18.sp)
     LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        item { Text(t("DNS ekstensi · $selected", "Extension DNS · $selected"), color = Color.White, fontSize = 18.sp) }
         item { SettingsActionRow(if (testing) t("Menguji…", "Testing…") else t("Tes jaringan & DNS", "Network & DNS test"),
             t("Uji github.com dengan DNS sistem dan tiap layanan di bawah", "Lookup github.com on system and listed DNS services"),
             onClick = test@{
@@ -156,7 +156,7 @@ internal fun NetworkPanel(ctx: Context, id: Boolean) {
                 }
             }) }
         if (result.isNotEmpty()) item { Text(result, color = Color.White, fontSize = 13.sp) }
-        items(CatalogDns.options.dropLast(1)) { name ->
+        items(CatalogDns.options.dropLast(1), key = { it }) { name ->
             SettingsActionRow(name, if (name == "System") null else "DNS over HTTPS", if (name == selected) "✓" else null,
                 onClick = { apply(name) })
         }

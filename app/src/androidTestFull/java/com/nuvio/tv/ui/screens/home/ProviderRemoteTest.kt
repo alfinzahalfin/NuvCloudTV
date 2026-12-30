@@ -10,6 +10,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.nuvio.tv.domain.model.ScraperInfo
 import org.junit.Rule
 import org.junit.Test
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.ResponseBody.Companion.toResponseBody
 
 class ProviderRemoteTest {
     @get:Rule val compose = createComposeRule()
@@ -17,6 +19,21 @@ class ProviderRemoteTest {
     private fun press(key: Int) {
         device.sendKeyDownUpSync(key)
         compose.waitForIdle()
+    }
+
+    @Test fun dohHandlesHttpFailureWithoutExternalNetwork() {
+        val client = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+            okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
+                .code(503).message("Unavailable").body("".toResponseBody()).build()
+        }.build()
+        val resolver = okhttp3.dnsoverhttps.DnsOverHttps.Builder().client(client)
+            .url("https://dns.example.org/query".toHttpUrl()).post(true).build()
+        try {
+            resolver.lookup("example.org")
+            org.junit.Assert.fail("HTTP 503 unexpectedly resolved")
+        } catch (error: java.net.UnknownHostException) {
+            org.junit.Assert.assertTrue(error.cause?.message.orEmpty().contains("503"))
+        }
     }
 
     @Test fun testAndChangeDnsWithoutLosingFocus() {
@@ -32,14 +49,13 @@ class ProviderRemoteTest {
         button.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.onNode(hasText("Testing…") or hasText("Network & DNS test")).assertIsFocused()
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Google"))
-        compose.onNodeWithText("Google").performClick()
-        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
-        compose.onNodeWithText("Extension DNS · Google").assertExists()
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("System"))
-        compose.onNodeWithText("System").performClick()
-        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
-        compose.onNodeWithText("Extension DNS · System").assertExists()
+        for (option in listOf("Google", "System")) {
+            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(option))
+            compose.onNodeWithText(option).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+            compose.onNodeWithText(option).assertIsFocused()
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            compose.onNodeWithText("Extension DNS · $option").assertExists()
+        }
         org.junit.Assert.assertEquals("System", context.getSharedPreferences("catalog_dns", 0).getString("resolver", null))
     }
 
