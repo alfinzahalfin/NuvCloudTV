@@ -16,6 +16,8 @@ import com.nuvio.tv.core.plugin.TestDiagnostics
 import dalvik.system.DexClassLoader
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import com.nuvio.tv.core.network.IPv4FirstDns
 import okhttp3.OkHttpClient
@@ -180,6 +182,17 @@ class ExternalExtensionLoader @Inject constructor(
         .followRedirects(true)
         .build()
 
+    // DEX classes and global extractors are shared by all profiles. Do not change
+    // profile enable flags or remove installed files when pausing the loader.
+    private val recovery by lazy { context.getSharedPreferences("cs_recovery", Context.MODE_PRIVATE) }
+    private val paused by lazy { MutableStateFlow(recovery.getBoolean("safe_mode", false)) }
+    val safeMode by lazy { paused.asStateFlow() }
+
+    fun setSafeMode(enabled: Boolean) {
+        recovery.edit().putBoolean("safe_mode", enabled).apply()
+        paused.value = enabled
+    }
+
     /** Cache of loaded MainAPI instances by scraper ID */
     private val apiCache = ConcurrentHashMap<String, List<MainAPI>>()
 
@@ -267,6 +280,7 @@ class ExternalExtensionLoader @Inject constructor(
      * Load a .cs3 DEX file and return the MainAPI instance(s) registered by the plugin.
      */
     fun loadExtension(scraperId: String): List<MainAPI> {
+        if (safeMode.value) return emptyList()
         // Check cache first
         apiCache[scraperId]?.let { return it }
         com.nuvio.tv.core.runtime.PluginRuntimeHooks.ensureCloudstreamInitialized()
@@ -399,6 +413,7 @@ class ExternalExtensionLoader @Inject constructor(
                 }
             }
 
+            if (safeMode.value) return emptyList()
             if (apis.isNotEmpty()) {
                 apiCache[scraperId] = apis.toList()
             }
@@ -422,19 +437,18 @@ class ExternalExtensionLoader @Inject constructor(
     /**
      * Get a cached MainAPI for the given scraper ID, loading if necessary.
      */
-    fun loadedProviderCount(scraperId: String): Int = apiCache[scraperId]?.size ?: 0
+    fun loadedProviderCount(scraperId: String): Int = if (safeMode.value) 0 else apiCache[scraperId]?.size ?: 0
 
-    fun getApi(scraperId: String): MainAPI? {
-        return apiCache[scraperId]?.firstOrNull() ?: run {
-            val apis = loadExtension(scraperId)
-            apis.firstOrNull()
-        }
-    }
+    fun getApi(scraperId: String): MainAPI? = loadExtension(scraperId).firstOrNull()
 
     /**
      * Load extension with diagnostic output.
      */
     fun loadExtensionWithDiagnostics(scraperId: String, diagnostics: TestDiagnostics): List<MainAPI> {
+        if (safeMode.value) {
+            diagnostics.addStep("CloudStream extensions paused by Plugin Safe Mode")
+            return emptyList()
+        }
         apiCache[scraperId]?.let {
             diagnostics.addStep("Cached providers: ${it.size}")
             return it
@@ -556,6 +570,7 @@ class ExternalExtensionLoader @Inject constructor(
                 }
             }
 
+            if (safeMode.value) return emptyList()
             if (apis.isNotEmpty()) {
                 apiCache[scraperId] = apis.toList()
             }
@@ -575,6 +590,10 @@ class ExternalExtensionLoader @Inject constructor(
      * Eagerly load all ExtractorApi subclasses from the given .cs3 files.
      */
     fun ensureExtractorsLoaded(scraperIds: List<String>, diagnostics: TestDiagnostics? = null) {
+        if (safeMode.value) {
+            diagnostics?.addStep("CloudStream extractors paused by Plugin Safe Mode")
+            return
+        }
         com.nuvio.tv.core.runtime.PluginRuntimeHooks.ensureCloudstreamInitialized()
         val idsToLoad = scraperIds.filter { it !in extractorPreloadedIds }
         if (idsToLoad.isEmpty()) {
@@ -589,6 +608,7 @@ class ExternalExtensionLoader @Inject constructor(
         var totalScanned = 0
 
         for (scraperId in idsToLoad) {
+            if (safeMode.value) return
             extractorPreloadedIds.add(scraperId)
 
             val dexFile = File(extensionsDir, "${safeFileName(scraperId)}.cs3")

@@ -15,6 +15,7 @@ import android.view.KeyEvent
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import com.nuvio.tv.core.runtime.DeviceMemoryProfile
@@ -59,6 +60,12 @@ private val secondary = Color(0xFFACBBD3)
 internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (String) -> Unit,
     standard: @Composable () -> Unit) {
     val model: CloudBrowserModel = hiltViewModel()
+    val safeMode by model.loader.safeMode.collectAsState()
+    if (safeMode) {
+        LaunchedEffect(model) { model.recentCatalogs.release() }
+        standard()
+        return
+    }
     val profile by model.profiles.activeProfileId.collectAsState()
     val context = LocalContext.current
     val prefs = remember(profile) { context.getSharedPreferences("cloud_browser_$profile", 0) }
@@ -77,7 +84,7 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
     var index by remember(profile) { mutableIntStateOf(prefs.getInt("homeIndex", 0)) }
     var picker by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
-    var loaded by remember(source, retry) { mutableStateOf<List<MainAPI>?>(null) }
+    var loaded by remember(profile, source, retry) { mutableStateOf<List<MainAPI>?>(null) }
     val api = loaded?.getOrNull(index) ?: loaded?.firstOrNull()
     val selector = remember { FocusRequester() }
     val bar = LocalTopTab.current
@@ -90,7 +97,7 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
             .putString("source", value).putInt("api_$value", position).apply()
         picker = false
     }
-    LaunchedEffect(source, retry) {
+    LaunchedEffect(profile, source, retry) {
         if (source != null) loaded = providerCall {
             model.loader.ensureExtractorsLoaded(listOf(source.id))
             model.loader.loadExtension(source.id)
@@ -145,8 +152,8 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
             if (api == null) {
                 Text(if (loaded == null) "CloudStream…" else if (id) "Katalog tidak tersedia. Pilih provider lain."
                     else "Catalog unavailable. Choose another provider.", color = secondary, modifier = Modifier.align(Alignment.Center))
-            } else androidx.compose.runtime.key(profile, source.id, api, retry) {
-                ProviderShelf(api, model, prefs, source.id, id, onPlay, { picker = true }, {
+            } else androidx.compose.runtime.key(profile, source, api, index, retry) {
+                ProviderShelf(api, model, prefs, source, profile, index, id, onPlay, { picker = true }, {
                     key = prefs.getString("home", "").orEmpty()
                     index = prefs.getInt("homeIndex", 0)
                     retry++
@@ -159,7 +166,7 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
     if (mix) CloudMix(model, prefs, sources, "", id, { mix = false }, onPlay)
     if (picker) {
         ProviderDrawer(sources, repos.associate { it.id to it.name }, source, ordinary, id,
-            { key -> model.loader.loadExtension(key).map { it.name } }, { model.recentCatalogs.clear(it) }, prefs,
+            { key -> model.loader.loadExtension(key).map { it.name } }, { model.recentCatalogs.clear(it, profile) }, prefs,
             onDismiss = { picker = false }, onManage = { picker = false; onManage() }, onSelect = ::select)
     }
 }
@@ -358,35 +365,53 @@ internal fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, Strin
 }
 
 @Composable
-private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android.content.SharedPreferences, sourceId: String, id: Boolean, onPlay: (String) -> Unit, switch: () -> Unit, reload: () -> Unit, health: (Boolean, Long) -> Unit) {
+private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android.content.SharedPreferences, source: ScraperInfo, activeId: Int, slot: Int, id: Boolean, onPlay: (String) -> Unit, switch: () -> Unit, reload: () -> Unit, health: (Boolean, Long) -> Unit) {
+    val sourceId = source.id
+    val context = LocalContext.current.applicationContext
+    val locale = LocalConfiguration.current.locales[0].toLanguageTag()
+    val disk = remember(context) { lazy { CatalogDiskCache(context.cacheDir, DeviceMemoryProfile.isLowRam) } }
     var categories by remember { mutableStateOf<List<String>?>(null) }
     var selected by remember { mutableStateOf<SearchResponse?>(null) }
     val sections = remember { mutableStateMapOf<Int, ProviderSection>() }
     val scope = rememberCoroutineScope()
     // A provider can share mutable HTTP/session state between its categories.
     val gate = remember { Semaphore(1) }
-    val activeId by model.profiles.activeProfileId.collectAsState()
     var categoryError by remember { mutableStateOf(false) }
     var categoryRetry by remember { mutableIntStateOf(0) }
     fun fetch(index: Int) {
         val label = categories?.getOrNull(index) ?: return
-        val key = CatalogKey(activeId, sourceId, api, index, label)
-        val previous = sections[index] ?: model.recentCatalogs.get(key, android.os.SystemClock.elapsedRealtime())
-            ?: ProviderSection()
+        val snapshot = CatalogSnapshotKey(activeId, sourceId, source.repositoryId, source.version,
+            api.name, slot, index, label, locale)
+        val key = CatalogKey(activeId, sourceId, api, index, label, snapshot)
+        val generation = model.recentCatalogs.generation
+        val current = sections[index] ?: model.recentCatalogs.get(key, android.os.SystemClock.elapsedRealtime())
+        var previous = current ?: ProviderSection()
         if (previous.loading || (!previous.more && previous.rows.isNotEmpty() && !previous.stale)) return
         val first = if (previous.stale || previous.rows.isEmpty()) 1 else previous.next
         sections[index] = previous.copy(loading = true, failed = false)
         scope.launch {
+            if (current == null) {
+                val cached = withContext(CatalogDiskCache.io) {
+                    disk.value.read(snapshot, System.currentTimeMillis())
+                }
+                if (cached != null && model.recentCatalogs.generation == generation) {
+                    previous = cached
+                    sections[index] = cached.copy(loading = true)
+                }
+            }
             val start = android.os.SystemClock.elapsedRealtime()
             val batch = recoverCatalog(first) { page ->
                 gate.withPermit { loadProviderBatch(api, index, page) }
             }
             if (first == 1 || batch == null || batch.usable) health(batch?.usable == true, start)
             val updated = previous.afterRequest(batch)
-            if (first == 1 && batch?.usable == true) {
-                model.recentCatalogs.save(key, updated, android.os.SystemClock.elapsedRealtime())
-            }
             sections[index] = updated
+            if (first == 1 && batch?.usable == true && model.recentCatalogs.generation == generation) {
+                model.recentCatalogs.save(key, updated, android.os.SystemClock.elapsedRealtime())
+                withContext(CatalogDiskCache.io) {
+                    disk.value.save(snapshot, updated, System.currentTimeMillis())
+                }
+            }
         }
     }
     LaunchedEffect(api, categoryRetry) {
@@ -488,8 +513,9 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
     val options = LocalContext.current.getSharedPreferences("tv_options", 0)
     val saver = options.getBoolean("saver", false)
     val interval = options.getInt("interval", if (DeviceMemoryProfile.isLowRam) 14 else 9)
-    LaunchedEffect(highlights, onPoster, selected, customize, saver) {
-        if (!saver && !onPoster && selected == null && !customize && highlights.size > 1 &&
+    val autoRotate = com.nuvio.tv.core.runtime.TvPerformance.current(context).autoRotate
+    LaunchedEffect(highlights, onPoster, selected, customize, saver, autoRotate, interval) {
+        if (autoRotate && !saver && !onPoster && selected == null && !customize && highlights.size > 1 &&
             prefs.getBoolean("rotate", true)) {
             while (true) {
                 kotlinx.coroutines.delay(interval.coerceIn(6, 60) * 1000L)

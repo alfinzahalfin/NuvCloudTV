@@ -55,9 +55,11 @@ internal class CloudBrowserModel @Inject constructor(
     val profileLocks: com.nuvio.tv.data.local.ProfileLockStateDataStore,
     val profileSync: com.nuvio.tv.core.sync.ProfileSyncService,
     val loader: ExternalExtensionLoader,
-    val runner: ExternalExtensionRunner
+    val runner: ExternalExtensionRunner,
+    val metadata: CloudMetadata
 ) : ViewModel() {
-    val sources = combine(manager.enabledScrapers, manager.repositories) { entries, repos ->
+    val sources = combine(manager.enabledScrapers, manager.repositories, loader.safeMode) { entries, repos, safe ->
+        if (safe) return@combine emptyList()
         val enabled = repos.filter { it.enabled }.map { it.id }.toSet()
         entries.filter { it.type == RepositoryType.EXTERNAL_DEX && it.repositoryId in enabled }.sortedBy { it.name.lowercase() }
     }
@@ -69,9 +71,10 @@ internal class CloudBrowserModel @Inject constructor(
 
 internal data class CloudPage(val hits: List<SearchResponse>, val more: Boolean, val loadedPage: Int? = null)
 
-internal suspend fun browseCloud(api: MainAPI, query: String, category: Int, page: Int): CloudPage {
+internal suspend fun browseCloud(api: MainAPI, query: String, category: Int, page: Int, requireResponse: Boolean = false): CloudPage {
     if (query.isNotBlank()) {
         val result = api.search(query.trim(), page)
+        if (requireResponse && result == null) error("Provider returned no response")
         return CloudPage(result?.items.orEmpty(), result?.hasNext == true)
     }
     if (!api.hasMainPage) return CloudPage(emptyList(), false)
@@ -312,8 +315,17 @@ internal fun CloudList(title: String, close: () -> Unit, options: List<String>, 
 internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExtensionRunner,
     id: Boolean, close: () -> Unit, bookmark: String? = null,
     actions: (@Composable () -> Unit)? = null, related: ((SearchResponse) -> Unit)? = null,
+    sourcePicker: (@Composable () -> Unit)? = null,
+    onMovieUnavailable: (() -> Unit)? = null,
+    extraMovieStreams: List<com.nuvio.tv.domain.model.Stream> = emptyList(),
     onPlay: (String) -> Unit) {
-    val profile by hiltViewModel<CloudBrowserModel>().profiles.activeProfileId.collectAsState()
+    val model = hiltViewModel<CloudBrowserModel>()
+    val safeMode by model.loader.safeMode.collectAsState()
+    if (safeMode) {
+        LaunchedEffect(Unit) { close() }
+        return
+    }
+    val profile by model.profiles.activeProfileId.collectAsState()
     val prefs = LocalContext.current.getSharedPreferences("cloud_browser_$profile", 0)
     val prefix = remember(hit) { hit.progressPrefix() }
     fun markKey(item: Part) = "$prefix${item.season ?: 0}:${item.number ?: 0}"
@@ -323,7 +335,23 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
     var descending by remember(hit) { mutableStateOf(false) }
     var parts by remember(hit) { mutableStateOf<List<Part>?>(null) }
     var part by remember(hit) { mutableStateOf<Part?>(null) }
-    var links by remember(part) { mutableStateOf<List<LocalScraperResult>?>(null) }
+    var links by remember(hit, part) { mutableStateOf<List<LocalScraperResult>?>(null) }
+    val settings by model.metadata.settings.collectAsState()
+    var enrichment by remember(profile, hit, info, settings) { mutableStateOf<com.nuvio.tv.core.tmdb.TmdbEnrichment?>(null) }
+    LaunchedEffect(profile, hit, info, settings) {
+        val loaded = info ?: return@LaunchedEffect
+        val year = hit.releaseYear()
+        if (year != null && loaded.year != null && year != loaded.year) return@LaunchedEffect
+        if (loaded is MovieLoadResponse && hit.type !in listOf(TvType.Movie, TvType.AnimeMovie)) return@LaunchedEffect
+        if (loaded !is MovieLoadResponse && loaded !is AnimeLoadResponse && loaded !is TvSeriesLoadResponse) return@LaunchedEffect
+        if (loaded !is MovieLoadResponse && hit.type in listOf(TvType.Movie, TvType.AnimeMovie)) return@LaunchedEffect
+        enrichment = model.metadata.lookup(hit.name, year ?: loaded.year, hit.type, settings)
+    }
+    val basic = enrichment?.takeIf { settings.useBasicInfo }
+    val artwork = enrichment?.takeIf { settings.useArtwork }
+    val plot = basic?.description?.takeIf { it.isNotBlank() } ?: info?.plot
+    val cast = enrichment?.takeIf { settings.useCredits }?.castMembers?.map { it.name }.orEmpty()
+        .ifEmpty { info?.actors.orEmpty().map { it.actor.name } }
     LaunchedEffect(hit, retry) {
         if (part != null) return@LaunchedEffect
         parts = null
@@ -333,10 +361,15 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
         parts = items
         part = items.singleOrNull { markKey(it) == bookmark } ?: items.singleOrNull()
     }
-    LaunchedEffect(part, retry) {
+    LaunchedEffect(hit, part, retry) {
         val episode = part ?: return@LaunchedEffect
         links = null
         links = providerCall { runner.linksForSelection(api, episode.data) }.orEmpty()
+    }
+    val movieUnavailable = hit.type == TvType.Movie && (info == null || info is MovieLoadResponse) &&
+        (parts?.isEmpty() == true || (parts?.size == 1 && part != null && links?.isEmpty() == true))
+    LaunchedEffect(hit, movieUnavailable) {
+        if (movieUnavailable) onMovieUnavailable?.invoke()
     }
     val back = { if (part != null && parts.orEmpty().size > 1) part = null else close() }
     val episodes = part == null
@@ -362,11 +395,14 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
     key(hit, part, season, descending, titles == null) {
         val mark = part?.let { prefs.cloudMark(markKey(it)) }
         val caption = listOfNotNull(api.name, hit.type?.name, (info?.year ?: hit.releaseYear())?.toString(),
-            info?.duration?.takeIf { it > 0 }?.let { "$it min" }, info?.score?.let { "★ $it" },
-            info?.tags?.take(3)?.joinToString(" / "), part?.takeIf { it.number != null }?.label
+            (enrichment?.takeIf { settings.useDetails }?.runtimeMinutes ?: info?.duration)?.takeIf { it > 0 }?.let { "$it min" },
+            basic?.rating?.takeIf { it > 0 }?.let { "★ %.1f".format(it) } ?: info?.score?.let { "★ $it" },
+            (basic?.genres?.takeIf { it.isNotEmpty() } ?: info?.tags)?.take(3)?.joinToString(" / "),
+            part?.takeIf { it.number != null }?.label
         ).joinToString("   ·   ")
-        CloudDetailPage(hit, info, caption, back, titles?.takeIf { it.isNotEmpty() } ?: listOf(message),
-            if (episodes) resume else 0, id, mark?.percent, related, controls = { play ->
+        CloudDetailPage(hit, info, plot, cast, artwork?.poster, artwork?.backdrop, caption, back,
+            titles?.takeIf { it.isNotEmpty() } ?: listOf(message),
+            if (episodes) resume else 0, id, mark?.percent, related, related != null || sourcePicker != null, controls = { play ->
                 if (!titles.isNullOrEmpty()) {
                     val last = if (episodes) shown?.getOrNull(resume) else part
                     val hasProgress = last?.let { prefs.cloudMark(markKey(it)) } != null
@@ -377,6 +413,7 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
                     }
                     CloudButton("▶  $primary", active = true) { play() }
                 } else if (titles != null) CloudButton(if (id) "Coba lagi" else "Retry") { retry++ }
+                sourcePicker?.invoke()
                 actions?.invoke()
                 if (episodes && seasons.size > 1) {
                     CloudButton(if (season == null) (if (id) "Semua musim" else "All seasons") else "S$season") {
@@ -393,9 +430,11 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
                 episodes -> part = shown?.getOrNull(i)
                 else -> links?.getOrNull(i)?.let { link ->
                     val episode = part
-                    ProviderSources.set(profile, link.url, links.orEmpty().map {
-                        it.toStream("cloudstream/${api.name}", api.name)
-                    }, episode?.let { markKey(it) })
+                    val streams = links.orEmpty().map { it.toStream("cloudstream/${api.name}", api.name) }
+                    val choices = if (episode?.number == null && hit.type == TvType.Movie && info is MovieLoadResponse) {
+                        (streams + extraMovieStreams).distinctBy { it.url }
+                    } else streams
+                    ProviderSources.set(profile, link.url, choices, episode?.let { markKey(it) })
                     StreamSidecarSubtitles.set(link.url, link.subtitles)
                     val route = Screen.Player.createRoute(streamUrl = link.url, title = hit.name,
                         profileId = profile, clearKeys = link.clearKeys,
@@ -411,12 +450,13 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
 }
 
 @Composable
-private fun CloudDetailPage(hit: SearchResponse, info: LoadResponse?, caption: String, close: () -> Unit,
-    options: List<String>, start: Int, id: Boolean, progress: Int?, related: ((SearchResponse) -> Unit)?,
+private fun CloudDetailPage(hit: SearchResponse, info: LoadResponse?, plot: String?, cast: List<String>,
+    poster: String?, backdrop: String?, caption: String, close: () -> Unit,
+    options: List<String>, start: Int, id: Boolean, progress: Int?, related: ((SearchResponse) -> Unit)?, showTrailer: Boolean,
     controls: @Composable (() -> Unit) -> Unit, select: (Int) -> Unit) {
     val ctx = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
-    val art = info?.backgroundPosterUrl ?: info?.posterUrl ?: hit.posterUrl
+    val art = backdrop ?: info?.backgroundPosterUrl ?: poster ?: info?.posterUrl ?: hit.posterUrl
     val initial = remember { FocusRequester() }
     val brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
         listOf(Color(0xFF080F1B), Color(0xEF080F1B), Color(0x50080F1B)))
@@ -430,14 +470,14 @@ private fun CloudDetailPage(hit: SearchResponse, info: LoadResponse?, caption: S
             Column(Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    AsyncImage(info?.posterUrl ?: hit.posterUrl, null,
+                    AsyncImage(poster ?: info?.posterUrl ?: hit.posterUrl, null,
                         Modifier.width(91.dp).height(134.dp).clip(RoundedCornerShape(12.dp)),
                         contentScale = ContentScale.Crop)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(caption, color = Color(0xFF99E2FF), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(info?.name ?: hit.name, color = Color.White, fontWeight = FontWeight.Bold,
                             fontSize = 28.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        info?.plot?.takeIf { it.isNotBlank() }?.let {
+                        plot?.takeIf { it.isNotBlank() }?.let {
                             Text(it, Modifier.fillMaxWidth(.85f), color = Color(0xFFE6EAF2),
                                 fontSize = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                         }
@@ -450,8 +490,8 @@ private fun CloudDetailPage(hit: SearchResponse, info: LoadResponse?, caption: S
                     item {
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             controls { select(start) }
-                            if (!info?.plot.isNullOrBlank()) CloudButton(if (id) "Sinopsis" else "Synopsis") { expanded = true }
-                            if (related != null) info?.trailers?.firstOrNull { it.extractorUrl.startsWith("https://") }?.let { trailer ->
+                            if (!plot.isNullOrBlank()) CloudButton(if (id) "Sinopsis" else "Synopsis") { expanded = true }
+                            if (showTrailer) info?.trailers?.firstOrNull { it.extractorUrl.startsWith("https://") }?.let { trailer ->
                                 CloudButton("Trailer") {
                                     runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
                                         android.net.Uri.parse(trailer.extractorUrl))) }.onFailure {
@@ -463,8 +503,8 @@ private fun CloudDetailPage(hit: SearchResponse, info: LoadResponse?, caption: S
                         }
                     }
                 }
-                val actors = info?.actors.orEmpty().take(8)
-                if (actors.isNotEmpty()) Text(actors.joinToString("   ·   ") { it.actor.name },
+                val actors = cast.take(8)
+                if (actors.isNotEmpty()) Text(actors.joinToString("   ·   "),
                     color = Color(0xFFCCD6E9), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(.75f),
                     state = androidx.compose.foundation.lazy.rememberLazyListState(start),
@@ -496,7 +536,7 @@ private fun CloudDetailPage(hit: SearchResponse, info: LoadResponse?, caption: S
             LazyColumn(Modifier.fillMaxWidth().background(Color(0xFF101927), RoundedCornerShape(16.dp))
                 .padding(18.dp)) {
                 item { CloudButton(if (id) "Tutup" else "Close") { expanded = false } }
-                itemsIndexed(info?.plot.orEmpty().chunked(320)) { _, paragraph ->
+                itemsIndexed(plot.orEmpty().chunked(320)) { _, paragraph ->
                     Text(paragraph, color = Color.White, fontSize = 15.sp)
                 }
             }

@@ -16,6 +16,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
+import com.nuvio.tv.core.runtime.TvPerformance
 import com.nuvio.tv.domain.model.MetaPreview
 import kotlinx.coroutines.delay
 
@@ -34,13 +35,14 @@ internal fun FeaturedCard(slides: List<FeatureSlide>, modifier: Modifier, initia
     if (slides.isEmpty()) return
     val prefs = LocalContext.current.getSharedPreferences("tv_options", 0)
     val saver = prefs.getBoolean("saver", false)
+    val autoRotate = !saver && TvPerformance.current(LocalContext.current).autoRotate
     var index by remember(slides.first().title) { mutableIntStateOf(initial) }
     val pos = index.coerceIn(slides.indices)
     var focused by remember { mutableStateOf(false) }
     val latestChanged by rememberUpdatedState(changed)
-    LaunchedEffect(pos, slides, focused) {
+    LaunchedEffect(pos, slides, focused, autoRotate) {
         latestChanged(pos, focused)
-        if (!focused && !saver && slides.size > 1) {
+        if (!focused && autoRotate && slides.size > 1) {
             delay(prefs.getInt("interval", 9).coerceIn(6,30) * 1000L)
             index = (pos + 1) % slides.size
         }

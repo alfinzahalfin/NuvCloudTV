@@ -71,6 +71,7 @@ internal fun CloudCatalog(state: PluginUiState, vm: PluginViewModel, more: () ->
     browse: () -> Unit, addons: () -> Unit, remove: (PluginRepository) -> Unit) {
     val model: CloudBrowserModel = hiltViewModel()
     val manager = model.manager
+    val safeMode by model.loader.safeMode.collectAsState()
     val profile by model.profiles.activeProfileId.collectAsState()
     val context = LocalContext.current
     val id = LocalConfiguration.current.locales[0].language in listOf("in", "id")
@@ -82,7 +83,7 @@ internal fun CloudCatalog(state: PluginUiState, vm: PluginViewModel, more: () ->
         extensionCards(repos, state.scrapers).filter { !vm.isReadOnly || it.installed != null }
     }
     var checks by remember { mutableStateOf<List<ExtensionCard>?>(null) }
-    checks?.let { sample -> ProviderChecks(sample, model, prefs, id) { checks = null } }
+    if (!safeMode) checks?.let { sample -> ProviderChecks(sample, model, prefs, id) { checks = null } }
     val languages = cards.map { it.language }.distinct().sorted()
     var url by remember { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
@@ -134,7 +135,12 @@ internal fun CloudCatalog(state: PluginUiState, vm: PluginViewModel, more: () ->
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item { CloudButton("CloudStream", active = true) { repoId = ""; lang = ""; query = ""; status = 0; type = 0 } }
                 item { CloudButton("Stremio", click = addons) }
-                if (state.pluginsEnabled && !vm.isReadOnly) item {
+                if (!vm.isReadOnly) item {
+                    val label = if (safeMode) t("Mode aman: aktif", "Plugin Safe Mode: on")
+                        else t("Mode aman: nonaktif", "Plugin Safe Mode: off")
+                    CloudButton(label, active = safeMode) { dialog = "safeMode" }
+                }
+                if (!safeMode && state.pluginsEnabled && !vm.isReadOnly) item {
                     CloudButton(t("Tes provider", "Test providers")) {
                         checks = cards.filter { it.repo.enabled && it.installed?.enabled == true }
                     }
@@ -145,6 +151,11 @@ internal fun CloudCatalog(state: PluginUiState, vm: PluginViewModel, more: () ->
                         active = state.pluginsEnabled) { vm.onEvent(PluginUiEvent.SetPluginsEnabled(!state.pluginsEnabled)) }
                 }
             }
+        }
+        if (safeMode) item(span = span) {
+            Text(t("Mode aman: ekstensi CloudStream dijeda untuk semua profil. Mulai ulang aplikasi untuk menghentikan kode yang sudah berjalan. Nonaktifkan mode aman untuk melanjutkan.",
+                "Plugin Safe Mode: CloudStream extensions are paused for all profiles. Restart the app to stop code already running. Turn off Safe Mode to resume."),
+                color = mint, fontSize = 14.sp)
         }
         item(span = span) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -277,6 +288,19 @@ internal fun CloudCatalog(state: PluginUiState, vm: PluginViewModel, more: () ->
         browse()
     }
     when (dialog) {
+        "safeMode" -> {
+            val prompt = if (safeMode) t("Lanjutkan ekstensi CloudStream untuk semua profil?", "Resume CloudStream extensions for all profiles?")
+                else t("Jeda ekstensi CloudStream untuk semua profil tanpa menghapus data?", "Pause CloudStream extensions for all profiles without deleting data?")
+            val action = if (safeMode) t("Nonaktifkan mode aman", "Turn off Plugin Safe Mode")
+                else t("Aktifkan mode aman", "Turn on Plugin Safe Mode")
+            CloudList(prompt, close, listOf(cancel, action)) { i ->
+                close()
+                if (i == 1 && !vm.isReadOnly) {
+                    checks = null
+                    model.loader.setSafeMode(!safeMode)
+                }
+            }
+        }
         "lang" -> CloudList(allLang, close, listOf(allLang) + languages) { lang = languages.getOrNull(it - 1).orEmpty(); close() }
         "repo" -> CloudList(allRepos, close, listOf(allRepos) + repos.map { it.name }) { repoId = repos.getOrNull(it - 1)?.id.orEmpty(); close() }
         "auto" -> repos.find { it.id == selected }?.let { r ->
@@ -313,13 +337,13 @@ internal fun CloudCatalog(state: PluginUiState, vm: PluginViewModel, more: () ->
                 if (i == 1 && !vm.isReadOnly) work { manager.uninstallCloud(card.key); "$uninstall · ${card.name}" }
             }
         }
-        "providers" -> chosen?.let { card ->
+        "providers" -> if (!safeMode) chosen?.let { card ->
             CloudList(card.name, close, providers) { i -> choose(card.key, i) }
         }
         "card" -> chosen?.let { card ->
             val local = card.installed
             val actions = mutableListOf<Pair<String, () -> Unit>>()
-            if (local != null && local.enabled && state.pluginsEnabled) actions.add(open to {
+            if (!safeMode && local != null && local.enabled && state.pluginsEnabled) actions.add(open to {
                 work {
                     val names = com.nuvio.tv.ui.screens.search.providerCall {
                         model.loader.loadExtension(card.key).map { it.name }
@@ -333,7 +357,7 @@ internal fun CloudCatalog(state: PluginUiState, vm: PluginViewModel, more: () ->
                 }
             })
             if (local != null) {
-                if (state.pluginsEnabled && local.enabled && card.repo.enabled && !vm.isReadOnly) {
+                if (!safeMode && state.pluginsEnabled && local.enabled && card.repo.enabled && !vm.isReadOnly) {
                     actions.add(t("Tes provider & DNS", "Provider test & DNS") to { checks = listOf(card) })
                 }
                 val pinned = card.key in pins

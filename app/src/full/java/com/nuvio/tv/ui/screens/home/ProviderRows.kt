@@ -4,7 +4,9 @@ import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.MainPageRequest
 import com.lagradost.cloudstream3.SearchResponse
 import com.nuvio.tv.ui.screens.search.providerCall
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal data class ProviderRow(val name: String, val hits: List<SearchResponse>)
@@ -70,12 +72,29 @@ internal suspend fun recoverCatalog(
 }
 
 internal data class CatalogKey(val profile: Int, val extension: String, val api: MainAPI,
-    val category: Int, val label: String)
+    val category: Int, val label: String, val snapshot: CatalogSnapshotKey? = null)
 
 internal class RecentCatalogs(private val capacity: Int) {
     private val entries = linkedMapOf<CatalogKey, Pair<Long, ProviderSection>>()
 
-    fun clear(extension: String) { entries.keys.removeAll { it.extension == extension } }
+    var generation = 0L
+        private set
+
+    fun release() {
+        generation++
+        entries.clear()
+    }
+
+    fun clear(extension: String, profile: Int? = null) {
+        generation++
+        entries.keys.removeAll { it.extension == extension && (profile == null || it.profile == profile) }
+        val context = com.lagradost.cloudstream3.AcraApplication.context ?: return
+        // Finish even if the drawer or its ViewModel is dismissed immediately.
+        CoroutineScope(CatalogDiskCache.io).launch {
+            CatalogDiskCache(context.cacheDir, com.nuvio.tv.core.runtime.DeviceMemoryProfile.isLowRam)
+                .clear(extension, profile)
+        }
+    }
 
     fun save(key: CatalogKey, section: ProviderSection, now: Long) {
         if (section.rows.isEmpty() || section.failed || section.stale) return

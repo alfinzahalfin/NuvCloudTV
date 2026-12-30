@@ -65,6 +65,7 @@ class ExternalExtensionRunner @Inject constructor(
         season: Int?,
         episode: Int?
     ): List<LocalScraperResult> = withContext(Dispatchers.IO) {
+        if (extensionLoader.safeMode.value) return@withContext emptyList()
         extensionLoader.ensureExtractorsLoaded(listOf(scraperId))
 
         val api = extensionLoader.getApi(scraperId)
@@ -97,6 +98,10 @@ class ExternalExtensionRunner @Inject constructor(
         episode: Int?,
         diagnostics: TestDiagnostics
     ): List<LocalScraperResult> = withContext(Dispatchers.IO) {
+        if (extensionLoader.safeMode.value) {
+            diagnostics.addStep("CloudStream extensions paused by Plugin Safe Mode")
+            return@withContext emptyList()
+        }
         extensionLoader.ensureExtractorsLoaded(listOf(scraperId), diagnostics)
 
         diagnostics.addStep("Loading DEX extension...")
@@ -598,6 +603,7 @@ class ExternalExtensionRunner @Inject constructor(
     }
 
     internal suspend fun linksForSelection(api: MainAPI, data: String): List<LocalScraperResult> {
+        if (extensionLoader.safeMode.value) return emptyList()
         val links = java.util.Collections.synchronizedList(mutableListOf<ExtractorLink>())
         val subtitles = java.util.Collections.synchronizedList(mutableListOf<SubtitleFile>())
 

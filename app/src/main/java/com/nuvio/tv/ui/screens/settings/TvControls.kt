@@ -21,6 +21,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.Text
 import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.core.network.CatalogDns
+import com.nuvio.tv.core.runtime.DeviceMemoryProfile
+import com.nuvio.tv.core.runtime.TvPerformance
 import com.nuvio.tv.ui.components.RemoteTextField
 import kotlinx.coroutines.*
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -43,6 +45,17 @@ internal fun TvControls(profile: Int, id: Boolean, prefs: SharedPreferences) {
     val player = remember(profile) { context.getSharedPreferences("viewing_$profile", 0) }
     var panel by remember { mutableStateOf("") }
     fun t(a: String, b: String) = if (id) a else b
+    var mode by remember(prefs) { mutableStateOf(TvPerformance.Mode.from(prefs.getString(TvPerformance.KEY, null))) }
+    val limits = TvPerformance.resolve(mode, DeviceMemoryProfile.isLowRam)
+    val rotation = if (limits.autoRotate) "" else t(" · Rotasi sorotan manual", " · Manual featured rotation")
+    SettingsActionRow(t("Mode performa", "Performance mode"),
+        t("CloudMix: hingga ${limits.maxSources} sumber · ${limits.parallelism} paralel",
+            "CloudMix: up to ${limits.maxSources} sources · ${limits.parallelism} at once") + rotation,
+        mode.label, onClick = {
+            val modes = TvPerformance.Mode.entries
+            mode = modes[(mode.ordinal + 1) % modes.size]
+            prefs.edit().putString(TvPerformance.KEY, mode.name).apply()
+        })
     SettingsActionRow(t("Pemutar dan beranda", "Player and home"), "Spotlight · Cinema · Glass · Classic · Lite", onClick = { panel = "player" })
     SettingsActionRow(t("Jaringan dan diagnostik", "Network and diagnostics"), "CloudStream · DNS over HTTPS", onClick = { panel = "dns" })
     if (panel.isEmpty()) return

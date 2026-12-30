@@ -60,6 +60,7 @@ jobs:
           SH
           bash "$RUNNER_TEMP/compact-build.sh" :app:testFullDebugUnitTest \
             --tests '*DeviceMemoryProfileTest' --tests '*CloudStreamUrlTest' --tests '*CloudBrowserTest' --tests '*CloudToolsTest' --tests '*TvUpdateTest' --tests '*ProviderRowsTest' --tests '*ProviderSourcesTest' --tests '*CloudCatalogTest' --tests '*PluginManagerRefreshTest.*DEX*' \
+            --tests '*CloudMixIndexTest' --tests '*CloudMetadataTest' --tests '*CatalogDiskCacheTest' --tests '*PluginSafeModeTest' --tests '*TvPerformanceTest' \
             --tests '*QrCodeGeneratorTest' --tests '*ServerDiscoveryPolicyTest' --tests '*FocusRingStyleTest'
       # Keep the two Kotlin compilations out of the same worker pool.
       - name: Build ARM packages
