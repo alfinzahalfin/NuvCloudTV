@@ -34,7 +34,7 @@ import kotlinx.coroutines.*
 
 private val muted = Color(0xFFA8B6CB)
 private val mint = Color(0xFF70E5C2)
-private val panel = Color(0xFF161D29)
+private val panel: Color @Composable get() = com.nuvio.tv.ui.theme.NuvioTheme.palette.surface
 
 internal data class ExtensionCard(
     val repo: PluginRepository,

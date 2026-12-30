@@ -60,7 +60,7 @@ internal fun TvControls(profile: Int, id: Boolean, prefs: SharedPreferences) {
     SettingsActionRow(t("Jaringan dan diagnostik", "Network and diagnostics"), "CloudStream · DNS over HTTPS", onClick = { panel = "dns" })
     if (panel.isEmpty()) return
     Dialog(onDismissRequest = { panel = "" }) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(.92f).background(Color(0xFF0E1726),
+        Column(Modifier.fillMaxWidth().fillMaxHeight(.92f).background(com.nuvio.tv.ui.theme.NuvioTheme.palette.modal,
             RoundedCornerShape(22.dp)).padding(18.dp)) {
             if (panel == "player") {
                 var menu by remember { mutableStateOf(player.getBoolean("okMenu", false)) }
@@ -99,18 +99,19 @@ internal fun TvControls(profile: Int, id: Boolean, prefs: SharedPreferences) {
 }
 
 @Composable
-private fun NetworkPanel(ctx: Context, id: Boolean) {
+internal fun NetworkPanel(ctx: Context, id: Boolean) {
     val prefs = remember { ctx.getSharedPreferences("catalog_dns", 0) }
     fun t(a: String, b: String) = if (id) a else b
     var selected by remember { mutableStateOf(prefs.getString("resolver", "System") ?: "System") }
     var address by remember { mutableStateOf(prefs.getString("custom", "").orEmpty()) }
     var fallback by remember { mutableStateOf(prefs.getBoolean("fallback", false)) }
     var result by remember { mutableStateOf("") }
-    var testing by remember { mutableStateOf(false) }
+    var testJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val testing = testJob != null
     val scope = rememberCoroutineScope()
     val stats = remember {
         val mem = ActivityManager.MemoryInfo()
-        ctx.getSystemService(ActivityManager::class.java).getMemoryInfo(mem)
+        ctx.getSystemService(ActivityManager::class.java)?.getMemoryInfo(mem)
         "${BuildConfig.VERSION_NAME}   ·   Android ${android.os.Build.VERSION.RELEASE}   ·   " +
             "${android.os.Build.SUPPORTED_ABIS.firstOrNull()}\nRAM ${mem.availMem/1048576} MiB   ·   Disk ${ctx.filesDir.usableSpace/1048576} MiB"
     }
@@ -119,6 +120,7 @@ private fun NetworkPanel(ctx: Context, id: Boolean) {
             result = t("Masukkan URL DoH HTTPS yang valid", "Enter a valid HTTPS DoH URL")
             return
         }
+        testJob?.cancel()
         selected = name
         prefs.edit().putString("resolver", name).apply {
             if (name == "Custom") putString("custom", address)
@@ -127,17 +129,21 @@ private fun NetworkPanel(ctx: Context, id: Boolean) {
         result = t("Berlaku untuk koneksi baru.", "Applies to new connections.")
     }
     Text(stats, color = Color(0xFFB9DFFF), fontSize = 14.sp)
-    if (result.isNotEmpty()) Text(result, color = Color.White, fontSize = 13.sp)
     LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item { Text(t("DNS ekstensi · $selected", "Extension DNS · $selected"), color = Color.White, fontSize = 18.sp) }
-        item { SettingsActionRow(t("Tes jaringan & DNS", "Network & DNS test"),
+        item { SettingsActionRow(if (testing) t("Menguji…", "Testing…") else t("Tes jaringan & DNS", "Network & DNS test"),
             t("Uji github.com dengan DNS sistem dan tiap layanan di bawah", "Lookup github.com on system and listed DNS services"),
-            enabled = !testing, onClick = {
-                testing = true
-                scope.launch {
+            onClick = test@{
+                if (testing) return@test
+                testJob = scope.launch {
                     try {
-                        val cm = ctx.getSystemService(ConnectivityManager::class.java)
-                        result = if (cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true)
+                        val online = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val cm = ctx.getSystemService(ConnectivityManager::class.java)
+                                cm?.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                            }.getOrNull()
+                        }
+                        result = if (online == true)
                             "Online" else t("Internet belum terverifikasi", "Internet unverified")
                         for (name in CatalogDns.options.filter { it != "Custom" || selected == it }) {
                             val start = SystemClock.elapsedRealtime()
@@ -146,9 +152,10 @@ private fun NetworkPanel(ctx: Context, id: Boolean) {
                             }
                             result += "\n$name   " + if (ok) "${SystemClock.elapsedRealtime() - start} ms" else "DNS !"
                         }
-                    } finally { testing = false }
+                    } finally { testJob = null }
                 }
             }) }
+        if (result.isNotEmpty()) item { Text(result, color = Color.White, fontSize = 13.sp) }
         items(CatalogDns.options.dropLast(1)) { name ->
             SettingsActionRow(name, if (name == "System") null else "DNS over HTTPS", if (name == selected) "✓" else null,
                 onClick = { apply(name) })

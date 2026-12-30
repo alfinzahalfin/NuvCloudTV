@@ -176,13 +176,20 @@ private fun MixDetails(model: CloudBrowserModel, prefs: SharedPreferences, match
                        back: () -> Unit, onPlay: (String) -> Unit) {
     fun score(match: Match) = prefs.getInt("score_${match.extension}", 65)
     var current by remember { mutableStateOf(matches.maxByOrNull { score(it) } ?: matches.first()) }
+    val initial = remember { current }
+    val context = LocalContext.current
     var picker by remember { mutableStateOf(false) }
     var manual by remember { mutableStateOf(false) }
     var unavailable by remember { mutableStateOf(emptySet<Match>()) }
     val auto = !manual && prefs.getBoolean("fallback", true)
     LaunchedEffect(unavailable, matches, auto, picker) {
         if (auto && current in unavailable && !picker) {
-            nextMixMovie(matches, unavailable, ::score)?.let { current = it }
+            nextMixMovie(matches, unavailable, ::score)?.let {
+                val name = it.api.name
+                android.widget.Toast.makeText(context, if (id) "Beralih ke $name" else "Switched to $name",
+                    android.widget.Toast.LENGTH_SHORT).show()
+                current = it
+            }
         }
     }
     key(current) {
@@ -192,7 +199,17 @@ private fun MixDetails(model: CloudBrowserModel, prefs: SharedPreferences, match
         var checked by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
         CloudDetails(detail.hit, detail.api, model.runner, id, back,
+            autoEpisodes = auto,
+            episodeBackup = if (matches.size < 2) null else { loaded, episode ->
+                episodeLinks(model, detail, matches.sortedByDescending { score(it) }, loaded, episode)
+            },
             sourcePicker = {
+                if (!manual && current != initial) {
+                    CloudButton(if (id) "Kembali ke ${initial.api.name}" else "Back to ${initial.api.name}") {
+                        manual = true
+                        current = initial
+                    }
+                }
                 if (matches.size > 1) {
                     CloudButton(if (id) "Sumber (${matches.size})" else "Sources (${matches.size})") { picker = true }
                     if (detail.hit.type == TvType.Movie && matches.any { it.api !== detail.api }) {
@@ -249,6 +266,34 @@ private suspend fun prepareBackup(model: CloudBrowserModel, detail: Match, ranke
             }
         }.orEmpty()
         if (streams.isNotEmpty()) return streams
+    }
+    return emptyList()
+}
+
+private suspend fun episodeLinks(model: CloudBrowserModel, detail: Match, ranked: List<Match>,
+    original: com.lagradost.cloudstream3.LoadResponse, key: EpisodeKey): List<SourceLink> {
+    val expected = detail.identity()
+    if (expected.local != null || expected.type !in listOf(TvType.TvSeries, TvType.Anime, TvType.AsianDrama, TvType.Cartoon))
+        return emptyList()
+    fun sameTitle(item: com.lagradost.cloudstream3.LoadResponse) =
+        item.year == expected.year && item.type == expected.type &&
+            item.name.trim().lowercase().replace(spaces, " ") == expected.name
+    if (!sameTitle(original)) return emptyList()
+    val candidates = ranked.filter { it.api !== detail.api && it.identity() == expected }
+    for (other in candidates.distinctBy { it.api }.take(2)) {
+        currentCoroutineContext().ensureActive()
+        if (model.loader.safeMode.value) break
+        val links = providerCall {
+            withTimeoutOrNull(16_000) {
+                val loaded = other.api.load(other.hit.url) ?: return@withTimeoutOrNull null
+                if (!sameTitle(loaded)) return@withTimeoutOrNull null
+                val part = partsOf(loaded).singleOrNull { it.exact == key } ?: return@withTimeoutOrNull null
+                model.runner.linksForSelection(other.api, part.data)
+                    .filter { it.url.startsWith("https://", true) || it.url.startsWith("http://", true) }
+                    .distinctBy { it.url }.take(12).map { SourceLink(other.api.name, it) }
+            }
+        }.orEmpty()
+        if (links.isNotEmpty()) return links
     }
     return emptyList()
 }

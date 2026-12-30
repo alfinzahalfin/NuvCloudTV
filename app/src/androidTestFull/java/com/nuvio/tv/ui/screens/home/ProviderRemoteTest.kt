@@ -19,6 +19,25 @@ class ProviderRemoteTest {
         compose.waitForIdle()
     }
 
+    @Test fun testAndChangeDnsWithoutLosingFocus() {
+        val context = device.targetContext
+        compose.setContent {
+            com.nuvio.tv.ui.theme.NuvioTheme {
+                androidx.compose.foundation.layout.Column {
+                    com.nuvio.tv.ui.screens.settings.NetworkPanel(context, false)
+                }
+            }
+        }
+        val button = compose.onNodeWithText("Network & DNS test")
+        button.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        compose.onNode(hasText("Testing…") or hasText("Network & DNS test")).assertIsFocused()
+        compose.onNodeWithText("Google").performScrollTo().performClick()
+        compose.onNodeWithText("Extension DNS · Google").assertExists()
+        compose.onNodeWithText("System").performScrollTo().performClick()
+        compose.onNodeWithText("Extension DNS · System").assertExists()
+    }
+
     @Test fun moveAcrossRepositoriesAtRowFive() {
         val prefs = device.targetContext.getSharedPreferences("testProviderDrawer", 0)
         prefs.edit().clear().putString("repoFilter", "A").commit()

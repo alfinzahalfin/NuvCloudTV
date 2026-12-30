@@ -1721,18 +1721,11 @@ private fun CloudNavigation(
                 ) {
                     ordered.forEach { item ->
                         val active = item.route == selectedDrawerRoute
-                        val icon = when (item.route) {
-                            Screen.Search.route -> if (simpleTabs) null else Icons.Default.Search
-                            Screen.Settings.route -> Icons.Default.Settings
-                            else -> null
-                        }
-                        val slot = if (icon == null) Modifier.weight(1f, fill = false) else Modifier.width(48.dp)
                         CloudTab(
                             label = item.label,
                             active = active,
                             barFocused = inBar,
-                            icon = icon,
-                            modifier = slot.focusRequester(tabs.getValue(item.route))
+                            modifier = Modifier.weight(1f, fill = false).focusRequester(tabs.getValue(item.route))
                                 .onGloballyPositioned { coords ->
                                     tabBounds[item.route] = coords.positionInParent().x to coords.size.width.toFloat()
                                 }
@@ -1743,7 +1736,7 @@ private fun CloudNavigation(
                         }
                     }
                 }
-                if (!simpleTabs) CloudStatus(Modifier.align(Alignment.CenterStart))
+                CloudStatus(Modifier.align(Alignment.CenterStart))
                 var avatarFocused by remember { mutableStateOf(false) }
                 val profileTitle = activeProfileName.ifBlank { "TV" }
                 Box(Modifier.align(Alignment.CenterEnd).size(34.dp).clip(RoundedCornerShape(50))
@@ -1796,8 +1789,10 @@ private fun CloudStatus(modifier: Modifier) {
     LaunchedEffect(context) {
         while (true) {
             time = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date())
-            online = network?.getNetworkCapabilities(network.activeNetwork)
-                ?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+            online = runCatching {
+                network?.getNetworkCapabilities(network.activeNetwork)
+                    ?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+            }.getOrDefault(false)
             delay(15000)
         }
     }
@@ -1813,7 +1808,6 @@ private fun CloudTab(
     active: Boolean,
     barFocused: Boolean,
     modifier: Modifier,
-    icon: ImageVector? = null,
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -1831,17 +1825,11 @@ private fun CloudTab(
             .onFocusChanged { focused = it.isFocused }
             .semantics { selected = active }
             .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = if (icon == null) 17.dp else 6.dp),
+            .padding(horizontal = 13.dp),
         contentAlignment = Alignment.Center
     ) {
-        if (icon != null) {
-            Icon(icon, contentDescription = label, modifier = Modifier.size(18.dp), tint = ink)
-        } else {
-            Text(
-                label, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold, color = ink
-            )
-        }
+        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold, color = ink)
     }
 }
 

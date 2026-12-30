@@ -9,7 +9,7 @@ private fun kind(key: String): String? = when {
     key.startsWith("done:resume:") || key in setOf("fallback", "rotate") -> "flag"
     key in setOf("home", "source", "priority", "repoFilter") || key.startsWith("type:") || key.startsWith("order:") -> "text"
     key == "homeIndex" || key.startsWith("api_") -> "index"
-    key in setOf("muted","pins") || key.startsWith("titles:") || key.startsWith("hidden:") -> "set"
+    key in setOf("muted","pins") || key.startsWith("family:") || key.startsWith("titles:") || key.startsWith("hidden:") -> "set"
     key.startsWith("label:resume:") -> "text"
     key.startsWith("resume:") -> "mark"
     else -> null
@@ -27,6 +27,7 @@ internal fun exportProfile(prefs: SharedPreferences): ByteArray {
 }
 
 internal fun restoreProfile(prefs: SharedPreferences, json: String, validateOnly: Boolean = false) {
+    require(json.toByteArray().size <= catalogLimit)
     val root = JSONObject(json)
     require(root.getString("format") == "NuvCloudTV/catalog/1")
     val data = root.getJSONObject("data")
@@ -47,7 +48,7 @@ internal fun restoreProfile(prefs: SharedPreferences, json: String, validateOnly
                     (array.get(it) as String).also { item -> require(item.length <= 1024) }
                 }.toSet())
             }
-            else -> error("Unknown field")
+            else -> continue
         }
     }
     if (!validateOnly) check(editor.commit())

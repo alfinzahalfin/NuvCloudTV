@@ -7,6 +7,12 @@ on:
       - 'app/**'
       - 'scripts/configure_tv_login.py'
       - '.github/workflows/nuvcloud-compact.yml'
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - '.github/workflows/nuvcloud-compact.yml'
   workflow_dispatch:
 
 permissions:
@@ -17,6 +23,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  playstore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CI_USE_DEBUG_SIGNING: 'true'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - run: |
+          touch local.properties local.dev.properties
+          python3 native/usenet/scripts/fetch_prebuilts.py
+          ./gradlew --max-workers=2 :app:compilePlaystoreDebugKotlin :app:lintPlaystoreDebug
+
   compact:
     strategy:
       fail-fast: false
@@ -61,7 +84,7 @@ jobs:
           bash "$RUNNER_TEMP/compact-build.sh" :app:testFullDebugUnitTest \
             --tests '*DeviceMemoryProfileTest' --tests '*CloudStreamUrlTest' --tests '*CloudBrowserTest' --tests '*CloudToolsTest' --tests '*TvUpdateTest' --tests '*ProviderRowsTest' --tests '*ProviderSourcesTest' --tests '*CloudCatalogTest' --tests '*PluginManagerRefreshTest.*DEX*' \
             --tests '*CloudMixIndexTest' --tests '*CloudMetadataTest' --tests '*CatalogDiskCacheTest' --tests '*PluginSafeModeTest' --tests '*TvPerformanceTest' \
-            --tests '*QrCodeGeneratorTest' --tests '*ServerDiscoveryPolicyTest' --tests '*FocusRingStyleTest'
+            --tests '*TvArchiveTest' --tests '*CatalogDnsTest' --tests '*ProviderChecksTest' --tests '*QrCodeGeneratorTest' --tests '*ServerDiscoveryPolicyTest' --tests '*FocusRingStyleTest'
       # Keep the two Kotlin compilations out of the same worker pool.
       - name: Build ARM packages
         run: bash "$RUNNER_TEMP/compact-build.sh" :app:assembleFullRelease
@@ -79,6 +102,7 @@ jobs:
                   print("::error::" + line[:600].replace("%", "%25"))
           PY
       - name: Sign and verify both TV packages
+        if: github.event_name != 'pull_request'
         env:
           SIGNING_STORE: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
           SIGNING_ALIAS: ${{ secrets.NUVIO_RELEASE_KEY_ALIAS }}
@@ -121,6 +145,7 @@ jobs:
           du -h NuvCloudTV-*.apk | tee -a "$GITHUB_STEP_SUMMARY"
           echo "::notice::Verified ARM APKs, com.nuvcloud.tv. $(du -h NuvCloudTV-*.apk | xargs)"
       - uses: actions/upload-artifact@v7
+        if: github.event_name != 'pull_request'
         with:
           name: ${{ matrix.artifact }}
           path: app/build/outputs/apk/full/release/NuvCloudTV-*.apk

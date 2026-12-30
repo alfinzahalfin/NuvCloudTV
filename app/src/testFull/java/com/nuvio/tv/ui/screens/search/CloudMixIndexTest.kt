@@ -9,6 +9,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CloudMixIndexTest {
+    @Test fun exactEpisodeRequiresSeasonNumberAndMatchingTrack() {
+        assertNull(episodeKey(null, 1, ""))
+        assertNull(episodeKey(1, null, ""))
+        assertNull(episodeKey(0, 1, ""))
+        assertNotEquals(episodeKey(1, 2, "Dubbed"), episodeKey(1, 2, "Subbed"))
+        assertNotEquals(episodeKey(1, 2, ""), episodeKey(2, 2, ""))
+    }
+
     private fun entry(label: String, date: Int?, key: String, provider: MainAPI = mockk()): Match {
         val hit = mockk<MovieSearchResponse>(relaxed = true) {
             every { name } returns label

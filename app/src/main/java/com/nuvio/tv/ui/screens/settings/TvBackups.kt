@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.settings
 
 import android.content.ContentValues
+import com.nuvio.tv.core.runtime.TvPerformance
 import android.content.Context
 import android.os.Build
 import android.provider.MediaStore
@@ -58,30 +59,32 @@ internal class TvArchive(private val context: Context, profile: Int) {
     private fun store(key: String) = if (key in playerKeys) player else tv
     fun create(includeHistory: Boolean): String {
         val settings = JSONObject()
-        for (k in ranges.keys + listOf("featured","navigation","saver","barColor","okMenu","theme","confirmLeave")) store(k).all[k]?.let { settings.put(k,it) }
+        for (k in ranges.keys + listOf(TvPerformance.KEY,"featured","navigation","saver","barColor","okMenu","theme","confirmLeave")) store(k).all[k]?.let { settings.put(k,it) }
         val root = JSONObject().put("format","NuvCloudTV/2").put("settings",settings)
             .put("time", System.currentTimeMillis())
         if (includeHistory) root.put("catalog", JSONObject(String(exportProfile(catalog), Charsets.UTF_8)))
         return root.toString().also { require(it.toByteArray().size <= limit) }
     }
     fun accept(raw: String, apply: Boolean): String {
+        require(raw.toByteArray().size <= limit)
         val root = JSONObject(raw)
         require(root.getString("format") == "NuvCloudTV/2")
         val time = root.getLong("time")
         require(time > 0)
         val data = root.getJSONObject("settings")
-        val content = root.optJSONObject("catalog")
+        val content = if (root.has("catalog")) root.getJSONObject("catalog") else null
         val a = tv.edit()
         val b = player.edit()
         for (k in data.keys()) {
             val edit = if (k in playerKeys) b else a
             val value = data.get(k)
             when (k) {
+                TvPerformance.KEY -> edit.putString(k, (value as String).also { mode -> require(TvPerformance.Mode.entries.any { it.name == mode }) })
                 "theme" -> edit.putString(k, (value as String).also { require(it in themes) })
                 "barColor" -> edit.putString(k, (value as String).also { require(it in listOf("Auto","Ice","Red","White")) })
                 "navigation" -> edit.putString(k, (value as String).also { require(it == "Tabs" || it == "Glass") })
                 "featured", "okMenu", "saver", "confirmLeave" -> edit.putBoolean(k, value as Boolean)
-                else -> edit.putInt(k, (value as Int).also { require(it in ranges.getValue(k)) })
+                in ranges.keys -> edit.putInt(k, (value as Int).also { require(it in ranges.getValue(k)) })
             }
         }
         if (content != null) restoreProfile(catalog, content.toString(), validateOnly = !apply)
@@ -204,7 +207,7 @@ internal fun TvBackups(profile: Int, id: Boolean, close: () -> Unit, restored: (
         }
     }
     Dialog(onDismissRequest = close) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(.92f).background(Color(0xFF101C2C), RoundedCornerShape(22.dp))
+        Column(Modifier.fillMaxWidth().fillMaxHeight(.92f).background(com.nuvio.tv.ui.theme.NuvioTheme.palette.modal, RoundedCornerShape(22.dp))
             .padding(18.dp)) {
             Text(t("Cadangan TV", "TV backups"), color = Color.White, fontSize = 20.sp)
             if (notice.isNotEmpty() || busy) Text(if (busy) "…" else notice, color = Color(0xFF97DBF9))

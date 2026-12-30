@@ -2,8 +2,16 @@
   <img src="assets/brand/nuvcloudtv.png" alt="NuvCloudTV" width="320" />
   <h1>NuvCloudTV</h1>
   <p>Jelajahi beberapa katalog CloudStream dari satu beranda Android TV.</p>
-  <p><a href="https://github.com/alfinzahalfin/NuvCloudTV/releases/latest"><strong>Unduh APK terbaru</strong></a> · <a href="https://github.com/alfinzahalfin/NuvCloudTV/tree/v2.0.2">Kode sumber 2.0.2</a> · <a href="#pilih-apk">Pilih APK</a></p>
+  <p><a href="https://github.com/alfinzahalfin/NuvCloudTV/releases/latest"><strong>Unduh APK terbaru</strong></a> · <a href="https://github.com/alfinzahalfin/NuvCloudTV/tree/v2.1.0">Kode sumber 2.1.0</a> · <a href="#pilih-apk">Pilih APK</a></p>
 </div>
+
+## Yang baru di 2.1.0
+
+Pilih provider di samping kategori, tepat di bawah judul. **Cari** dan **Pengaturan** tetap berupa teks. Titik berwarna menunjukkan hasil pemeriksaan terakhir. Buka daftar provider untuk melihat waktu respons atau tes pencarian dengan kata “home”.
+
+**Mix progresif** menampilkan hasil yang sudah siap sambil menunggu sumber lain. Untuk serial dan anime, cadangan memerlukan judul, tahun, jenis, musim, nomor episode dan jalur audio yang sesuai. Jika data tidak lengkap, pilih sumber secara manual.
+
+**Mode performa** menawarkan Auto, Ultra Lite, Balanced dan Quality. Snapshot katalog mempercepat tampilan saat membuka kembali beranda. Safe Mode menonaktifkan ekstensi saat pemulihan. Cadangan TV menyimpan mode performa dan menyertakan daftar Keluarga bila katalog disertakan.
 
 ## Satu beranda untuk provider favorit
 
@@ -35,12 +43,12 @@ Simpan hingga lima cadangan per profil di TV. Untuk memindahkan cadangan ke HP, 
 
 ## Pilih APK
 
-Sudah memakai 2.0.1 dari sebelum revisi tampilan? Periksa pembaruan di TV untuk memasang 2.0.2 tanpa menghapus aplikasi. Pilih Spotlight, Tabs, dan Featured carousels di **Pengaturan → Tampilan → NuvCloudTV → Pemutar dan beranda**.
+Sudah memakai versi sebelumnya? Periksa pembaruan di TV untuk memasang 2.1.0 tanpa menghapus aplikasi. Pilih Spotlight, Tabs, dan Featured carousels di **Pengaturan → Tampilan → NuvCloudTV → Pemutar dan beranda**.
 
 | Sistem Android TV | Small | Compact |
 | --- | --- | --- |
-| ARM 64-bit | [Unduh Small](https://github.com/alfinzahalfin/NuvCloudTV/releases/download/v2.0.2/NuvCloudTV-arm64-v8a-small.apk) | [Unduh Compact](https://github.com/alfinzahalfin/NuvCloudTV/releases/download/v2.0.2/NuvCloudTV-arm64-v8a-compact.apk) |
-| ARM 32-bit | [Unduh Small](https://github.com/alfinzahalfin/NuvCloudTV/releases/download/v2.0.2/NuvCloudTV-armeabi-v7a-small.apk) | [Unduh Compact](https://github.com/alfinzahalfin/NuvCloudTV/releases/download/v2.0.2/NuvCloudTV-armeabi-v7a-compact.apk) |
+| ARM 64-bit | [Unduh Small](https://github.com/alfinzahalfin/NuvCloudTV/releases/download/v2.1.0/NuvCloudTV-arm64-v8a-small.apk) | [Unduh Compact](https://github.com/alfinzahalfin/NuvCloudTV/releases/download/v2.1.0/NuvCloudTV-arm64-v8a-compact.apk) |
+| ARM 32-bit | [Unduh Small](https://github.com/alfinzahalfin/NuvCloudTV/releases/download/v2.1.0/NuvCloudTV-armeabi-v7a-small.apk) | [Unduh Compact](https://github.com/alfinzahalfin/NuvCloudTV/releases/download/v2.1.0/NuvCloudTV-armeabi-v7a-compact.apk) |
 
 Pilih **Small** untuk menghemat ruang atau **Compact** jika Anda menggunakan sinkronisasi subtitle berbasis suara. NuvCloudTV memakai ID `com.nuvcloud.tv` sehingga bisa dipasang berdampingan dengan Nuvio TV.
 

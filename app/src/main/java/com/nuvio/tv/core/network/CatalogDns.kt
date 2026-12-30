@@ -2,6 +2,7 @@ package com.nuvio.tv.core.network
 
 import android.content.Context
 import android.content.SharedPreferences
+import kotlinx.coroutines.launch
 import okhttp3.Dns
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -21,13 +22,24 @@ object CatalogDns : Dns {
         "Quad9" to ("https://dns.quad9.net/dns-query" to "9.9.9.9")
     )
     @Volatile private var prefs: SharedPreferences? = null
-    private val resolvers = mutableMapOf<String, Dns>()
+    @Volatile private var resolvers = java.util.concurrent.ConcurrentHashMap<String, Dns>()
+    private val cleanup = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO)
     private val bootstrap by lazy {
         OkHttpClient.Builder().dns(Dns.SYSTEM).callTimeout(6, TimeUnit.SECONDS)
             .followRedirects(false).followSslRedirects(false).build()
     }
     fun initialize(context: Context) { prefs = context.getSharedPreferences("catalog_dns", 0) }
-    @Synchronized fun reset() { resolvers.clear(); bootstrap.connectionPool.evictAll() }
+    fun reset() {
+        // In-flight lookups can finish against their old cache without blocking the UI.
+        resolvers = java.util.concurrent.ConcurrentHashMap()
+        cleanup.launch {
+            try { bootstrap.connectionPool.evictAll() }
+            catch (e: Exception) { android.util.Log.w("CatalogDns", "Pool cleanup failed", e) }
+        }
+    }
+
+    internal fun hostKey(host: String) = "host:${host.lowercase()}"
+    internal fun alternate(primary: String) = if (primary == "Cloudflare") "Google" else "Cloudflare"
 
     fun validAddress(address: String): Boolean {
         val url = address.toHttpUrlOrNull() ?: return false
@@ -40,11 +52,12 @@ object CatalogDns : Dns {
             listOf(".local", ".localhost", ".lan", ".internal", ".home", ".arpa").any { name.endsWith(it) }
     }
 
-    @Synchronized private fun resolver(option: String): Dns {
+    private fun resolver(option: String): Dns {
+        val cache = resolvers
         val service = services[option]
         val address = service?.first ?: prefs?.getString("custom", "").orEmpty()
         if (!validAddress(address)) throw UnknownHostException("Invalid DoH endpoint")
-        return resolvers.getOrPut(address) {
+        return cache.getOrPut(address) {
             val builder = DnsOverHttps.Builder().client(bootstrap).url(address.toHttpUrl()).post(true)
             if (service != null) builder.bootstrapDnsHosts(InetAddress.getByName(service.second))
             IPv4FirstDns(builder.build())
@@ -56,13 +69,13 @@ object CatalogDns : Dns {
 
     override fun lookup(hostname: String): List<InetAddress> {
         val settings = prefs ?: return Dns.SYSTEM.lookup(hostname)
-        val primary = settings.getString("host:${hostname.lowercase()}", null)
+        val primary = settings.getString(hostKey(hostname), null)
             ?: settings.getString("resolver", "System") ?: "System"
         return try {
             resolve(primary, hostname)
         } catch (failure: UnknownHostException) {
             if (!settings.getBoolean("fallback", false) || local(hostname)) throw failure
-            resolve(if (primary == "Cloudflare") "Google" else "Cloudflare", hostname)
+            resolve(alternate(primary), hostname)
         }
     }
 }

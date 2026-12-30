@@ -239,17 +239,22 @@ class ExternalExtensionLoader @Inject constructor(
                     return@withContext null
                 }
 
-                val bytes = response.body?.bytes() ?: return@withContext null
-                if (bytes.size > MAX_DEX_SIZE) {
-                    Log.w(TAG, "Extension $scraperId too large: ${bytes.size} bytes")
-                    return@withContext null
-                }
-
-                val partialFile = File(extensionsDir, "${safeFileName(scraperId)}.cs3.part")
-                partialFile.writeBytes(bytes)
-
-                // Validate the archive before replacing a working installation.
+                val body = response.body ?: return@withContext null
+                val partialFile = File.createTempFile("download-", ".cs3.part", extensionsDir)
                 try {
+                    body.byteStream().use { input ->
+                        partialFile.outputStream().use { output ->
+                            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                            var total = 0L
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= MAX_DEX_SIZE) { "Extension too large" }
+                                output.write(buffer, 0, count)
+                            }
+                        }
+                    }
                     java.util.zip.ZipFile(partialFile).use { zip ->
                         check(zip.getEntry("classes.dex") != null) { "Missing classes.dex" }
                     }
@@ -267,7 +272,7 @@ class ExternalExtensionLoader @Inject constructor(
                     Log.d(TAG, "Set DEX file read-only for API ${Build.VERSION.SDK_INT}")
                 }
 
-                Log.d(TAG, "Downloaded extension $scraperId: ${bytes.size} bytes -> ${targetFile.absolutePath}")
+                Log.d(TAG, "Downloaded extension $scraperId: ${targetFile.length()} bytes -> ${targetFile.absolutePath}")
                 targetFile
             }
         } catch (e: Exception) {
@@ -306,9 +311,7 @@ class ExternalExtensionLoader @Inject constructor(
             // Check for critical class shadowing
             try {
                 @Suppress("DEPRECATION")
-                val inspectDex = dalvik.system.DexFile(dexFile)
-                val allEntries = inspectDex.entries().toList()
-                inspectDex.close()
+                val allEntries = dalvik.system.DexFile(dexFile).use { it.entries().toList() }
                 val criticalShadows = allEntries.filter { className ->
                     className == "com.lagradost.cloudstream3.MainActivityKt" ||
                     className == "com.lagradost.cloudstream3.MainAPIKt" ||
@@ -363,41 +366,10 @@ class ExternalExtensionLoader @Inject constructor(
                 val fallbackExtractors = mutableListOf<ExtractorApi>()
                 try {
                     @Suppress("DEPRECATION")
-                    val inspectDex = dalvik.system.DexFile(dexFile)
-                    val allClasses = inspectDex.entries().toList()
-                    inspectDex.close()
+                    val allClasses = dalvik.system.DexFile(dexFile).use { it.entries().toList() }
 
-                    val candidates = allClasses.filter { className ->
-                        !className.contains('$') &&
-                        !className.contains("Plugin") &&
-                        !className.contains("Fragment") &&
-                        className.startsWith("com.")
-                    }
-
-                    for (className in candidates) {
-                        try {
-                            val clazz = classLoader.loadClass(className)
-                            if (apis.isEmpty()
-                                && MainAPI::class.java.isAssignableFrom(clazz)
-                                && !java.lang.reflect.Modifier.isAbstract(clazz.modifiers)
-                                && !clazz.isInterface) {
-                                val instance = clazz.getDeclaredConstructor().newInstance() as MainAPI
-                                fallbackApis.add(instance)
-                                Log.d(TAG, "Fallback found MainAPI: ${instance.name} ($className)")
-                            } else if (ExtractorApi::class.java.isAssignableFrom(clazz)
-                                && !java.lang.reflect.Modifier.isAbstract(clazz.modifiers)) {
-                                val instance = clazz.getDeclaredConstructor().newInstance() as ExtractorApi
-                                fallbackExtractors.add(instance)
-                                Log.d(TAG, "Fallback found ExtractorApi: ${instance.name} (${instance.mainUrl})")
-                            }
-                        } catch (e: Error) {
-                            val missing = extractMissingClassName(e)
-                            if (missing != null) {
-                                Log.w(TAG, "Fallback skip $className: MISSING $missing")
-                            }
-                        } catch (_: Exception) {
-                            // Skip classes that can't be instantiated
-                        }
+                    scanProviders(classLoader, allClasses, apis.isEmpty(), fallbackApis, fallbackExtractors) {
+                        Log.d(TAG, it)
                     }
                 } catch (e: Exception) {
                     Log.w(TAG, "Fallback DEX scan failed: ${e.message}")
@@ -477,9 +449,7 @@ class ExternalExtensionLoader @Inject constructor(
             val allClasses: List<String>
             try {
                 @Suppress("DEPRECATION")
-                val inspectDex = dalvik.system.DexFile(dexFile)
-                allClasses = inspectDex.entries().toList()
-                inspectDex.close()
+                allClasses = dalvik.system.DexFile(dexFile).use { it.entries().toList() }
             } catch (e: Exception) {
                 diagnostics.addStep("DEX inspection failed: ${e.message?.take(100)}")
                 return emptyList()
@@ -521,43 +491,8 @@ class ExternalExtensionLoader @Inject constructor(
                 diagnostics.addStep("Fallback: scanning DEX for MainAPI + ExtractorApi subclasses...")
                 val fallbackApis = mutableListOf<MainAPI>()
                 val fallbackExtractors = mutableListOf<ExtractorApi>()
-                val candidates = allClasses.filter { className ->
-                    !className.contains('$') &&
-                    !className.contains("Plugin") &&
-                    !className.contains("Fragment") &&
-                    className.startsWith("com.")
-                }
-
-                for (className in candidates) {
-                    try {
-                        val clazz = classLoader.loadClass(className)
-                        if (apis.isEmpty()
-                            && MainAPI::class.java.isAssignableFrom(clazz)
-                            && !java.lang.reflect.Modifier.isAbstract(clazz.modifiers)
-                            && !clazz.isInterface) {
-                            val instance = clazz.getDeclaredConstructor().newInstance() as MainAPI
-                            fallbackApis.add(instance)
-                            diagnostics.addStep("Found API: ${instance.name} (${clazz.simpleName})")
-                        } else if (ExtractorApi::class.java.isAssignableFrom(clazz)
-                            && !java.lang.reflect.Modifier.isAbstract(clazz.modifiers)) {
-                            val instance = clazz.getDeclaredConstructor().newInstance() as ExtractorApi
-                            fallbackExtractors.add(instance)
-                            diagnostics.addStep("Found Extractor: ${instance.name} (${instance.mainUrl})")
-                        }
-                    } catch (e: Error) {
-                        val missing = extractMissingClassName(e)
-                        if (missing != null) {
-                            diagnostics.addStep("${className.substringAfterLast('.')}: MISSING $missing")
-                        }
-                    } catch (e: Exception) {
-                        val cause = e.cause ?: e
-                        if (cause is Error) {
-                            val missing = extractMissingClassName(cause as Error)
-                            if (missing != null) {
-                                diagnostics.addStep("${className.substringAfterLast('.')}: MISSING $missing")
-                            }
-                        }
-                    }
+                scanProviders(classLoader, allClasses, apis.isEmpty(), fallbackApis, fallbackExtractors) {
+                    diagnostics.addStep(it)
                 }
 
                 if (fallbackApis.isNotEmpty()) {
@@ -644,9 +579,7 @@ class ExternalExtensionLoader @Inject constructor(
                 }
 
                 @Suppress("DEPRECATION")
-                val inspectDex = dalvik.system.DexFile(dexFile)
-                val allClasses = inspectDex.entries().toList()
-                inspectDex.close()
+                val allClasses = dalvik.system.DexFile(dexFile).use { it.entries().toList() }
 
                 for (className in allClasses) {
                     if (className.contains('$')) continue
@@ -733,6 +666,51 @@ class ExternalExtensionLoader @Inject constructor(
         val msg = e.message ?: return null
         val match = Regex("""(?:L?)([\w/.]+)(?:;)?""").find(msg)
         return match?.groupValues?.get(1)?.replace('/', '.')
+    }
+
+    private fun scanProviders(
+        classLoader: DexClassLoader, allClasses: List<String>, includeApis: Boolean,
+        fallbackApis: MutableList<MainAPI>, fallbackExtractors: MutableList<ExtractorApi>,
+        report: (String) -> Unit
+    ) {
+        val candidates = allClasses.filter { className ->
+            !className.contains('$') &&
+            !className.contains("Plugin") &&
+            !className.contains("Fragment") &&
+            className.startsWith("com.")
+        }
+
+        for (className in candidates) {
+            try {
+                val clazz = classLoader.loadClass(className)
+                if (includeApis
+                    && MainAPI::class.java.isAssignableFrom(clazz)
+                    && !java.lang.reflect.Modifier.isAbstract(clazz.modifiers)
+                    && !clazz.isInterface) {
+                    val instance = clazz.getDeclaredConstructor().newInstance() as MainAPI
+                    fallbackApis.add(instance)
+                    report("Found API: ${instance.name} (${clazz.simpleName})")
+                } else if (ExtractorApi::class.java.isAssignableFrom(clazz)
+                    && !java.lang.reflect.Modifier.isAbstract(clazz.modifiers)) {
+                    val instance = clazz.getDeclaredConstructor().newInstance() as ExtractorApi
+                    fallbackExtractors.add(instance)
+                    report("Found Extractor: ${instance.name} (${instance.mainUrl})")
+                }
+            } catch (e: Error) {
+                val missing = extractMissingClassName(e)
+                if (missing != null) {
+                    report("${className.substringAfterLast('.')}: MISSING $missing")
+                }
+            } catch (e: Exception) {
+                val cause = e.cause ?: e
+                if (cause is Error) {
+                    val missing = extractMissingClassName(cause)
+                    if (missing != null) {
+                        report("${className.substringAfterLast('.')}: MISSING $missing")
+                    }
+                }
+            }
+        }
     }
 
     private fun findAndLoadPlugin(classLoader: DexClassLoader, cs3File: File): Plugin? {

@@ -95,13 +95,19 @@ internal fun SearchResponse.releaseYear(): Int? = when (this) {
 }
 internal fun SearchResponse.progressPrefix() = cloudTitleKey(name, type?.name, releaseYear(), url) + ":"
 
-private data class Part(val data: String, val label: String, val season: Int? = null, val number: Int? = null)
+internal data class EpisodeKey(val season: Int, val number: Int, val track: String)
+internal data class Part(val data: String, val label: String, val season: Int? = null, val number: Int? = null,
+    val exact: EpisodeKey? = null)
+internal data class SourceLink(val provider: String, val result: LocalScraperResult)
 
-private fun partsOf(response: LoadResponse): List<Part> {
+internal fun episodeKey(season: Int?, number: Int?, track: String): EpisodeKey? =
+    if (season != null && season > 0 && number != null && number > 0) EpisodeKey(season, number, track) else null
+
+internal fun partsOf(response: LoadResponse): List<Part> {
     fun episode(e: Episode, index: Int, track: String = ""): Part {
         val label = listOfNotNull(track.takeIf { it.isNotEmpty() }, e.season?.let { "S$it" },
             "E${e.episode ?: index + 1}", e.name).joinToString("  ")
-        return Part(e.data, label, e.season, e.episode ?: index + 1)
+        return Part(e.data, label, e.season, e.episode ?: index + 1, episodeKey(e.season, e.episode, track))
     }
     return when (response) {
         is MovieLoadResponse -> listOf(Part(response.dataUrl, response.name))
@@ -273,19 +279,20 @@ internal fun CloudProviderPanel(
 @Composable
 internal fun CloudButton(text: String, modifier: Modifier = Modifier, active: Boolean = false, click: () -> Unit) {
     var focus by remember { mutableStateOf(false) }
+    val palette = com.nuvio.tv.ui.theme.NuvioTheme.palette
     Box(modifier.clip(RoundedCornerShape(18.dp))
-        .background(if (focus) Color.White else if (active) Color(0xFF215879) else Color(0xFF262B35))
+        .background(if (focus) Color.White else if (active) palette.secondary else palette.surfaceVariant)
         .onFocusChanged { focus = it.isFocused }.clickable(onClick = click)
         .padding(horizontal = 14.dp, vertical = 9.dp)) {
         Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, color = if (focus) Color.Black else Color.White)
+            overflow = TextOverflow.Ellipsis, color = if (focus) Color.Black else if (active) palette.onSecondary else Color.White)
     }
 }
 
 @Composable
 internal fun CloudList(title: String, close: () -> Unit, options: List<String>, start: Int = 0, hint: String? = null, pick: (Int) -> Unit) {
     Dialog(onDismissRequest = close) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFF121823)).padding(22.dp),
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(com.nuvio.tv.ui.theme.NuvioTheme.palette.modal).padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, color = Color.White, fontSize = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             var filter by remember { mutableStateOf("") }
@@ -317,6 +324,8 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
     actions: (@Composable () -> Unit)? = null, related: ((SearchResponse) -> Unit)? = null,
     sourcePicker: (@Composable () -> Unit)? = null,
     onMovieUnavailable: (() -> Unit)? = null,
+    episodeBackup: (suspend (LoadResponse, EpisodeKey) -> List<SourceLink>)? = null,
+    autoEpisodes: Boolean = false,
     extraMovieStreams: List<com.nuvio.tv.domain.model.Stream> = emptyList(),
     onPlay: (String) -> Unit) {
     val model = hiltViewModel<CloudBrowserModel>()
@@ -335,7 +344,10 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
     var descending by remember(hit) { mutableStateOf(false) }
     var parts by remember(hit) { mutableStateOf<List<Part>?>(null) }
     var part by remember(hit) { mutableStateOf<Part?>(null) }
-    var links by remember(hit, part) { mutableStateOf<List<LocalScraperResult>?>(null) }
+    var links by remember(hit, part) { mutableStateOf<List<SourceLink>?>(null) }
+    var requestBackup by remember(hit, part) { mutableStateOf(false) }
+    var checking by remember(hit, part) { mutableStateOf(false) }
+    val context = LocalContext.current
     val settings by model.metadata.settings.collectAsState()
     var enrichment by remember(profile, hit, info, settings) { mutableStateOf<com.nuvio.tv.core.tmdb.TmdbEnrichment?>(null) }
     LaunchedEffect(profile, hit, info, settings) {
@@ -364,7 +376,30 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
     LaunchedEffect(hit, part, retry) {
         val episode = part ?: return@LaunchedEffect
         links = null
-        links = providerCall { runner.linksForSelection(api, episode.data) }.orEmpty()
+        requestBackup = false
+        links = providerCall { runner.linksForSelection(api, episode.data).map { SourceLink(api.name, it) } }.orEmpty()
+        requestBackup = autoEpisodes && links.isNullOrEmpty()
+    }
+    val exact = part?.exact?.takeIf { key -> parts.orEmpty().count { it.exact == key } == 1 }
+    LaunchedEffect(hit, part, requestBackup, retry) {
+        val loaded = info ?: return@LaunchedEffect
+        val resolve = episodeBackup ?: return@LaunchedEffect
+        if (!requestBackup || exact == null) return@LaunchedEffect
+        checking = true
+        try {
+            val extra = resolve(loaded, exact)
+            if (extra.isNotEmpty()) {
+                if (links.isNullOrEmpty()) {
+                    val name = extra.first().provider
+                    android.widget.Toast.makeText(context, if (id) "Beralih ke $name" else "Switched to $name",
+                        android.widget.Toast.LENGTH_SHORT).show()
+                }
+                links = (links.orEmpty() + extra).distinctBy { it.result.url }
+            }
+        } finally {
+            checking = false
+            requestBackup = false
+        }
     }
     val movieUnavailable = hit.type == TvType.Movie && (info == null || info is MovieLoadResponse) &&
         (parts?.isEmpty() == true || (parts?.size == 1 && part != null && links?.isEmpty() == true))
@@ -387,7 +422,7 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
         item.label + (prefs.cloudMark(key)?.let { "   ▶ ${it.percent}%" }
             ?: if (prefs.getBoolean("done:$key", false)) "    ✓" else "")
     } else links?.map {
-        listOfNotNull(it.title, it.quality).joinToString("  ·  ")
+        listOfNotNull(it.result.title, it.result.quality, it.provider.takeIf { name -> name != api.name }).joinToString("  ·  ")
     }
     val message = if (titles == null) {
         if (id) "Memuat…" else "Loading…"
@@ -413,6 +448,11 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
                     }
                     CloudButton("▶  $primary", active = true) { play() }
                 } else if (titles != null) CloudButton(if (id) "Coba lagi" else "Retry") { retry++ }
+                if (exact != null && episodeBackup != null && links != null && links.orEmpty().none { it.provider != api.name }) {
+                    CloudButton(if (checking) "…" else if (id) "Cari cadangan" else "Find backups") {
+                        requestBackup = true
+                    }
+                }
                 sourcePicker?.invoke()
                 actions?.invoke()
                 if (episodes && seasons.size > 1) {
@@ -428,9 +468,10 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
                 titles == null -> Unit
                 titles.isEmpty() -> retry++
                 episodes -> part = shown?.getOrNull(i)
-                else -> links?.getOrNull(i)?.let { link ->
+                else -> links?.getOrNull(i)?.let { selected ->
+                    val link = selected.result
                     val episode = part
-                    val streams = links.orEmpty().map { it.toStream("cloudstream/${api.name}", api.name) }
+                    val streams = links.orEmpty().map { it.result.toStream("cloudstream/${it.provider}", it.provider) }
                     val choices = if (episode?.number == null && hit.type == TvType.Movie && info is MovieLoadResponse) {
                         (streams + extraMovieStreams).distinctBy { it.url }
                     } else streams
@@ -438,7 +479,7 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
                     StreamSidecarSubtitles.set(link.url, link.subtitles)
                     val route = Screen.Player.createRoute(streamUrl = link.url, title = hit.name,
                         profileId = profile, clearKeys = link.clearKeys,
-                        contentName = hit.name, poster = hit.posterUrl, addonName = api.name,
+                        contentName = hit.name, poster = hit.posterUrl, addonName = selected.provider,
                         streamName = link.title, headers = link.headers, streamType = link.type,
                         season = episode?.season, episode = episode?.number, episodeTitle = episode?.label)
                     close()

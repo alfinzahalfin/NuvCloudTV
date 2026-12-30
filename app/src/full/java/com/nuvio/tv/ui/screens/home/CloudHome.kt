@@ -1,6 +1,9 @@
 package com.nuvio.tv.ui.screens.home
 
 import androidx.activity.compose.ReportDrawnWhen
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import com.nuvio.tv.ui.theme.NuvioTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -71,7 +74,12 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
     val prefs = remember(profile) { context.getSharedPreferences("cloud_browser_$profile", 0) }
     val entries = model.sources.collectAsState(initial = null).value
     var key by remember(profile) { mutableStateOf(prefs.getString("home", "").orEmpty()) }
-    if (entries == null) return
+    if (entries == null) {
+        Box(Modifier.fillMaxSize().background(NuvioTheme.palette.background), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.CircularProgressIndicator()
+        }
+        return
+    }
     if (entries.isEmpty()) {
         standard()
         return
@@ -111,11 +119,10 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
     val topInset = LocalTopBarHeight.current
     Box(Modifier.fillMaxSize()) {
         val hideSelector = com.nuvio.tv.LocalCloudMenuHidden.current?.value == true && topInset == 0.dp
-        if (!hideSelector) Row(Modifier.fillMaxWidth().zIndex(3f).padding(top = topInset, start = 30.dp, end = 30.dp).height(46.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val provider: @Composable () -> Unit = {
             var focus by remember { mutableStateOf(false) }
             val pill = RoundedCornerShape(50)
-            Row(Modifier.widthIn(max = 260.dp).clip(pill)
+            Row(Modifier.widthIn(max = 180.dp).clip(pill)
                 .background(if (focus) Color.White else Color(0x96122137))
                 .border(1.dp, if (focus) Color.White else Color(0xFF395978), pill)
                 .focusRequester(selector)
@@ -126,21 +133,27 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 ProviderLogo(source)
                 val ink = if (focus) Color.Black else Color.White
-                Text((source?.let { prefs.health(it.id) + "  " } ?: "") + (api?.name ?: source?.name ?: "Provider"), color = ink, fontSize = 14.sp,
+                if (source != null) {
+                    val status = when (prefs.getInt("last_${source.id}", 0)) {
+                        1 -> if (prefs.getLong("latency_${source.id}", 0) > 4000) Color(0xFFFFBB55) else Color(0xFF40CC96)
+                        -1 -> Color(0xFFFF6060)
+                        else -> Color.Gray
+                    }
+                    Box(Modifier.size(7.dp).clip(pill).background(status))
+                }
+                Text(api?.name ?: source?.name ?: "Provider", color = ink, fontSize = 14.sp,
                     fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false))
-                Text("▾", color = ink, fontSize = 15.sp)
+                androidx.compose.material3.Icon(Icons.Filled.ArrowDropDown, null, Modifier.size(18.dp), tint = ink)
             }
-            if (!prefs.getStringSet("pins", emptySet()).isNullOrEmpty()) CloudButton("★ Mix") { mix = true }
-            if (source != null) {
-                Text(repos.firstOrNull { it.id == source.repositoryId }?.name.orEmpty(), color = secondary,
-                    fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 156.dp))
-                Spacer(Modifier.weight(1f))
-                CloudButton(if (id) "Cari judul" else "Search titles") {
-                    prefs.edit().putString("source", key).putInt("api_$key", index).apply()
-                    onSearch()
-                }
-                CloudButton(if (id) "Muat ulang" else "Reload") { retry++ }
+        }
+        val hasMix = !prefs.getStringSet("pins", emptySet()).isNullOrEmpty()
+        if (api == null && !hideSelector) {
+            Row(Modifier.align(Alignment.TopEnd).zIndex(3f).padding(top = topInset + 6.dp, end = 32.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                provider()
+                if (hasMix) CloudButton("Mix") { mix = true }
+                if (source != null) CloudButton(if (id) "Muat ulang" else "Reload") { retry++ }
             }
         }
         if (source == null) {
@@ -153,7 +166,7 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
                 Text(if (loaded == null) "CloudStream…" else if (id) "Katalog tidak tersedia. Pilih provider lain."
                     else "Catalog unavailable. Choose another provider.", color = secondary, modifier = Modifier.align(Alignment.Center))
             } else androidx.compose.runtime.key(profile, source, api, index, retry) {
-                ProviderShelf(api, model, prefs, source, profile, index, id, onPlay, { picker = true }, {
+                ProviderShelf(api, model, prefs, source, profile, index, id, onPlay, provider, hasMix, { mix = true }, { picker = true }, {
                     key = prefs.getString("home", "").orEmpty()
                     index = prefs.getInt("homeIndex", 0)
                     retry++
@@ -365,7 +378,7 @@ internal fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, Strin
 }
 
 @Composable
-private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android.content.SharedPreferences, source: ScraperInfo, activeId: Int, slot: Int, id: Boolean, onPlay: (String) -> Unit, switch: () -> Unit, reload: () -> Unit, health: (Boolean, Long) -> Unit) {
+private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android.content.SharedPreferences, source: ScraperInfo, activeId: Int, slot: Int, id: Boolean, onPlay: (String) -> Unit, provider: @Composable () -> Unit, hasMix: Boolean, openMix: () -> Unit, switch: () -> Unit, reload: () -> Unit, health: (Boolean, Long) -> Unit) {
     val sourceId = source.id
     val context = LocalContext.current.applicationContext
     val locale = LocalConfiguration.current.locales[0].toLanguageTag()
@@ -443,13 +456,19 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
         prefs.registerOnSharedPreferenceChangeListener(observer)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(observer) }
     }
-    val watchEntries = remember(revision, prefs) {
-        prefs.all.entries.filter { it.key.startsWith("resume:") }.mapNotNull {
-            val mark = CloudMark.parse(it.value as? String) ?: return@mapNotNull null
-            val title = prefs.getString("label:${it.key}", null)?.takeIf { name -> name.isNotBlank() }
-                ?: return@mapNotNull null
-            WatchEntry(it.key, title, mark)
-        }.sortedByDescending { it.mark.time }
+    val (watchEntries, history) = remember(revision, prefs) {
+        val snapshot = prefs.all
+        val latest = mutableMapOf<String, Long>()
+        val entries = mutableListOf<WatchEntry>()
+        for ((key, value) in snapshot) {
+            if (!key.startsWith("resume:")) continue
+            val mark = CloudMark.parse(value as? String) ?: continue
+            val prefix = key.substringBeforeLast(':').substringBeforeLast(':') + ":"
+            latest[prefix] = maxOf(latest[prefix] ?: 0L, mark.time)
+            val label = snapshot["label:$key"] as? String ?: continue
+            if (label.isNotBlank()) entries += WatchEntry(key, label, mark)
+        }
+        entries.sortedByDescending { it.mark.time } to latest
     }
     var savedTitle by remember { mutableStateOf<WatchEntry?>(null) }
     var resumeHit by remember { mutableStateOf<Pair<SearchResponse, String>?>(null) }
@@ -467,12 +486,6 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
             resumeHit = it to entry.key
             savedTitle = null
         }
-    }
-    val history = remember(revision, prefs) {
-        prefs.all.entries.filter { it.key.startsWith("resume:") }.mapNotNull {
-            val mark = CloudMark.parse(it.value as? String) ?: return@mapNotNull null
-            it.key.substringBeforeLast(':').substringBeforeLast(':') + ":" to mark.time
-        }.groupBy({ it.first }, { it.second }).mapValues { it.value.maxOrNull() ?: 0L }
     }
     val visible = remember(customize, names) {
         val hidden = prefs.getStringSet("hidden:$storage", emptySet()).orEmpty()
@@ -518,7 +531,7 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
         if (autoRotate && !saver && !onPoster && selected == null && !customize && highlights.size > 1 &&
             prefs.getBoolean("rotate", true)) {
             while (true) {
-                kotlinx.coroutines.delay(interval.coerceIn(6, 60) * 1000L)
+                kotlinx.coroutines.delay(interval.coerceIn(6, 30) * 1000L)
                 slide = (slide + 1) % highlights.size
             }
         }
@@ -531,7 +544,7 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
     val inset = LocalTopBarHeight.current
     val tabs = if (id) listOf("Semua", "★ Favorit", "Keluarga", "Untuk Anda", "Lanjut nonton")
         else listOf("All", "★ Favorites", "Family", "For you", "Continue watching")
-    Box(Modifier.fillMaxSize().background(Color(0xFF0A111D))) {
+    Box(Modifier.fillMaxSize().background(NuvioTheme.palette.background)) {
         if (!saver && hero?.posterUrl != null) {
             val art = Modifier.fillMaxWidth(0.69f).fillMaxHeight(0.75f).align(Alignment.TopEnd)
             if (DeviceMemoryProfile.isLowRam) {
@@ -544,23 +557,28 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
             }
         }
         Box(Modifier.fillMaxSize()
-            .background(Brush.horizontalGradient(0f to Color(0xFF0A111D), 0.32f to Color(0xFF0A111D), 1f to Color(0x240A111D)))
-            .background(Brush.verticalGradient(0f to Color.Transparent, 0.37f to Color(0x560A111D),
-                0.68f to Color(0xFF0A111D), 1f to Color(0xFF0A111D))))
-        Column(Modifier.fillMaxSize().padding(top = inset + 48.dp)) {
+            .background(Brush.horizontalGradient(0f to NuvioTheme.palette.background, 0.32f to NuvioTheme.palette.background, 1f to NuvioTheme.palette.background.copy(alpha = .14f)))
+            .background(Brush.verticalGradient(0f to Color.Transparent, 0.37f to NuvioTheme.palette.background.copy(alpha = .34f),
+                0.68f to NuvioTheme.palette.background, 1f to NuvioTheme.palette.background)))
+        Column(Modifier.fillMaxSize().padding(top = inset + 4.dp)) {
             Column(Modifier.fillMaxWidth(0.8f).padding(horizontal = 32.dp, vertical = 6.dp)) {
                 Text(hero?.type?.name ?: api.name, color = ice, fontSize = 12.sp, maxLines = 1)
                 Text(hero?.name ?: api.name, color = Color.White, fontWeight = FontWeight.Bold,
                     fontSize = 25.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            LazyRow(contentPadding = PaddingValues(horizontal = 32.dp),
-                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                itemsIndexed(tabs) { i, label -> CloudButton(label, active = shelf == i) {
-                    shelf = i; scope.launch { rails.scrollToItem(0) }
-                } }
-                item { CloudButton(if (id) "Atur beranda" else "Customize") { customize = true } }
-                if (shelf == 2 && family.isNotEmpty() && active != null && locks[activeId] == true)
-                    item { CloudButton(if (id) "Mulai sesi anak" else "Start kids session") { kids = true } }
+            Row(Modifier.fillMaxWidth().padding(start = 32.dp), verticalAlignment = Alignment.CenterVertically) {
+                provider()
+                LazyRow(Modifier.weight(1f), contentPadding = PaddingValues(start = 8.dp, end = 32.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    if (hasMix) item { CloudButton("Mix", click = openMix) }
+                    itemsIndexed(tabs) { i, label -> CloudButton(label, active = shelf == i) {
+                        shelf = i; scope.launch { rails.scrollToItem(0) }
+                    } }
+                    item { CloudButton(if (id) "Atur beranda" else "Customize") { customize = true } }
+                    if (shelf == 2 && family.isNotEmpty() && active != null && locks[activeId] == true)
+                        item { CloudButton(if (id) "Mulai sesi anak" else "Start kids session") { kids = true } }
+                    item { CloudButton(if (id) "Muat ulang" else "Reload", click = reload) }
+                }
             }
             if (shelf == 4 && watchEntries.isNotEmpty()) {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 32.dp, vertical = 12.dp),

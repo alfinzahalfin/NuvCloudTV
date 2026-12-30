@@ -23,7 +23,9 @@ internal interface CloudTitleSearch {
         @Path("kind") kind: String,
         @Query("api_key") key: String,
         @Query("query") title: String,
-        @Query("language") language: String
+        @Query("language") language: String,
+        @Query("year") movieYear: Int?,
+        @Query("first_air_date_year") seriesYear: Int?
     ): TmdbDiscoverResponse
 }
 
@@ -49,6 +51,9 @@ internal class CloudMetadata @Inject constructor(
     val settings = preferences.settings
     private val search by lazy { retrofit.create(CloudTitleSearch::class.java) }
 
+    private data class Key(val title: String, val year: Int, val movie: Boolean, val language: String)
+    private val cache = android.util.LruCache<Key, TmdbEnrichment>(50)
+
     suspend fun lookup(title: String, year: Int?, type: TvType?, options: TmdbSettings): TmdbEnrichment? {
         if (!options.enabled || title.isBlank() || year == null || year !in 1800..2199) return null
         if (!options.useArtwork && !options.useBasicInfo && !options.useDetails && !options.useCredits) return null
@@ -57,11 +62,14 @@ internal class CloudMetadata @Inject constructor(
             TvType.TvSeries, TvType.Anime, TvType.AsianDrama, TvType.Cartoon -> false
             else -> return null
         }
+        val key = Key(title.titleKey(), year, movie, options.language)
+        cache.get(key)?.let { return it }
         return withTimeoutOrNull(8_000) {
             providerCall {
-                val response = search.search(if (movie) "movie" else "tv", tmdb.apiKey(), title.trim(), options.language)
+                val response = search.search(if (movie) "movie" else "tv", tmdb.apiKey(), title.trim(), options.language,
+                    year.takeIf { movie }, year.takeUnless { movie })
                 val id = response.exactCloudId(title, year, movie) ?: return@providerCall null
-                metadata.fetchEnrichment(id.toString(), if (movie) ContentType.MOVIE else ContentType.SERIES, options.language)
+                metadata.fetchEnrichment(id.toString(), if (movie) ContentType.MOVIE else ContentType.SERIES, options.language)?.also { cache.put(key, it) }
             }
         }
     }

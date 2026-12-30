@@ -15,7 +15,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 private data class Check(val name: String, val host: String?, val state: String, val usable: Boolean?)
 
-private fun problem(error: Throwable): String = when (error) {
+internal fun problem(error: Throwable): String = when (error) {
     is java.net.UnknownHostException -> "DNS"
     is java.net.SocketTimeoutException -> "Timeout"
     is java.net.ConnectException -> "Offline"
@@ -35,7 +35,7 @@ internal fun ProviderChecks(cards: List<ExtensionCard>, model: CloudBrowserModel
     val scope = rememberCoroutineScope()
     var run by remember { mutableStateOf<Job?>(null) }
     fun t(a: String, b: String) = if (id) a else b
-    fun start() {
+    fun start(search: Boolean) {
         if (run?.isActive == true) return
         results.clear()
         finished = false
@@ -59,7 +59,14 @@ internal fun ProviderChecks(cards: List<ExtensionCard>, model: CloudBrowserModel
                         val result = withTimeoutOrNull(15000) {
                             providerCall {
                                 try {
-                                    if (!api.hasMainPage) Check(name, host, t("Tanpa beranda", "No home"), null)
+                                    if (search) {
+                                        val count = api.search("home", 1)?.items?.count { it.url.isNotBlank() }
+                                        Check(name, host, when (count) {
+                                            null -> t("Tanpa respons", "No response")
+                                            0 -> t("Tanpa hasil", "No matches")
+                                            else -> "$count"
+                                        }, when (count) { null -> false; 0 -> null; else -> true })
+                                    } else if (!api.hasMainPage) Check(name, host, t("Tanpa beranda", "No home"), null)
                                     else {
                                         val row = api.mainPage.firstOrNull()
                                         val request = if (row != null) MainPageRequest(row.name, row.data, row.horizontalImages)
@@ -90,7 +97,7 @@ internal fun ProviderChecks(cards: List<ExtensionCard>, model: CloudBrowserModel
     }
     val choice = selected
     if (choice?.host != null) {
-        val key = "host:${choice.host}"
+        val key = CatalogDns.hostKey(choice.host)
         val choices = listOf(t("Ikuti pengaturan", "Default")) + CatalogDns.options.filter {
             it != "Custom" || CatalogDns.validAddress(settings.getString("custom", "").orEmpty())
         }
@@ -105,12 +112,13 @@ internal fun ProviderChecks(cards: List<ExtensionCard>, model: CloudBrowserModel
         val button = if (active.isNotEmpty()) t("Hentikan", "Stop") else if (finished) t("Tes ulang", "Retry")
             else t("Tes kategori pertama", "Test first category")
         CloudList(if (active.isBlank()) "CloudStream · ${cards.size}" else "… $active",
-            { run?.cancel(); close() }, listOf(button, t("Tutup", "Close")) +
+            { run?.cancel(); close() }, listOf(button, t("Tes pencarian · home", "Test search · home"), t("Tutup", "Close")) +
                 results.map { "${it.name} · ${it.state}" + if (it.host != null) "  › DNS" else "" }) { index ->
             when (index) {
-                0 -> if (active.isBlank()) start() else run?.cancel()
-                1 -> { run?.cancel(); close() }
-                else -> selected = results.getOrNull(index - 2)
+                0 -> if (active.isBlank()) start(false) else run?.cancel()
+                1 -> if (active.isBlank()) start(true)
+                2 -> { run?.cancel(); close() }
+                else -> selected = results.getOrNull(index - 3)
             }
         }
     }
