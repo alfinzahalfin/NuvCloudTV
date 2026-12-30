@@ -40,6 +40,7 @@ class ProviderRemoteTest {
         compose.onNodeWithText("System").performClick()
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
         compose.onNodeWithText("Extension DNS · System").assertExists()
+        org.junit.Assert.assertEquals("System", context.getSharedPreferences("catalog_dns", 0).getString("resolver", null))
     }
 
     @Test fun moveAcrossRepositoriesAtRowFive() {

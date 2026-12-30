@@ -5,11 +5,13 @@ on:
     branches: [feat/lite-appletv-ui]
     paths:
       - 'app/**'
+      - 'scripts/check_tv_lint.py'
       - 'scripts/configure_tv_login.py'
       - '.github/workflows/nuvcloud-compact.yml'
   pull_request:
     paths:
       - 'app/**'
+      - 'scripts/check_tv_lint.py'
       - 'gradle/**'
       - '*.gradle.kts'
       - '.github/workflows/nuvcloud-compact.yml'
@@ -43,10 +45,11 @@ jobs:
           ./gradlew --max-workers=2 :app:compilePlaystoreDebugKotlin
       - name: Check Android lint on changed lines
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           ./gradlew --max-workers=2 -PreportTvLint=true :app:lintPlaystoreDebug
-          python3 scripts/check_tv_lint.py "${BASE_SHA:-HEAD^}" app/build/reports/lint-results-playstoreDebug.xml
+          if [ -z "$BASE_SHA" ]; then BASE_SHA=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ || git rev-parse HEAD^); fi
+          python3 scripts/check_tv_lint.py "$BASE_SHA" app/build/reports/lint-results-playstoreDebug.xml
       - uses: actions/upload-artifact@v7
         if: always()
         with:
