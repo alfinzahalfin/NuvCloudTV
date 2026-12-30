@@ -114,7 +114,7 @@ fun ThemeSettingsContent(
 
     val strLanguageSystem = stringResource(R.string.appearance_language_system)
     val supportedLocales = remember(strLanguageSystem) {
-        val tags = listOf(
+        val tags = if (com.nuvio.tv.BuildConfig.COMPACT_TV) listOf("en", "in") else listOf(
             "en", "ru", "ar", "bg", "bs", "da", "de", "el", "es", "es-419", "hu", "fr", "in", "it",
             "no", "pl", "pt-PT", "pt-BR", "tr", "uk", "cs", "sk", "sl", "sq", "sr-Latn", "sv", "ta", "ro", "ja",
             "nl", "vi", "hi", "lt", "he", "zh-CN", "zh-TW", "bn", "hr"
@@ -309,6 +309,7 @@ fun ThemeSettingsContent(
             }
 
             AmbientModeSettingsCard()
+            TvOptions(context.findActivity() as? com.nuvio.tv.MainActivity)
 
             SettingsGroupCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -606,4 +607,5 @@ private fun AppTheme.localizedName(): String = when (this) {
     AppTheme.AMBER -> stringResource(R.string.theme_color_amber)
     AppTheme.ROSE -> stringResource(R.string.theme_color_rose)
     AppTheme.WHITE -> stringResource(R.string.theme_color_white)
+    AppTheme.MIDNIGHT, AppTheme.OBSIDIAN, AppTheme.AURORA, AppTheme.FROST, AppTheme.DYNAMIC -> displayName
 }

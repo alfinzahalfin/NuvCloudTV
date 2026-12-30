@@ -111,6 +111,7 @@ import coil3.request.CachePolicy
 import coil3.request.crossfade
 import coil3.request.transformations
 import com.nuvio.tv.core.image.collectionCover
+import com.nuvio.tv.core.runtime.DeviceMemoryProfile
 import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.FocusedPosterTrailerPlaybackTarget
 import com.nuvio.tv.domain.model.CardDepthSurface
@@ -152,8 +153,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.debounce
 
 private const val MODERN_HORIZONTAL_FOCUS_DEBOUNCE_MS = 140L
-private const val POSTER_PREFETCH_DISTANCE = 1
-private const val NESTED_PREFETCH_COUNT = 2
 
 internal val LocalVerticalRowsScrolling = compositionLocalOf<State<Boolean>> { mutableStateOf(false) }
 
@@ -228,6 +227,7 @@ private fun ModernContinueWatchingRowItem(
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun ModernCatalogRowItem(
+    rank: Int?,
     item: ModernCarouselItem,
     payload: ModernPayload,
     rowKey: String,
@@ -408,6 +408,7 @@ private fun ModernCatalogRowItem(
     }
 
     ModernCarouselCard(
+        rank = rank,
         item = item,
         useLandscapeOverlayTreatment = useLandscapePosters,
         alwaysShowLandscapeClearlogo = alwaysShowLandscapeClearlogo,
@@ -588,10 +589,13 @@ internal fun ModernRowSection(
     ) {
         val titleMediumStyle = MaterialTheme.typography.titleMedium
         val rowTitleStyle = remember(titleMediumStyle) {
-            titleMediumStyle.copy(fontWeight = FontWeight.SemiBold)
+            titleMediumStyle.copy(
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.2).sp
+            )
         }
         val rowTitle = row.title
-        val textColor = NuvioTheme.colors.TextPrimary
+        val textColor = NuvioTheme.colors.TextPrimary.copy(alpha = 0.94f)
         val textModifier = remember(rowTitleBottom) {
             Modifier.padding(start = 52.dp, bottom = rowTitleBottom)
         }
@@ -613,7 +617,7 @@ internal fun ModernRowSection(
                 ?: focusStateCatalogRowScrollIndex
             LazyListState(
                 firstVisibleItemIndex = restoredIndex,
-                prefetchStrategy = LazyListPrefetchStrategy(nestedPrefetchItemCount = NESTED_PREFETCH_COUNT)
+                prefetchStrategy = LazyListPrefetchStrategy(nestedPrefetchItemCount = DeviceMemoryProfile.nestedPrefetchItemCount)
             )
         }
 
@@ -805,10 +809,11 @@ internal fun ModernRowSection(
             }
                 .distinctUntilChanged()
                 .collect { lastVisibleIndex ->
-                    if (lastVisibleIndex < 0) return@collect
+                    val prefetchDistance = DeviceMemoryProfile.posterPrefetchDistance
+                    if (lastVisibleIndex < 0 || prefetchDistance <= 0) return@collect
                     val currentItems = currentRowState.value.items.list
                     withContext(Dispatchers.IO) {
-                        for (i in (lastVisibleIndex + 1)..(lastVisibleIndex + POSTER_PREFETCH_DISTANCE)) {
+                        for (i in (lastVisibleIndex + 1)..(lastVisibleIndex + prefetchDistance)) {
                             val item = currentItems.getOrNull(i) ?: continue
                             val (wPx, hPx) = when (item.payload) {
                                 is ModernPayload.Catalog -> {
@@ -1033,6 +1038,7 @@ internal fun ModernRowSection(
                             }
                             val placeholderFocusBlock = isPlaceholder && index > 0
                             ModernCatalogRowItem(
+                                rank = if (index < 10 && !isPlaceholder && isRankedCatalog(row.title)) index + 1 else null,
                                 item = item,
                                 payload = payload,
                                 rowKey = row.key,
@@ -1089,6 +1095,7 @@ internal fun ModernRowSection(
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun ModernCarouselCard(
+    rank: Int?,
     item: ModernCarouselItem,
     useLandscapeOverlayTreatment: Boolean,
     alwaysShowLandscapeClearlogo: Boolean = false,
@@ -1220,10 +1227,11 @@ private fun ModernCarouselCard(
         !payload.focusGifEnabled -> baseImageUrl
         else -> baseImageUrl
     }
-    // GIF overlay: shown on top of the base image only when focused and loaded
+    // GIF overlay: shown on top of the base image only when focused, loaded, and allowed by RAM tier
     val focusGifUrl = when {
         payload == null -> null
         !payload.focusGifEnabled -> null
+        DeviceMemoryProfile.isLowRam -> null
         collectionFocusedState?.value == true -> payload.focusGifUrl
         else -> null
     }
@@ -1256,7 +1264,7 @@ private fun ModernCarouselCard(
             val fallbackUrl = item.cardImageFallbackUrl(isLandscapeCustomPoster)
             val builder = ImageRequest.Builder(context)
                 .data(it)
-                .crossfade(true)
+                .crossfade(DeviceMemoryProfile.allowImageCrossfade)
                 .memoryCacheKey(cardImageMemoryCacheKey(it, requestWidthPx, requestHeightPx, fallbackUrl, revalidationKey))
                 .size(width = requestWidthPx, height = requestHeightPx)
             if (isCollectionFolder) builder.collectionCover()
@@ -1293,7 +1301,7 @@ private fun ModernCarouselCard(
         remember(context, effectiveLogoUrl, maxLogoWidthPx, logoHeightPx) {
             ImageRequest.Builder(context)
                 .data(effectiveLogoUrl)
-                .crossfade(true)
+                .crossfade(DeviceMemoryProfile.allowImageCrossfade)
                 .memoryCacheKey("${effectiveLogoUrl}_${maxLogoWidthPx}x${logoHeightPx}")
                 .size(width = maxLogoWidthPx, height = logoHeightPx)
                 .build()
@@ -1324,7 +1332,7 @@ private fun ModernCarouselCard(
             cover = loadedCover?.value,
             isFocused = collectionFocusedState?.value == true,
             fallbackSeed = "${item.title}:${payload.collectionTitle}",
-            enabled = payload.focusGlowEnabled
+            enabled = payload.focusGlowEnabled && DeviceMemoryProfile.allowArtGlowSampling
         )
         else -> Glow.None
     }
@@ -1402,6 +1410,7 @@ private fun ModernCarouselCard(
             containerColor = backgroundCardColor,
             focusedBorder = focusedBorder,
             focusedGlow = cardFocusGlow,
+            focusedScale = if (DeviceMemoryProfile.isUltraLowRam) 1.03f else 1.045f,
             suppressFocusChrome = isFastScrollingState,
             contentModifier = cardDepthModifier
         ) {
@@ -1423,15 +1432,23 @@ private fun ModernCarouselCard(
             }
 
             if (isPlaceholderItem) {
-                val effectivePlaceholderShimmerOffsetState =
-                    placeholderShimmerOffsetState ?: rememberPlaceholderShimmerOffsetState(
-                        label = "placeholderShimmer"
+                if (DeviceMemoryProfile.allowPlaceholderShimmer) {
+                    val effectivePlaceholderShimmerOffsetState =
+                        placeholderShimmerOffsetState ?: rememberPlaceholderShimmerOffsetState(
+                            label = "placeholderShimmer"
+                        )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .placeholderCardShimmer(effectivePlaceholderShimmerOffsetState)
                     )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .placeholderCardShimmer(effectivePlaceholderShimmerOffsetState)
-                )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.White.copy(alpha = 0.05f))
+                    )
+                }
             } else if (hasImage) {
                 AsyncImage(
                     model = imageModel,
@@ -1544,6 +1561,15 @@ private fun ModernCarouselCard(
                 )
             }
 
+            if (rank != null) {
+                Text(
+                    text = rank.toString(), color = Color.White, fontWeight = FontWeight.Black,
+                    fontSize = 30.sp,
+                    modifier = Modifier.align(Alignment.TopStart).padding(5.dp)
+                        .background(Color(0xCB08101E), RoundedCornerShape(9.dp))
+                        .padding(horizontal = 8.dp, vertical = 2.dp).zIndex(2f)
+                )
+            }
             if (isWatched) {
                 WatchedMarker(
                     modifier = Modifier
@@ -1621,6 +1647,11 @@ private fun ModernCarouselCard(
  * the Expanded Card collapse and re-expand (and restart trailers) while the menu
  * was opening (#2574).
  */
+private fun isRankedCatalog(title: String): Boolean {
+    val name = title.trim().lowercase()
+    return name.startsWith("top 10") || name.contains("trending") || name.contains("sedang tren")
+}
+
 private fun shouldResetBackdropTimer(key: Key): Boolean {
     return when (key) {
         Key.DirectionUp,

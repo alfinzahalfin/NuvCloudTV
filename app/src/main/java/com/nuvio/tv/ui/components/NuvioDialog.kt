@@ -52,7 +52,7 @@ fun NuvioDialog(
     containerBrush: Brush? = null,
     containerBorderColor: Color? = null,
     containerBorderWidth: Dp = NuvioTheme.spacing.hairline,
-    containerCornerRadius: Dp = NuvioTheme.radii.xl,
+    containerCornerRadius: Dp = NuvioTheme.radii.xxl,
     contentPadding: Dp = NuvioTheme.spacing.xl,
     contentSpacing: Dp = NuvioTheme.spacing.lg,
     backgroundContent: @Composable BoxScope.() -> Unit = {},
@@ -61,10 +61,11 @@ fun NuvioDialog(
     var isReady by remember { mutableStateOf(!suppressFirstKeyUp) }
     val maxDialogHeight = (LocalConfiguration.current.screenHeightDp.dp - NuvioTheme.spacing.xxxl).coerceAtLeast(320.dp)
     val containerShape = RoundedCornerShape(containerCornerRadius)
-    val backgroundModifier = if (containerBrush == null) {
-        Modifier.background(NuvioTheme.colors.BackgroundElevated, containerShape)
+    val backgroundModifier = Modifier.background(containerBrush ?: AppleGlass.SurfaceBrush, containerShape)
+    val borderModifier = if (containerBorderColor != null) {
+        Modifier.border(containerBorderWidth, containerBorderColor, containerShape)
     } else {
-        Modifier.background(containerBrush, containerShape)
+        Modifier.border(containerBorderWidth, AppleGlass.SpecularBorderBrush, containerShape)
     }
 
     Dialog(
@@ -78,11 +79,7 @@ fun NuvioDialog(
                 .heightIn(max = maxDialogHeight)
                 .clip(containerShape)
                 .then(backgroundModifier)
-                .border(
-                    containerBorderWidth,
-                    containerBorderColor ?: NuvioTheme.colors.Border,
-                    containerShape
-                )
+                .then(borderModifier)
                 .onPreviewKeyEvent { event ->
                     val native = event.nativeKeyEvent
                     if (isSelectKey(native.keyCode) || native.keyCode == AndroidKeyEvent.KEYCODE_MENU) {

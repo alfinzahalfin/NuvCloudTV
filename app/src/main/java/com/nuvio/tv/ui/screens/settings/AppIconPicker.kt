@@ -2,7 +2,6 @@
 
 package com.nuvio.tv.ui.screens.settings
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,7 +24,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -196,8 +194,8 @@ private fun AppIconOptionCard(
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
     ) {
         Column(modifier = Modifier.padding(8.dp)) {
-            Image(
-                painter = painterResource(option.bannerResource),
+            coil3.compose.AsyncImage(
+                model = option.bannerResource,
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -211,8 +209,8 @@ private fun AppIconOptionCard(
                     .padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Image(
-                    painter = painterResource(option.iconResource),
+                coil3.compose.AsyncImage(
+                    model = option.iconResource,
                     contentDescription = null,
                     modifier = Modifier
                         .size(34.dp)

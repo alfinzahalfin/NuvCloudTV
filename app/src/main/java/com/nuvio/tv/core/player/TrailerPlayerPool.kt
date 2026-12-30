@@ -23,6 +23,7 @@ import com.nuvio.tv.data.local.TrailerSettingsDataStore
 import com.nuvio.tv.data.trailer.InAppYouTubeExtractor
 import com.nuvio.tv.data.trailer.TrailerSubtitleTrack
 import com.nuvio.tv.data.trailer.pickTrailerSubtitle
+import com.nuvio.tv.core.runtime.DeviceMemoryProfile
 import com.nuvio.tv.ui.screens.player.SdhFilteringTextOutput
 import com.nuvio.tv.ui.screens.settings.MemoryBudget
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -66,8 +67,6 @@ class TrailerPlayerPool @Inject constructor(
 
         // A trailer plays on top of the home UI and its image caches, so it gets a small byte cap
         // rather than Media3's default (~144 MB for video + audio). Low-RAM sticks get the smallest.
-        private const val LOW_RAM_TRAILER_BUFFER_MB = 48
-        private const val TRAILER_BUFFER_MB = 100
         private const val HANDOFF_TIMEOUT_MS = 5_000L
     }
 
@@ -333,12 +332,13 @@ class TrailerPlayerPool @Inject constructor(
             "Creating shared trailer ExoPlayer instance with forceNativeAllocation = $forceNative, " +
                 "targetBufferMb = $targetBufferMb"
         )
+        val memoryProfile = DeviceMemoryProfile.current
         val loadControlBuilder = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                /* minBufferMs = */ 30_000,
-                /* maxBufferMs = */ 120_000,
-                /* bufferForPlaybackMs = */ 5_000,
-                /* bufferForPlaybackAfterRebufferMs = */ 10_000
+                /* minBufferMs = */ memoryProfile.trailerMinBufferMs,
+                /* maxBufferMs = */ memoryProfile.trailerMaxBufferMs,
+                /* bufferForPlaybackMs = */ memoryProfile.trailerPlaybackBufferMs,
+                /* bufferForPlaybackAfterRebufferMs = */ memoryProfile.trailerRebufferMs
             )
             .setTargetBufferBytes(targetBufferMb * 1024 * 1024)
             // The byte cap must hold even before minBufferMs is reached, or a high-bitrate
@@ -385,7 +385,7 @@ class TrailerPlayerPool @Inject constructor(
             .setTrackSelector(trackSelector)
             .setBandwidthMeter(
                 DefaultBandwidthMeter.Builder(context)
-                    .setInitialBitrateEstimate(50_000_000L) // 50 Mbps – force highest HLS variant from start
+                    .setInitialBitrateEstimate(memoryProfile.trailerInitialBitrateEstimate)
                     .build()
             )
             .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS)
@@ -402,7 +402,7 @@ class TrailerPlayerPool @Inject constructor(
 
     /** Trailer cap for this device tier, lowered further when the user set a smaller Target Buffer Size. */
     private fun trailerTargetBufferMb(settings: PlayerSettings?): Int {
-        val tierCapMb = if (MemoryBudget.isLowRamTier) LOW_RAM_TRAILER_BUFFER_MB else TRAILER_BUFFER_MB
+        val tierCapMb = DeviceMemoryProfile.current.trailerTargetBufferMb
         val userTargetMb = settings
             ?.takeIf { it.bufferEngineEnabled && !it.bufferBudgetManaged }
             ?.let { MemoryBudget.effectiveBufferMb(it.bufferSettings.targetBufferSizeMb) }

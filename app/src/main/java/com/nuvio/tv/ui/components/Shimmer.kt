@@ -7,6 +7,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.nuvio.tv.core.runtime.DeviceMemoryProfile
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
@@ -17,7 +18,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 
 @Composable
 fun Modifier.shimmer(active: Boolean = true): Modifier {
-    if (!active) return this
+    if (!active || !DeviceMemoryProfile.allowPlaceholderShimmer) return this
     val progress = rememberInfiniteTransition(label = "shimmer").animateFloat(
         initialValue = 0f,
         targetValue = 1f,

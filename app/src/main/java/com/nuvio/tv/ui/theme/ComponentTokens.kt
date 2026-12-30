@@ -87,34 +87,34 @@ object NuvioComponents {
         posterCard = NuvioCardComponentTokens(
             width = 126.dp,
             height = 189.dp,
-            cornerRadius = 12.dp,
+            cornerRadius = 14.dp,
             contentPadding = 8.dp,
             focusedBorderWidth = 2.dp,
-            focusedScale = 1.02f
+            focusedScale = 1.045f
         ),
         backdropCard = NuvioCardComponentTokens(
             width = 320.dp,
             height = 180.dp,
-            cornerRadius = 16.dp,
+            cornerRadius = 18.dp,
             contentPadding = 16.dp,
             focusedBorderWidth = 2.dp,
-            focusedScale = 1.02f
+            focusedScale = 1.04f
         ),
         collectionCard = NuvioCardComponentTokens(
             width = 320.dp,
             height = 180.dp,
-            cornerRadius = 16.dp,
+            cornerRadius = 18.dp,
             contentPadding = 16.dp,
             focusedBorderWidth = 2.dp,
-            focusedScale = 1.02f
+            focusedScale = 1.04f
         ),
         continueWatchingCard = NuvioCardComponentTokens(
             width = 260.dp,
             height = 146.dp,
-            cornerRadius = 12.dp,
+            cornerRadius = 14.dp,
             contentPadding = 12.dp,
             focusedBorderWidth = 2.dp,
-            focusedScale = 1.02f
+            focusedScale = 1.04f
         ),
         episodeCard = NuvioCardComponentTokens(
             width = 320.dp,
@@ -122,7 +122,7 @@ object NuvioComponents {
             cornerRadius = 16.dp,
             contentPadding = 16.dp,
             focusedBorderWidth = 2.dp,
-            focusedScale = 1.02f
+            focusedScale = 1.035f
         ),
         row = NuvioRowComponentTokens(
             horizontalPadding = 48.dp,

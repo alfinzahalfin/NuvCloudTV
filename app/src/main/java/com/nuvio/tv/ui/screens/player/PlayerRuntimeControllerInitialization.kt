@@ -815,6 +815,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                 } else if (safeAudioModeEnabled) {
                     setParameters(buildUponParameters().setTunnelingEnabled(false).setConstrainAudioChannelCountToDeviceCapabilities(true))
                 }
+                if (this@initializePlayer.context.getSharedPreferences("tv_options", 0).getBoolean("saver", false)) {
+                    setParameters(buildUponParameters().setMaxVideoSize(1280, 720).setMaxVideoBitrate(2_500_000))
+                }
                 if (audioDisabledForStream) {
                     setParameters(buildUponParameters().setDisabledTrackTypes(setOf(C.TRACK_TYPE_AUDIO)))
                 }

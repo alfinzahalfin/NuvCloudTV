@@ -113,6 +113,8 @@ fun truthy(value: String?): Boolean {
         value.equals("yes", ignoreCase = true)
 }
 
+val omitSpeechSync = providers.gradleProperty("omitSpeechSync").map { it.toBoolean() }.orElse(false).get()
+val compactTv = providers.gradleProperty("compactTv").map { it.toBoolean() }.orElse(false).get()
 val buildingAppBundle = gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }
 val useDebugReleaseSigning = env("CI_USE_DEBUG_SIGNING").equals("true", ignoreCase = true)
 val useLocalFfmpegDecoder = truthy(
@@ -135,12 +137,19 @@ android {
     ndkVersion = "29.0.14206865"
 
     defaultConfig {
-        applicationId = "com.nuvio.tv"
+        manifestPlaceholders["appLocaleConfig"] = if (compactTv) "@xml/locale_config_compact" else "@xml/locale_config"
+        buildConfigField("boolean", "COMPACT_TV", compactTv.toString())
+        buildConfigField("boolean", "SPEECH_SYNC", (!omitSpeechSync).toString())
+        if (compactTv) {
+            // Optional bilingual build for Indonesian TVs. Android uses "in" for Bahasa Indonesia.
+            resourceConfigurations += listOf("en", "in")
+        }
+        applicationId = "com.nuvcloud.tv"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1089
-        versionName = "1.2.0-beta.10"
+        versionCode = 1093
+        versionName = "2.1.0-beta.1"
 
         buildConfigField("String", "PARENTAL_GUIDE_API_URL", "\"${localProperties.getProperty("PARENTAL_GUIDE_API_URL", "")}\"")
         buildConfigField("String", "INTRODB_API_URL", "\"${localProperties.getProperty("INTRODB_API_URL", "")}\"")
@@ -179,8 +188,8 @@ android {
         buildConfigField("String", "SENTRY_DSN", buildConfigString(sentryDsn))
 
         // In-app updater (GitHub Releases)
-        buildConfigField("String", "GITHUB_OWNER", "\"NuvioMedia\"")
-        buildConfigField("String", "GITHUB_REPO", "\"NuvioTV\"")
+        buildConfigField("String", "GITHUB_OWNER", "\"alfinzahalfin\"")
+        buildConfigField("String", "GITHUB_REPO", "\"NuvCloudTV\"")
     }
 
     flavorDimensions += "distribution"
@@ -196,7 +205,7 @@ android {
         }
         create("playstore") {
             dimension = "distribution"
-            applicationId = "com.nuvio.app"
+            applicationId = "com.nuvcloud.tv.play"
             buildConfigField("boolean", "FEATURE_PLUGINS_ENABLED", "false")
             buildConfigField("boolean", "FEATURE_IN_APP_UPDATES_ENABLED", "false")
             buildConfigField("boolean", "FEATURE_IN_APP_TRAILERS_ENABLED", "false")
@@ -303,8 +312,9 @@ android {
         abi {
             isEnable = !buildingAppBundle
             reset()
-            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
-            isUniversalApk = true
+            include("armeabi-v7a", "arm64-v8a")
+            if (!compactTv) include("x86", "x86_64")
+            isUniversalApk = !compactTv
         }
     }
 
@@ -346,6 +356,9 @@ android {
             keepDebugSymbols += "**/libnuvio_usenet.so"
             // Audio Sync uses the JNI API; these unused native APIs duplicate runtime code.
             excludes += listOf("lib/*/libsherpa-onnx-c-api.so", "lib/*/libsherpa-onnx-cxx-api.so")
+            if (omitSpeechSync) {
+                excludes += listOf("lib/*/libonnxruntime.so", "lib/*/libsherpa-onnx-jni.so")
+            }
             // Keep one consistent native set across dependencies.
             pickFirsts += listOf(
                 "lib/*/libc++_shared.so",
@@ -368,7 +381,7 @@ android {
 androidComponents {
     onVariants(selector().withBuildType("debug")) { variant ->
         val isPlaystore = variant.productFlavors.any { it.second == "playstore" }
-        variant.applicationId.set(if (isPlaystore) "com.nuvio.appdebug" else "com.nuviodebug.com")
+        variant.applicationId.set(if (isPlaystore) "com.nuvcloud.tv.play.debug" else "com.nuvcloud.tv.debug")
     }
     // Only the full flavor ships the in-app updater.
     onVariants(selector().withFlavor("distribution" to "full")) { variant ->
@@ -511,6 +524,7 @@ dependencies {
     implementation(libs.retrofit)
     implementation(libs.retrofit.moshi)
     implementation(libs.okhttp)
+    implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0")
     // Bounded-time matching for native stream profile rules.
     implementation(libs.re2j)
     implementation(libs.okhttp.logging)

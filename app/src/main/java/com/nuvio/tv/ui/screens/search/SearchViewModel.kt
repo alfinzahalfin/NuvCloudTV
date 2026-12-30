@@ -258,7 +258,26 @@ class SearchViewModel @Inject constructor(
         }
     }
 
+    private var providerMode = false
+
+    fun selectProviderMode(active: Boolean) {
+        if (providerMode == active) return
+        providerMode = active
+        cancelSearchRun()
+        suggestionJob?.cancel()
+        liveSearchJob?.cancel()
+        catalogRowsUpdateJob?.cancel()
+        lastRequestKey = null
+        lastCompletedRequestKey = null
+        _uiState.update { it.copy(suggestions = emptyList(), catalogRows = emptyList(), isSearching = false, error = null) }
+        if (!active) performSearch(_uiState.value.query)
+    }
+
     private fun onQueryChanged(query: String) {
+        if (providerMode) {
+            _uiState.update { it.copy(query = query, submittedQuery = query.trim()) }
+            return
+        }
         if (query == _uiState.value.query) {
             return
         }
@@ -533,6 +552,7 @@ class SearchViewModel @Inject constructor(
         rememberToHistory: Boolean = false,
         keepSuggestions: Boolean = false
     ) {
+        if (providerMode) return
         val query = rawQuery.trim()
         if (!keepSuggestions) {
             suggestionJob?.cancel()

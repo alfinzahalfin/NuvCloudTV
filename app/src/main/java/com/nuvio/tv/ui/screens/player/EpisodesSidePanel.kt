@@ -125,12 +125,13 @@ internal fun EpisodesSidePanel(
     // Right panel only (scrim is handled in PlayerScreen)
     Box(
         modifier = modifier
-            .fillMaxHeight()
-            .width(520.dp)
-            .clip(RoundedCornerShape(topStart = NuvioTheme.spacing.lg, bottomStart = NuvioTheme.spacing.lg))
-            .background(NuvioTheme.colors.BackgroundElevated)
+            .padding(end = 12.dp)
+            .fillMaxHeight(0.92f)
+            .width((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.40f).coerceIn(320f, 440f).dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(NuvioTheme.colors.BackgroundElevated.copy(alpha = 0.94f))
     ) {
-        Column(modifier = Modifier.padding(NuvioTheme.spacing.xl)) {
+        Column(modifier = Modifier.padding(14.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,

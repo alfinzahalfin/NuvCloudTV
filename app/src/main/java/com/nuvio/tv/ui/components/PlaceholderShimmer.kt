@@ -8,7 +8,10 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import com.nuvio.tv.core.runtime.DeviceMemoryProfile
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -27,6 +30,9 @@ private val PLACEHOLDER_SHIMMER_COLOR_STOPS = arrayOf(
 
 @Composable
 fun rememberPlaceholderShimmerOffsetState(label: String): State<Float> {
+    if (!DeviceMemoryProfile.allowPlaceholderShimmer) {
+        return remember { mutableFloatStateOf(0.5f) }
+    }
     val shimmerTransition = rememberInfiniteTransition(label = label)
     return shimmerTransition.animateFloat(
         initialValue = -1f,

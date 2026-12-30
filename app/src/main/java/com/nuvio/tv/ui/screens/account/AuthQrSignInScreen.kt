@@ -539,6 +539,7 @@ private fun AuthQrCodeBlock(
     if (qrBitmap != null) {
         Image(
             bitmap = qrBitmap,
+            filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
             contentDescription = stringResource(R.string.cd_qr_login),
             modifier = Modifier
                 .size(qrSize)

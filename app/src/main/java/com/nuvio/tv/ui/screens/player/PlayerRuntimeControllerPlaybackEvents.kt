@@ -998,6 +998,7 @@ internal fun PlayerRuntimeController.saveWatchProgressInternal(
     syncRemote: Boolean = true,
     naturalEnd: Boolean = false
 ) {
+    cloudProgressKey?.let { saveCloudMark(it, position, duration, naturalEnd); return }
     // Another title of the disc, an extra, is not the item's progress.
     if (isPlayingDiscExtra()) return
     if (contentType.equals("cloud", ignoreCase = true)) {
@@ -1518,7 +1519,7 @@ internal fun PlayerRuntimeController.scheduleProgressSyncAfterSeek() {
 fun PlayerRuntimeController.scheduleHideControls() {
     hideControlsJob?.cancel()
     hideControlsJob = scope.launch {
-        delay(3000)
+        delay(context.getSharedPreferences("viewing_$profileId", 0).getInt("hide", 3).coerceIn(2, 10) * 1000L)
         if (_uiState.value.isPlaying && !_uiState.value.showAudioOverlay &&
             !_uiState.value.showSubtitleOverlay && !_uiState.value.showSubtitleStylePanel &&
             !_uiState.value.showSpeedDialog && !_uiState.value.showMoreDialog &&

@@ -594,6 +594,7 @@ internal fun PlayerRuntimeController.loadSavedProgressFor(season: Int?, episode:
  * player lifecycle and can lose the resume position entirely.
  */
 internal suspend fun PlayerRuntimeController.loadSavedProgressSuspend(season: Int?, episode: Int?) {
+    cloudProgressKey?.let { loadCloudMark(it); return }
     val isCloudLibraryPlayback = contentType.equals("cloud", ignoreCase = true)
     val progressContentId = contentId
     if (!isCloudLibraryPlayback && progressContentId == null) return
@@ -758,7 +759,7 @@ internal fun PlayerRuntimeController.tryApplyPendingResumeProgress(player: Playe
     }
 
     if (target > 0L) {
-        player.seekTo(target)
+        player.seekTo(resumeWithContext(target, context.getSharedPreferences("tv_options", 0).getInt("rewind", 0)))
     }
     _uiState.update { it.copy(pendingSeekPosition = null) }
     pendingResumeProgress = null
@@ -783,7 +784,7 @@ internal fun PlayerRuntimeController.resolvePendingInitialResumePosition(): Long
     if (target <= 0L && saved.progressPercent == null) {
         clearPendingInitialResumePosition()
     }
-    return target.coerceAtLeast(0L)
+    return resumeWithContext(target, context.getSharedPreferences("tv_options", 0).getInt("rewind", 0))
 }
 
 internal fun PlayerRuntimeController.clearPendingInitialResumePosition() {

@@ -146,7 +146,8 @@ fun SearchScreen(
     viewModel: SearchViewModel = hiltViewModel(),
     onNavigateToDetail: (String, String, String) -> Unit,
     onNavigateToSeeAll: (catalogId: String, addonId: String, type: String) -> Unit = { _, _, _ -> },
-    onOpenDiscover: () -> Unit = {}
+    onOpenDiscover: () -> Unit = {},
+    onCloudPlayback: (String) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val watchedMovieIds by viewModel.watchedMovieIds.collectAsState()
@@ -167,6 +168,9 @@ fun SearchScreen(
     // Track the whole input row, including voice and Discover.
     var inputRowHasFocus by remember { mutableStateOf(false) }
     var isRecentSearchSectionFocused by remember { mutableStateOf(false) }
+    var cloudActive by rememberSaveable { mutableStateOf(false) }
+    var cloudAvailable by remember { mutableStateOf(false) }
+    val cloudSourceFocus = remember { FocusRequester() }
     var focusResults by remember { mutableStateOf(false) }
     var pendingFocusMoveToResultsQuery by remember { mutableStateOf<String?>(null) }
     var pendingFocusMoveSawSearching by remember { mutableStateOf(false) }
@@ -654,7 +658,7 @@ fun SearchScreen(
                 SearchInputField(
                     modifier = Modifier.onFocusChanged { inputRowHasFocus = it.hasFocus },
                     query = uiState.query,
-                    canMoveToResults = canMoveToResults,
+                    canMoveToResults = canMoveToResults || cloudAvailable,
                     voiceFocusRequester = if (isVoiceSearchAvailable) voiceFocusRequester else null,
                     searchFocusRequester = searchFocusRequester,
                     onSearchFieldFocusChanged = { focused ->
@@ -666,7 +670,7 @@ fun SearchScreen(
                     onQueryChanged = handleQueryChanged,
                     onQueryCleared = handleQueryCleared,
                     onSubmit = {
-                        submitCurrentQuery(uiState.query.trim())
+                        if (cloudActive) cloudSourceFocus.requestFocus() else submitCurrentQuery(uiState.query.trim())
                     },
                     showVoiceSearch = isVoiceSearchAvailable,
                     isVoiceListening = isVoiceListening,
@@ -676,7 +680,7 @@ fun SearchScreen(
                         // D-pad down from the text field is the user's confirmation that the
                         // live-search results are useful, even before a particular card opens.
                         viewModel.onEvent(SearchEvent.RememberSearchFromTextInput)
-                        focusResults = true
+                        if (cloudAvailable) cloudSourceFocus.requestFocus() else focusResults = true
                     },
                     onOpenDiscover = {
                         // Arm the restore so coming back lands on this button rather than the
@@ -690,8 +694,19 @@ fun SearchScreen(
                     clearHistoryFocusRequester = if (showRecentSearches) recentClearHistoryFocusRequester else null,
                     isScreenActive = isScreenActive
                 )
+                CloudProviderPanel(
+                    query = trimmedQuery, sourceFocus = cloudSourceFocus,
+                    onMode = { available, selected ->
+                        cloudAvailable = available
+                        viewModel.selectProviderMode(selected)
+                        cloudActive = selected
+                        if (selected) focusResults = false
+                    },
+                    onPlay = onCloudPlayback
+                )
             }
 
+            if (cloudActive) return@LazyColumn
             if (isDiscoverMode) {
                 if (showRecentSearches) {
                     item(key = "recent_searches") {
@@ -1050,7 +1065,7 @@ private fun RecentSearchesSection(
                     focusedContainerColor = NuvioTheme.colors.FocusBackground,
                     focusedContentColor = NuvioTheme.colors.Primary
                 ),
-                shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
+                shape = ButtonDefaults.shape(RoundedCornerShape(50))
             ) {
                 Text(text = stringResource(R.string.search_recent_clear))
             }
@@ -1111,7 +1126,7 @@ private fun RecentSearchesSection(
                             focusedContentColor = NuvioTheme.colors.Primary
                         ),
                         scale = ButtonDefaults.scale(focusedScale = 1f),
-                        shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
+                        shape = ButtonDefaults.shape(RoundedCornerShape(50))
                     ) {
                         Text(
                             text = recentQuery,
@@ -1158,7 +1173,7 @@ private fun RecentSearchesSection(
                                     Modifier.border(
                                         width = NuvioTheme.spacing.xxs,
                                         color = NuvioTheme.colors.FocusRing,
-                                        shape = RoundedCornerShape(NuvioTheme.radii.md)
+                                        shape = RoundedCornerShape(50)
                                     )
                                 } else {
                                     Modifier
@@ -1172,7 +1187,7 @@ private fun RecentSearchesSection(
                         ),
                         scale = TvIconButtonDefaults.scale(focusedScale = 1f),
                         shape = TvIconButtonDefaults.shape(
-                            shape = RoundedCornerShape(NuvioTheme.radii.md)
+                            shape = RoundedCornerShape(50)
                         )
                     ) {
                         Icon(
@@ -1237,11 +1252,11 @@ private fun SearchInputField(
                     .border(
                         width = if (isDiscoverButtonFocused) NuvioTheme.spacing.xxs else NuvioTheme.spacing.hairline,
                         color = if (isDiscoverButtonFocused) NuvioTheme.colors.FocusRing else NuvioTheme.colors.Border,
-                        shape = RoundedCornerShape(NuvioTheme.radii.md)
+                        shape = RoundedCornerShape(50)
                     )
                     .background(
                         color = NuvioTheme.colors.BackgroundCard,
-                        shape = RoundedCornerShape(NuvioTheme.radii.md)
+                        shape = RoundedCornerShape(50)
                     )
             ) {
                 Icon(
@@ -1333,11 +1348,11 @@ private fun SearchInputField(
                         .border(
                             width = if (isVoiceButtonFocused || isVoiceListening) NuvioTheme.spacing.xxs else NuvioTheme.spacing.hairline,
                             color = if (isVoiceListening) themeAccent else if (isVoiceButtonFocused) NuvioTheme.colors.FocusRing else NuvioTheme.colors.Border,
-                            shape = RoundedCornerShape(NuvioTheme.radii.md)
+                            shape = RoundedCornerShape(50)
                         )
                         .background(
                             color = if (isVoiceListening) themeAccent.copy(alpha = 0.15f) else NuvioTheme.colors.BackgroundCard,
-                            shape = RoundedCornerShape(NuvioTheme.radii.md)
+                            shape = RoundedCornerShape(50)
                         )
                 ) {
                     Icon(
@@ -1439,7 +1454,7 @@ private fun SearchInputField(
                 }
             ),
             singleLine = true,
-            shape = RoundedCornerShape(NuvioTheme.radii.md),
+            shape = RoundedCornerShape(50),
             placeholder = {
                 Text(
                     text = stringResource(R.string.search_placeholder),
@@ -1477,11 +1492,11 @@ private fun SearchInputField(
                     .border(
                         width = if (isClearButtonFocused) NuvioTheme.spacing.xxs else NuvioTheme.spacing.hairline,
                         color = if (isClearButtonFocused) NuvioTheme.colors.FocusRing else NuvioTheme.colors.Border,
-                        shape = RoundedCornerShape(NuvioTheme.radii.md)
+                        shape = RoundedCornerShape(50)
                     )
                     .background(
                         color = NuvioTheme.colors.BackgroundCard,
-                        shape = RoundedCornerShape(NuvioTheme.radii.md)
+                        shape = RoundedCornerShape(50)
                     )
             ) {
                 Icon(

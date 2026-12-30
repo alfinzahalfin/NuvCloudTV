@@ -13,6 +13,22 @@ import java.io.File
 
 object ApkInstaller {
 
+    @Suppress("DEPRECATION")
+    internal fun validate(context: Context, file: File) {
+        val pm = context.packageManager
+        val modern = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+        val flags = if (modern) android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+            else android.content.pm.PackageManager.GET_SIGNATURES
+        val installed = pm.getPackageInfo(context.packageName, flags)
+        val update = requireNotNull(pm.getPackageArchiveInfo(file.absolutePath, flags)) { "Invalid APK" }
+        require(update.packageName == context.packageName)
+        require(if (modern) update.longVersionCode > installed.longVersionCode else update.versionCode > installed.versionCode)
+        fun signers(info: PackageInfo) = if (modern) info.signingInfo?.apkContentsSigners?.toSet()
+            else info.signatures?.toSet()
+        val expected = signers(installed)
+        require(!expected.isNullOrEmpty() && expected == signers(update)) { "APK signing certificate mismatch" }
+    }
+
     /** Install sessions accept dex metadata from Android 9. */
     val supportsDexMetadata: Boolean
         get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
@@ -48,6 +64,7 @@ object ApkInstaller {
         background: Boolean,
         withDexMetadata: Boolean = true
     ) {
+        validate(context, apkFile)
         val packageInstaller = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(context.packageName)
@@ -92,6 +109,7 @@ object ApkInstaller {
      * offers to open it again.
      */
     fun launchSystemInstaller(context: Context, apkFile: File) {
+        validate(context, apkFile)
         UpdateRelaunchReceiver.cancelReopen(context)
         val authority = "${BuildConfig.APPLICATION_ID}.fileprovider"
         val uri = FileProvider.getUriForFile(context, authority, apkFile)

@@ -2,6 +2,7 @@ package com.nuvio.tv.core.plugin
 
 import android.util.Log
 import com.nuvio.tv.BuildConfig
+import com.nuvio.tv.core.runtime.DeviceMemoryProfile
 import com.nuvio.tv.core.plugin.cloudstream.toNuvioType
 import com.nuvio.tv.core.plugin.cloudstream.tvTypeFromString
 import com.nuvio.tv.core.plugin.cloudstream.ExternalExtensionLoader
@@ -52,10 +53,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val TAG = "PluginManager"
-// Scrapers are network-bound, not CPU-bound. Running more concurrently lets slow
-// providers overlap with fast ones instead of batching in groups of 5. OkHttp's
-// dispatcher + the providers' own internal parallelism stay the real bottleneck.
-private const val MAX_CONCURRENT_SCRAPERS = 10
 private const val MAX_RESULT_ITEMS = 150
 private const val MAX_RESPONSE_SIZE = 5 * 1024 * 1024L
 // Outer safety-net timeout for scrapers. The runner now internally caps loadLinks
@@ -83,7 +80,7 @@ class PluginManager @Inject constructor(
     private val manifestAdapter = moshi.adapter(PluginManifest::class.java)
     
     private val httpClient = OkHttpClient.Builder()
-        .dns(com.nuvio.tv.core.network.IPv4FirstDns())
+        .dns(com.nuvio.tv.core.network.IPv4FirstDns(com.nuvio.tv.core.network.CatalogDns))
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
@@ -214,13 +211,15 @@ class PluginManager @Inject constructor(
     // Single-flight map to prevent duplicate scraper executions
     private val inFlightScrapers = ConcurrentHashMap<String, kotlinx.coroutines.Deferred<List<LocalScraperResult>>>()
     
-    // Semaphore to limit concurrent scrapers
-    private val scraperSemaphore = Semaphore(MAX_CONCURRENT_SCRAPERS)
+    // Share permits across repositories, including simultaneous refreshes at startup.
+    private val tier = DeviceMemoryProfile.current.tier
+    private val downloadSemaphore = Semaphore(tier.extensionDownloadLimit)
+    private val scraperSemaphore = Semaphore(tier.providerLimit)
 
     
     @OptIn(ExperimentalCoroutinesApi::class)
     private val pluginDispatcher: CoroutineDispatcher =
-        Executors.newFixedThreadPool(MAX_CONCURRENT_SCRAPERS) { runnable ->
+        Executors.newFixedThreadPool(tier.providerLimit) { runnable ->
             Thread({
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
                 runnable.run()
@@ -231,7 +230,7 @@ class PluginManager @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val scraperOrchestrationDispatcher: CoroutineDispatcher =
-        Dispatchers.IO.limitedParallelism(MAX_CONCURRENT_SCRAPERS)
+        Dispatchers.IO.limitedParallelism(tier.providerLimit)
     
     // Flow of all repositories
     val repositories: Flow<List<PluginRepository>> = dataStore.repositories
@@ -464,12 +463,12 @@ class PluginManager @Inject constructor(
             description = parseResult.description,
             enabled = true,
             lastUpdated = System.currentTimeMillis(),
-            scraperCount = parseResult.plugins.size,
+            catalog = parseResult.plugins.distinctBy { it.internalName },
+            scraperCount = parseResult.plugins.distinctBy { it.internalName }.size,
             type = RepositoryType.EXTERNAL_DEX
         )
 
         dataStore.addRepository(repo)
-        downloadDexExtensions(repo.id, parseResult.plugins)
 
         Log.d(TAG, "External repository added: ${repo.name} with ${parseResult.plugins.size} extensions")
         triggerRemoteSync()
@@ -651,12 +650,21 @@ class PluginManager @Inject constructor(
                 // recent repositories that are missing scraper rows.
                 val missingScrapers =
                     activeScrapers.count { scraper -> scraper.repositoryId == repo.id } < repo.scraperCount
-                due || missingScrapers
+                due || (if (repo.type == RepositoryType.EXTERNAL_DEX) repo.catalog.isEmpty() else missingScrapers)
             }
         Log.d(TAG, "Startup plugin refresh: ${repos.size} repositories")
         repos.forEach { repo ->
             // Lock per repository so a long sweep does not block add/remove/toggle for minutes.
-            reconcileMutex.withLock { refreshRepositoryLocked(repo.id) }
+            val refreshed = reconcileMutex.withLock { refreshRepositoryLocked(repo.id) }
+            if (refreshed.isSuccess && repo.enabled && repo.type == RepositoryType.EXTERNAL_DEX && repo.autoUpdateInstalled) {
+                try {
+                    installCloud(repo.id, updatesOnly = true, automatic = true)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    Log.w(TAG, "Automatic update incomplete for ${repo.id}")
+                }
+            }
         }
     }
 
@@ -690,6 +698,48 @@ class PluginManager @Inject constructor(
         }
     }
 
+    suspend fun setCloudUpdates(repoId: String, enabled: Boolean) = reconcileMutex.withLock {
+        val repo = repositories.first().first { it.id == repoId && it.type == RepositoryType.EXTERNAL_DEX }
+        dataStore.updateRepository(repo.copy(autoUpdateInstalled = enabled))
+    }
+
+    suspend fun installCloud(repoId: String, entryName: String? = null, updatesOnly: Boolean = false, automatic: Boolean = false): Int =
+        reconcileMutex.withLock {
+            val repo = repositories.first().first { it.id == repoId && it.type == RepositoryType.EXTERNAL_DEX }
+            if (automatic && (!repo.autoUpdateInstalled || !repo.enabled || !pluginsEnabled.first())) return@withLock 0
+            val installed = scrapers.first().associateBy { it.id }
+            val entries = repo.catalog.filter { item ->
+                val old = installed["$repoId:${item.internalName}"]
+                when {
+                    automatic && (old?.enabled != true || item.status != 1) -> false
+                    entryName != null -> entryName == item.internalName
+                    old == null -> !updatesOnly
+                    else -> item.version > (old.version.toIntOrNull() ?: 0)
+                }
+            }
+            if (entryName != null) require(entries.size == 1)
+            if (entries.isEmpty()) return@withLock 0
+            val count = downloadDexExtensions(repoId, entries)
+            check(count == entries.size) { "$count / ${entries.size}" }
+            count
+        }
+
+    suspend fun rollbackCloud(scraperId: String) = reconcileMutex.withLock {
+        val all = dataStore.scrapers.first()
+        val target = all.first { it.id == scraperId && it.type == RepositoryType.EXTERNAL_DEX }
+        val repo = repositories.first().first { it.id == target.repositoryId }
+        if (repo.autoUpdateInstalled) dataStore.updateRepository(repo.copy(autoUpdateInstalled = false))
+        val version = withContext(Dispatchers.IO) { externalExtensionLoader.restoreInstalled(scraperId) }
+        dataStore.saveScrapers(all.map { if (it.id == scraperId) it.copy(version = version) else it })
+    }
+
+    suspend fun uninstallCloud(scraperId: String) = reconcileMutex.withLock {
+        val all = dataStore.scrapers.first()
+        val target = all.first { it.id == scraperId && it.type == RepositoryType.EXTERNAL_DEX }
+        dataStore.saveScrapers(all.filterNot { it.id == target.id })
+        deleteScraperArtifact(target)
+    }
+
     private suspend fun refreshExternalRepository(repo: PluginRepository): Result<Unit> {
         val parseResult = externalRepoParser.tryParse(repo.url)
             ?: return Result.failure(Exception("Failed to parse external repository"))
@@ -697,12 +747,10 @@ class PluginManager @Inject constructor(
         val updatedRepo = repo.copy(
             name = parseResult.name,
             lastUpdated = System.currentTimeMillis(),
-            scraperCount = parseResult.plugins.size
+            catalog = parseResult.plugins.distinctBy { it.internalName },
+            scraperCount = parseResult.plugins.distinctBy { it.internalName }.size
         )
         dataStore.updateRepository(updatedRepo)
-
-        downloadDexExtensions(repo.id, parseResult.plugins)
-
         return Result.success(Unit)
     }
     
@@ -1266,7 +1314,6 @@ class PluginManager @Inject constructor(
         val existingRepoScrapers = existingScrapers.filter { it.repositoryId == repoId }
         val repoDisabled = existingRepoScrapers.any { it.manifestEnabled } &&
             existingRepoScrapers.none { it.enabled }
-        val downloadSemaphore = Semaphore(MAX_PARALLEL_DOWNLOADS)
         val newScrapers = java.util.Collections.synchronizedList(mutableListOf<ScraperInfo>())
 
         // Download all extensions in parallel with limited concurrency
@@ -1276,7 +1323,8 @@ class PluginManager @Inject constructor(
                     try {
                         val scraperId = "$repoId:${plugin.internalName}"
 
-                        val file = externalExtensionLoader.downloadExtension(scraperId, plugin.url)
+                        val previous = existingScrapers.firstOrNull { it.id == scraperId && it.version != plugin.version.toString() }
+                        val file = externalExtensionLoader.downloadExtension(scraperId, plugin.url, previous?.version)
                         if (file == null) {
                             Log.e(TAG, "Failed to download extension: ${plugin.name}")
                             return@withPermit
@@ -1298,10 +1346,11 @@ class PluginManager @Inject constructor(
                             version = plugin.version.toString(),
                             filename = plugin.url,
                             supportedTypes = supportedTypes,
-                            enabled = existingScrapers.firstOrNull { it.id == scraperId }?.enabled ?: !repoDisabled,
+                            enabled = existingScrapers.firstOrNull { it.id == scraperId }?.enabled ?:
+                                (!repoDisabled && !PluginSafety.isVideoEasyScraper(scraperId, plugin.name, plugin.url)),
                             manifestEnabled = plugin.status == 1,
                             logo = plugin.iconUrl,
-                            contentLanguage = emptyList(),
+                            contentLanguage = listOfNotNull(plugin.language),
                             formats = null,
                             type = RepositoryType.EXTERNAL_DEX
                         )
@@ -1324,10 +1373,10 @@ class PluginManager @Inject constructor(
         dataStore.saveScrapers(existingScrapers)
 
         Log.d(TAG, "Downloaded ${newScrapers.size}/${plugins.size} extensions for repo $repoId")
+        newScrapers.size
     }
 
     companion object {
-        private const val MAX_PARALLEL_DOWNLOADS = 10
         private const val STARTUP_REFRESH_MIN_AGE_MS = 6 * 60 * 60 * 1000L
     }
 }

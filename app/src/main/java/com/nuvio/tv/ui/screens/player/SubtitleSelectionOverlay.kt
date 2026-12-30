@@ -425,7 +425,8 @@ internal fun SubtitleSelectionOverlay(
         onDismiss = onDismiss,
         modifier = modifier,
         captureKeys = false,
-        contentPadding = PaddingValues(start = 52.dp, end = 52.dp, top = 36.dp, bottom = 76.dp)
+        bottomDock = true,
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
     ) {
         LaunchedEffect(visible) {
             if (!visible) return@LaunchedEffect
@@ -498,13 +499,6 @@ internal fun SubtitleSelectionOverlay(
         }
 
         Column(verticalArrangement = Arrangement.Bottom) {
-            Text(
-                text = stringResource(R.string.subtitle_dialog_title),
-                style = MaterialTheme.typography.headlineMedium,
-                color = Color.White,
-                modifier = Modifier.padding(bottom = NuvioTheme.spacing.md)
-            )
-
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 SubtitleLanguageRail(
                     items = languageItems,
@@ -1186,7 +1180,7 @@ private fun RailColumn(
     content: @Composable () -> Unit
 ) {
     Column(
-        modifier = modifier.width(width),
+        modifier = modifier.width(width * (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 925f).coerceAtMost(1f)),
         verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
     ) {
         Text(

@@ -556,6 +556,7 @@ internal class AudioSyncFallback private constructor(
 
         /** Settings persistence and the speech model. Safe to call more than once. */
         fun initialize(context: Context) {
+            if (!com.nuvio.tv.BuildConfig.SPEECH_SYNC) return
             if (!initialized.compareAndSet(false, true)) return
             val appContext = context.applicationContext
             val preferences = appContext.getSharedPreferences("nuvio_audio_sync_settings", Context.MODE_PRIVATE)

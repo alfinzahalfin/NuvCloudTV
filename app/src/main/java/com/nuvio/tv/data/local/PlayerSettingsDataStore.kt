@@ -1259,7 +1259,10 @@ class PlayerSettingsDataStore @Inject constructor(
                         android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O,
                 subtitleStyle = run {
                     val resolvedPreferredLanguage = resolveSubtitlePreferredLanguage(
-                        prefs[subtitlePreferredLanguageKey],
+                        prefs[subtitlePreferredLanguageKey] ?: "id".takeIf {
+                            prefs[subtitleSecondaryLanguageKey] == null &&
+                                context.resources.configuration.locales[0].language in setOf("id", "in")
+                        },
                         prefs[subtitleSecondaryLanguageKey]
                     )
                     SubtitleStyleSettings(

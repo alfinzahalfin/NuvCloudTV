@@ -50,9 +50,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import coil3.request.allowHardware
 import coil3.request.crossfade
 import com.nuvio.tv.ui.util.LocalRecompositionHighlighterEnabled
 import com.nuvio.tv.ui.util.contentTextDirection
@@ -294,7 +296,24 @@ internal fun ModernHeroScene(
     onTrailerEnded: () -> Unit,
     onFirstFrameRendered: () -> Unit
 ) {
+    val theme = NuvioTheme.currentTheme
+    val dynamic = !com.nuvio.tv.core.runtime.DeviceMemoryProfile.isUltraLowRam &&
+        theme != com.nuvio.tv.domain.model.AppTheme.OBSIDIAN
+    var artwork by remember(dynamic) { mutableStateOf<coil3.BitmapImage?>(null) }
+    var wash by remember(theme) { mutableStateOf(bgColor) }
+    LaunchedEffect(artwork, theme) {
+        val image = artwork ?: return@LaunchedEffect
+        val sampled = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            com.nuvio.tv.ui.components.sampleCoverGlow(image.bitmap)
+        } ?: bgColor
+        wash = androidx.compose.ui.graphics.lerp(bgColor, sampled,
+            if (theme == com.nuvio.tv.domain.model.AppTheme.DYNAMIC) 0.34f else 0.15f)
+    }
+    val tint by androidx.compose.animation.animateColorAsState(
+        wash, animationSpec = androidx.compose.animation.core.tween(420), label = "heroTint"
+    )
     ModernHeroMediaLayer(
+        onArtwork = if (dynamic) { image -> artwork = image } else null,
         heroBackdrop = { state().heroBackdrop },
         enrichmentActive = { state().enrichmentActive },
         shouldPlayHeroTrailer = { state().shouldPlayTrailer },
@@ -311,7 +330,7 @@ internal fun ModernHeroScene(
         requestHeightPx = requestHeightPx
     )
     ModernHeroGradientLayer(
-        bgColor = bgColor,
+        bgColor = tint,
         isFullScreen = isFullScreen,
         modifier = modifier
     )
@@ -319,6 +338,7 @@ internal fun ModernHeroScene(
 
 @Composable
 internal fun ModernHeroMediaLayer(
+    onArtwork: ((coil3.BitmapImage) -> Unit)? = null,
     heroBackdrop: () -> String?,
     enrichmentActive: () -> Boolean,
     shouldPlayHeroTrailer: () -> Boolean,
@@ -368,12 +388,14 @@ internal fun ModernHeroMediaLayer(
     val imageModel = remember(
         localContext,
         displayedBackdrop,
+        onArtwork != null,
         requestWidthPx,
         requestHeightPx
     ) {
         displayedBackdrop?.let { rawUrl ->
             ImageRequest.Builder(localContext)
                 .data(rawUrl)
+                .apply { if (onArtwork != null) allowHardware(false) }
                 .size(width = requestWidthPx, height = requestHeightPx)
                 .build()
         }
@@ -392,10 +414,14 @@ internal fun ModernHeroMediaLayer(
             isTrailerOverlayVisible = { transitionProgressState.value > 0f },
             snapBlend = { target -> backdropBlend.snapTo(target) },
             animateBlend = { target ->
-                backdropBlend.animateTo(
-                    targetValue = target,
-                    animationSpec = tween(durationMillis = NuvioMotion.tokens.durations.overlay)
-                )
+                if (com.nuvio.tv.core.runtime.DeviceMemoryProfile.allowImageCrossfade) {
+                    backdropBlend.animateTo(
+                        targetValue = target,
+                        animationSpec = tween(durationMillis = NuvioMotion.tokens.durations.overlay)
+                    )
+                } else {
+                    backdropBlend.snapTo(target)
+                }
             }
         )
     }
@@ -445,7 +471,12 @@ internal fun ModernHeroMediaLayer(
                 AsyncImage(
                     model = currentSlotAModel,
                     contentDescription = null,
-                    onSuccess = { slotController.onSuccess(0, currentSlotAModel) },
+                    onSuccess = { success ->
+                        slotController.onSuccess(0, currentSlotAModel)
+                        if (currentSlotAModel == currentImageModel) {
+                            (success.result.image as? coil3.BitmapImage)?.let { onArtwork?.invoke(it) }
+                        }
+                    },
                     onError = { slotController.onError(0, currentSlotAModel) },
                     modifier = Modifier
                         .fillMaxSize()
@@ -464,7 +495,12 @@ internal fun ModernHeroMediaLayer(
                 AsyncImage(
                     model = currentSlotBModel,
                     contentDescription = null,
-                    onSuccess = { slotController.onSuccess(1, currentSlotBModel) },
+                    onSuccess = { success ->
+                        slotController.onSuccess(1, currentSlotBModel)
+                        if (currentSlotBModel == currentImageModel) {
+                            (success.result.image as? coil3.BitmapImage)?.let { onArtwork?.invoke(it) }
+                        }
+                    },
                     onError = { slotController.onError(1, currentSlotBModel) },
                     modifier = Modifier
                         .fillMaxSize()
@@ -553,21 +589,21 @@ internal fun ModernHeroGradientLayer(
             }
             .drawWithCache {
                 val fullScreen = isFullScreen()
-                val horizontalFadeEndX = size.width * if (fullScreen) 0.65f else 0.45f
+                val horizontalFadeEndX = size.width * if (fullScreen) 0.68f else 0.50f
                 val colorStops = if (fullScreen) {
                     arrayOf(
                         0.0f to bgColor,
-                        0.22f to bgColor.copy(alpha = 0.90f),
-                        0.46f to bgColor.copy(alpha = 0.80f),
-                        0.76f to bgColor.copy(alpha = 0.42f),
+                        0.20f to bgColor.copy(alpha = 0.92f),
+                        0.45f to bgColor.copy(alpha = 0.72f),
+                        0.74f to bgColor.copy(alpha = 0.30f),
                         1.0f to Color.Transparent
                     )
                 } else {
                     arrayOf(
                         0.0f to bgColor,
-                        0.22f to bgColor.copy(alpha = 0.86f),
-                        0.46f to bgColor.copy(alpha = 0.56f),
-                        0.76f to bgColor.copy(alpha = 0.16f),
+                        0.20f to bgColor.copy(alpha = 0.88f),
+                        0.46f to bgColor.copy(alpha = 0.54f),
+                        0.76f to bgColor.copy(alpha = 0.14f),
                         1.0f to Color.Transparent
                     )
                 }
@@ -585,20 +621,20 @@ internal fun ModernHeroGradientLayer(
                     )
                 }
 
-                val bottomStripStartY = size.height * if (fullScreen) 0.64f else 0.82f
+                val bottomStripStartY = size.height * if (fullScreen) 0.58f else 0.74f
                 val verticalGradient = Brush.verticalGradient(
                     colorStops = if (fullScreen) {
                         arrayOf(
                             0.0f to Color.Transparent,
-                            0.30f to bgColor.copy(alpha = 0.35f),
-                            0.60f to bgColor.copy(alpha = 0.75f),
+                            0.32f to bgColor.copy(alpha = 0.32f),
+                            0.64f to bgColor.copy(alpha = 0.76f),
                             1.0f to bgColor
                         )
                     } else {
                         arrayOf(
                             0.0f to Color.Transparent,
-                            0.40f to bgColor.copy(alpha = 0.25f),
-                            0.75f to bgColor.copy(alpha = 0.65f),
+                            0.36f to bgColor.copy(alpha = 0.24f),
+                            0.72f to bgColor.copy(alpha = 0.68f),
                             1.0f to bgColor
                         )
                     },
@@ -710,7 +746,7 @@ private fun HeroTitleContent(
         preview.logo?.let {
             ImageRequest.Builder(context)
                 .data(it)
-                .crossfade(true)
+                .crossfade(com.nuvio.tv.core.runtime.DeviceMemoryProfile.allowImageCrossfade)
                 .size(width = logoMaxWidthPx, height = logoHeightPx)
                 .build()
         }
@@ -726,7 +762,13 @@ private fun HeroTitleContent(
     val scaledTitleStyle = remember(headlineLarge, titleScale) {
         headlineLarge.copy(
             fontSize = headlineLarge.fontSize * titleScale,
-            lineHeight = headlineLarge.lineHeight * titleScale
+            lineHeight = headlineLarge.lineHeight * titleScale,
+            letterSpacing = (-0.4).sp,
+            shadow = androidx.compose.ui.graphics.Shadow(
+                color = Color.Black.copy(alpha = 0.55f),
+                offset = Offset(0f, 2f),
+                blurRadius = 8f
+            )
         )
     }
     val scaledDescriptionStyle = remember(bodyMedium, descriptionScale) {

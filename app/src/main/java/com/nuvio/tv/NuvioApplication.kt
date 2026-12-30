@@ -3,6 +3,7 @@ package com.nuvio.tv
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.Application
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
@@ -31,7 +32,9 @@ import coil3.bitmapFactoryMaxParallelism
 import okio.Path.Companion.toOkioPath
 import com.nuvio.tv.core.diagnostics.SentryInitializer
 import com.nuvio.tv.core.image.StaleWhileRevalidateCacheStrategy
+import com.nuvio.tv.core.runtime.DeviceMemoryProfile
 import com.nuvio.tv.core.runtime.PluginRuntimeHooks
+import com.nuvio.tv.core.player.TrailerPlayerPool
 import com.nuvio.tv.core.sync.androidtv.AndroidTvChannelSyncService
 import com.nuvio.tv.core.network.IPv4FirstDns
 import com.nuvio.tv.core.network.NoDelaySocketFactory
@@ -69,6 +72,10 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
     @Inject lateinit var plexArtworkSigner: Lazy<PlexArtworkSigner>
     @Inject lateinit var siloArtworkRefresher: Lazy<SiloArtworkRefresher>
     @Inject lateinit var homeCatalogPrefetcher: Lazy<HomeCatalogPrefetcher>
+    @Inject lateinit var trailerPlayerPool: Lazy<TrailerPlayerPool>
+
+    @Volatile
+    private var imageLoaderInitialized: Boolean = false
 
     private val appStartupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val deferredServicesStarted = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -115,8 +122,9 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onCreate() {
-        // Before super.onCreate(): Hilt creates injected services there, and the budget is read once.
+        // Before super.onCreate(): Hilt creates injected services there, and the budgets are read once.
         MemoryBudget.init(this)
+        DeviceMemoryProfile.init(this)
         super.onCreate()
         registerActivityLifecycleCallbacks(com.nuvio.tv.core.usenet.UsenetAppLifecycle())
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
@@ -134,6 +142,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
             override fun onActivityDestroyed(activity: Activity) = Unit
         })
         SentryInitializer.start(this, sentrySettingsDataStore)
+        com.nuvio.tv.core.network.CatalogDns.initialize(this)
         PluginRuntimeHooks.onApplicationCreate(this)
         // Load locale synchronously so it's available before Activity.attachBaseContext.
         // SharedPreferences reads are fast (cached in memory after first access).
@@ -144,10 +153,13 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun newImageLoader(context: android.content.Context): ImageLoader {
+        val memoryProfile = DeviceMemoryProfile.current
+        imageLoaderInitialized = true
+
         val imageOkHttpClient by lazy {
             val imageDispatcher = okhttp3.Dispatcher().apply {
-                maxRequests = 32
-                maxRequestsPerHost = 16
+                maxRequests = memoryProfile.imageMaxRequests
+                maxRequestsPerHost = memoryProfile.imageMaxRequestsPerHost
             }
             OkHttpClient.Builder()
                 .dispatcher(imageDispatcher)
@@ -199,42 +211,89 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
                 )
             }
             .memoryCache {
-                val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-                val memoryInfo = ActivityManager.MemoryInfo()
-                activityManager.getMemoryInfo(memoryInfo)
-                val totalRamMb = memoryInfo.totalMem / (1024 * 1024)
-                // Low-RAM devices (≤2GB): use 0.15 — larger cache reduces GC pressure
-                // from rapid bitmap eviction during scrolling.
-                // Mid-range devices (≤3GB): use 0.20 for decent image caching.
-                // Normal devices (>3GB): use 0.25 for snappy image loading.
-                val cachePercent = when {
-                    totalRamMb <= 2048 -> 0.15
-                    totalRamMb <= 3072 -> 0.20
-                    else -> 0.25
-                }
+                val cachePercent = memoryProfile.imageCachePercent
                 // maxSizePercent takes the share of largeMemoryClass under largeHeap (512 MB on
                 // 1 GB TVs, ~77 MB of bitmaps), so when MemoryBudget sizes from a smaller heap on
                 // such a TV the cache takes its share from that heap too.
                 val budgetHeapBytes = MemoryBudget.heapMb * 1024L * 1024L
+                val maxCapBytes = memoryProfile.imageCacheMaxBytesCap
                 val builder = MemoryCache.Builder()
-                if (budgetHeapBytes < Runtime.getRuntime().maxMemory()) {
-                    builder.maxSizeBytes((budgetHeapBytes * cachePercent).toLong())
+                val baseMaxBytes = if (budgetHeapBytes < Runtime.getRuntime().maxMemory()) {
+                    (budgetHeapBytes * cachePercent).toLong()
                 } else {
-                    builder.maxSizePercent(context, cachePercent)
+                    val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                    val memClassMb = if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_LARGE_HEAP != 0) {
+                        activityManager.largeMemoryClass
+                    } else {
+                        activityManager.memoryClass
+                    }
+                    (memClassMb * 1024L * 1024L * cachePercent).toLong()
                 }
-                builder.build()
+                val finalMaxBytes = baseMaxBytes.coerceAtMost(maxCapBytes).coerceAtLeast(8L * 1024L * 1024L)
+                builder.maxSizeBytes(finalMaxBytes).build()
             }
             .diskCache {
                 DiskCache.Builder()
                     .directory(cacheDir.resolve("image_cache").toOkioPath())
-                    .maxSizeBytes(200L * 1024 * 1024)
+                    .maxSizeBytes(getSharedPreferences("tv_options", 0).getInt("cache", 0)
+                        .takeIf { it in setOf(64, 128, 256) }?.let { minOf(it * 1048576L, memoryProfile.imageDiskCacheBytes) }
+                        ?: memoryProfile.imageDiskCacheBytes)
                     .build()
             }
             .crossfade(false)
             .precision(coil3.size.Precision.INEXACT)
             .allowHardware(false)
             .allowRgb565(imagePerformancePreferences.rgb565Enabled)
-            .bitmapFactoryMaxParallelism(4)
+            .bitmapFactoryMaxParallelism(memoryProfile.imageBitmapParallelism)
             .build()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (!imageLoaderInitialized) return
+        val cache = SingletonImageLoader.get(this).memoryCache
+        val isLowRam = DeviceMemoryProfile.isLowRam
+        when {
+            level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+                level == ComponentCallbacks2.TRIM_MEMORY_COMPLETE ||
+                (isLowRam && level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) -> {
+                cache?.clear()
+                releaseTrailerPlayerUnderPressure()
+            }
+            level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
+                level == ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
+                level == ComponentCallbacks2.TRIM_MEMORY_MODERATE -> {
+                if (isLowRam) {
+                    cache?.clear()
+                } else {
+                    cache?.let { it.trimToSize(it.maxSize / 2L) }
+                }
+                releaseTrailerPlayerUnderPressure()
+            }
+            level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> {
+                cache?.let { it.trimToSize(it.maxSize / 3L) }
+                if (isLowRam) releaseTrailerPlayerUnderPressure()
+            }
+            level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE -> {
+                cache?.let { it.trimToSize(it.maxSize / 2L) }
+            }
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        if (imageLoaderInitialized) {
+            SingletonImageLoader.get(this).memoryCache?.clear()
+        }
+        releaseTrailerPlayerUnderPressure()
+    }
+
+    private fun releaseTrailerPlayerUnderPressure() {
+        if (!::trailerPlayerPool.isInitialized) return
+        val pool = trailerPlayerPool.get()
+        if (!pool.isHandoffPending() && !pool.playInBackgroundPreference) {
+            pool.yield()
+        }
     }
 }

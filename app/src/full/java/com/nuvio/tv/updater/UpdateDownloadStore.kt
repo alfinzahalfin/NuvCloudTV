@@ -38,7 +38,7 @@ class UpdateDownloadStore @Inject constructor(
         if (tag != update.tag) return null
         val file = File(path)
         val expectedSize = update.assetSizeBytes
-        return file.takeIf { it.exists() && (expectedSize == null || it.length() == expectedSize) }
+        return file.takeIf { it == destinationFor(update) && it.exists() && (expectedSize == null || it.length() == expectedSize) }
     }
 
     /** Returns the downloaded APK when it is for a version newer than the installed one. */
@@ -55,9 +55,30 @@ class UpdateDownloadStore @Inject constructor(
     ): Result<File> = downloadMutex.withLock {
         downloadedFileFor(update)?.let { return@withLock Result.success(it) }
         val destination = destinationFor(update)
-        apkDownloader.download(update.assetUrl, destination, onProgress)
+        if (context.filesDir.usableSpace < (update.assetSizeBytes ?: 0L) + 8L * 1024 * 1024) {
+            return@withLock Result.failure(java.io.IOException("Insufficient storage for APK"))
+        }
+        suspend fun attempt() = apkDownloader.download(update.assetUrl, destination, onProgress, update.digest)
+            .mapCatching { file ->
+                try {
+                    if ((update.assetSizeBytes != null && file.length() != update.assetSizeBytes) ||
+                        !verifyDigest(file, update.digest)) throw java.io.IOException("APK integrity check failed")
+                    ApkInstaller.validate(context, file)
+                    file
+                } catch (e: Exception) {
+                    file.delete()
+                    throw e
+                }
+            }
+        val first = attempt()
+        val result = if (first.exceptionOrNull() is java.io.IOException) {
+            kotlinx.coroutines.delay(1500)
+            attempt()
+        } else first
+        result
             .onSuccess { file ->
                 updatesDir.listFiles()?.filter { it != file }?.forEach { it.delete() }
+                com.nuvio.tv.ui.screens.settings.snapshotBeforeUpdate(context)
                 updatePreferences.setDownloadedUpdate(update.tag, file.absolutePath)
             }
     }
@@ -72,4 +93,14 @@ class UpdateDownloadStore @Inject constructor(
         val (tag, _) = updatePreferences.downloadedUpdate.first() ?: return
         if (!VersionUtils.isRemoteNewer(tag, BuildConfig.VERSION_NAME)) clear()
     }
+}
+
+internal fun verifyDigest(file: File, digest: String?): Boolean {
+    if (digest == null) return true // Older GitHub assets still require a matching signing certificate.
+    val hash = java.security.MessageDigest.getInstance("SHA-256")
+    java.security.DigestInputStream(file.inputStream(), hash).use { input ->
+        val buffer = ByteArray(65536)
+        while (input.read(buffer) != -1) { /* digest stream */ }
+    }
+    return digest.equals("sha256:" + hash.digest().joinToString("") { "%02x".format(it) }, true)
 }

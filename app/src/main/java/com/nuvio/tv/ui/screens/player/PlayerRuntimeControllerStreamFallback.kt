@@ -78,9 +78,36 @@ internal fun PlayerRuntimeController.recordPlayedRelease() {
     runCatching { UsenetSourceStats.get(context).played(stream.nzbUrl) }
 }
 
+internal fun nextCloudSource(streams: List<Stream>, tried: Set<String>): Stream? =
+    streams.firstOrNull { candidate ->
+        val link = candidate.url
+        link != null && link !in tried && (link.startsWith("https://", true) || link.startsWith("http://", true))
+    }
+
 /** Called only once the existing same-source/decoder recovery ladder has given up. */
 internal fun PlayerRuntimeController.tryNextStream(detailedError: String): Boolean {
     if (isInBackground || isReleasingPlayer || contentType.equals("cloud", ignoreCase = true)) return false
+    if (providerSources.isNotEmpty()) {
+        if (!context.getSharedPreferences("cloud_browser_$profileId", 0).getBoolean("fallback", true)) return false
+        if (streamFallbackJob?.isActive == true) return true
+        val failed = currentStreamUrl
+        if (failedCloudUrls.isEmpty()) failedCloudUrls.add(initialStreamUrl)
+        failedCloudUrls.add(failed)
+        val next = nextCloudSource(providerSources, failedCloudUrls) ?: return false
+        val resume = currentPlaybackPositionMs()?.takeIf { it > 0L }
+            ?: playbackTimeline.value.currentPosition.takeIf { it > 0L }
+            ?: streamFallbackResumePosition ?: resolvePendingInitialResumePosition()
+        streamFallbackJob = scope.launch {
+            yield()
+            if (isInBackground || isReleasingPlayer || currentStreamUrl != failed) return@launch
+            next.url?.let { failedCloudUrls.add(it) }
+            streamFallbackResumePosition = resume
+            streamFallbackStartPaused = userPausedManually
+            streamFallbackJob = null
+            switchToSourceStream(next)
+        }
+        return true
+    }
     val session = streamFallbackSession ?: return false
     val failedUrl = currentStreamUrl
     if (!session.canFallbackFrom(failedUrl)) return false

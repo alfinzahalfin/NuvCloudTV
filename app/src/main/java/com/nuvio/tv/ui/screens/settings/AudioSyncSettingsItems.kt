@@ -19,6 +19,7 @@ import com.nuvio.tv.ui.screens.player.autosync.AutoSyncPreferences
 /** Audio fallback settings, beside Auto Sync in Playback → Subtitles. */
 @Composable
 internal fun audioSyncSettingsItems(enabled: Boolean) {
+    if (!com.nuvio.tv.BuildConfig.SPEECH_SYNC) return
     AudioSyncFallback.initialize(LocalContext.current)
     val autoSyncOn by AutoSyncPreferences.enabled.collectAsStateWithLifecycle()
     val fallbackOn by AudioSyncSettings.fallbackEnabled.collectAsStateWithLifecycle()

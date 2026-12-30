@@ -186,7 +186,7 @@ enum class ProfileSelectionMode {
     Management
 }
 
-private sealed interface ProfilePinOverlayState {
+internal sealed interface ProfilePinOverlayState {
     val profile: UserProfile
 
     data class Unlock(override val profile: UserProfile) : ProfilePinOverlayState
@@ -290,7 +290,14 @@ fun ProfileSelectionScreen(
     val screenSubtitle = if (isManagementMode) {
         stringResource(R.string.profile_manage_subtitle)
     } else {
-        stringResource(R.string.profile_selection_subtitle)
+        val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
+        val greeting = stringResource(when (hour) {
+            in 4..10 -> R.string.cloud_morning
+            in 11..17 -> R.string.cloud_afternoon
+            else -> R.string.cloud_evening
+        })
+        focusedProfile?.name?.takeIf { it.isNotBlank() }?.let { "$greeting, $it" }
+            ?: stringResource(R.string.profile_selection_subtitle)
     }
     val screenHint = if (isManagementMode) {
         stringResource(R.string.profile_manage_hint)
@@ -2112,7 +2119,7 @@ internal fun EditProfileOverlay(
 }
 
 @Composable
-private fun ProfilePinOverlay(
+internal fun ProfilePinOverlay(
     state: ProfilePinOverlayState,
     isWorking: Boolean,
     errorMessage: String?,

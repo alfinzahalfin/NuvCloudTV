@@ -54,6 +54,7 @@ internal object AudioSyncSettings {
     }
 
     fun setFallbackEnabled(enabled: Boolean) {
+        if (!com.nuvio.tv.BuildConfig.SPEECH_SYNC) return
         _fallbackEnabled.value = enabled
         save(FALLBACK_ENABLED, enabled)
     }

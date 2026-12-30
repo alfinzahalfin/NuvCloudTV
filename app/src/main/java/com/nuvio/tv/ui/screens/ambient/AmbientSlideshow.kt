@@ -211,6 +211,15 @@ fun AmbientSlideshow(
                     modifier = titleModifier
                 )
             }
+            androidx.compose.ui.viewinterop.AndroidView(
+                factory = { ctx -> android.widget.TextClock(ctx).apply {
+                    format12Hour = "EEE, d MMM   ·   h:mm a"
+                    format24Hour = "EEE, d MMM   ·   HH:mm"
+                    setTextColor(android.graphics.Color.WHITE)
+                    textSize = 17f
+                    setShadowLayer(5f, 0f, 1f, android.graphics.Color.BLACK)
+                } }
+            )
             if (loaded.slide.genres.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(14.dp))
                 Text(

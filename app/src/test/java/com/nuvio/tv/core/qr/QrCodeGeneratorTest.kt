@@ -15,13 +15,14 @@ class QrCodeGeneratorTest {
 
     @Test
     fun `module grid matches the encoded symbol for the login margin`() {
-        val matrix = QRCodeWriter().encode(url, BarcodeFormat.QR_CODE, 420, 420, mapOf(EncodeHintType.MARGIN to 1))
+        val matrix = QRCodeWriter().encode(url, BarcodeFormat.QR_CODE, 640, 640, mapOf(EncodeHintType.MARGIN to 4))
         val symbol = Encoder.encode(url, ErrorCorrectionLevel.L).matrix
 
         val grid = QrCodeGenerator.moduleGrid(matrix)
 
         // Row 0 is quiet zone, which is what made the old scan fall back to 1 px modules
         assertTrue(grid.moduleSize > 1)
+        assertTrue(grid.left >= 4 * grid.moduleSize && grid.top >= 4 * grid.moduleSize)
         assertEquals(symbol.width, grid.modules)
         for (row in 0 until symbol.height) {
             for (col in 0 until symbol.width) {

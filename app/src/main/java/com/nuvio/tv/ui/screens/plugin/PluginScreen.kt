@@ -112,6 +112,8 @@ import com.nuvio.tv.R
 
 @Composable
 fun PluginScreen(
+    onBrowse: () -> Unit = {},
+    onAddons: () -> Unit = {},
     viewModel: PluginViewModel = hiltViewModel(),
     onBackPress: () -> Unit
 ) {
@@ -126,7 +128,7 @@ fun PluginScreen(
     ) {
         PluginScreenContent(
             uiState = uiState,
-            viewModel = viewModel
+            viewModel = viewModel, onBrowse = onBrowse, onAddons = onAddons
         )
     }
 }
@@ -135,8 +137,13 @@ fun PluginScreen(
 fun PluginScreenContent(
     uiState: PluginUiState = PluginUiState(),
     viewModel: PluginViewModel = hiltViewModel(),
-    showHeader: Boolean = true
+    showHeader: Boolean = true,
+    onBrowse: () -> Unit = {},
+    onAddons: () -> Unit = {}
 ) {
+    var cloud by androidx.compose.runtime.saveable.rememberSaveable {
+        mutableStateOf(com.nuvio.tv.BuildConfig.FLAVOR == "full")
+    }
     var repoUrl by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     val manageFromPhoneFocusRequester = remember { FocusRequester() }
@@ -200,7 +207,10 @@ fun PluginScreenContent(
                 .fillMaxSize()
                 .padding(horizontal = NuvioTheme.spacing.xxxl, vertical = NuvioTheme.spacing.xl)
         ) {
-            LazyColumn(
+            if (cloud) {
+                CloudCatalog(uiState, viewModel, { cloud = false }, onBrowse, onAddons,
+                    { repoPendingDeletion = it })
+            } else LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(bottom = NuvioTheme.spacing.xxl),
                 verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg),
@@ -208,6 +218,9 @@ fun PluginScreenContent(
                     .fillMaxSize()
                     .focusRestorer(manageFromPhoneFocusRequester)
             ) {
+            if (com.nuvio.tv.BuildConfig.FLAVOR == "full") item {
+                androidx.compose.material3.Button(onClick = { cloud = true }) { Text("CloudStream") }
+            }
             if (viewModel.isReadOnly) {
                 item {
                     androidx.compose.material3.Card(
@@ -551,19 +564,6 @@ private fun AddRepositoryInline(
     onConfirm: () -> Unit,
     isLoading: Boolean
 ) {
-    val keyboardController = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
-    val textFieldFocusRequester = remember { FocusRequester() }
-    var isEditing by remember { mutableStateOf(false) }
-
-    // When isEditing changes to true, focus the text field and show keyboard
-    LaunchedEffect(isEditing) {
-        if (isEditing) {
-            textFieldFocusRequester.requestFocus()
-            keyboardController?.show()
-        }
-    }
-
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = NuvioTheme.colors.BackgroundCard),
@@ -575,86 +575,24 @@ private fun AddRepositoryInline(
                 style = MaterialTheme.typography.titleMedium,
                 color = NuvioTheme.colors.TextPrimary
             )
+            if (com.nuvio.tv.BuildConfig.FLAVOR == "full") {
+                Text(
+                    text = stringResource(R.string.cloudstream_repository_help),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = NuvioTheme.colors.TextSecondary
+                )
+            }
             Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Surface always stays in the tree for stable D-pad focus
-                Surface(
-                    onClick = { isEditing = true },
-                    modifier = Modifier.weight(1f),
-                    colors = ClickableSurfaceDefaults.colors(
-                        containerColor = NuvioTheme.colors.BackgroundElevated,
-                        focusedContainerColor = NuvioTheme.colors.BackgroundElevated
-                    ),
-                    border = ClickableSurfaceDefaults.border(
-                        border = Border(
-                            border = BorderStroke(NuvioTheme.spacing.hairline, NuvioTheme.colors.Border),
-                            shape = RoundedCornerShape(NuvioTheme.radii.md)
-                        ),
-                        focusedBorder = Border(
-                            border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
-                            shape = RoundedCornerShape(NuvioTheme.radii.md)
-                        )
-                    ),
-                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md)),
-                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1f)
-                ) {
-                    Box(modifier = Modifier.padding(NuvioTheme.spacing.md)) {
-                        BasicTextField(
-                            value = url,
-                            onValueChange = onUrlChange,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .focusRequester(textFieldFocusRequester)
-                                .onFocusChanged {
-                                    if (!it.isFocused && isEditing) {
-                                        isEditing = false
-                                        keyboardController?.hide()
-                                    }
-                                },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Text,
-                                imeAction = ImeAction.Done,
-                                autoCorrectEnabled = false
-                            ),
-                            keyboardActions = KeyboardActions(
-                                onDone = {
-                                    onConfirm()
-                                    isEditing = false
-                                    keyboardController?.hide()
-                                    focusManager.clearFocus(force = true)
-                                }
-                            ),
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                color = NuvioTheme.colors.TextPrimary,
-                                textDirection = TextDirection.Content
-                            ),
-                            cursorBrush = SolidColor(if (isEditing) NuvioTheme.colors.Primary else Color.Transparent),
-                            decorationBox = { innerTextField ->
-                                if (url.isEmpty()) {
-                                    Text(
-                                        text = stringResource(R.string.plugin_url_or_short_code_placeholder),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = NuvioTheme.colors.TextTertiary
-                                    )
-                                }
-                                innerTextField()
-                            }
-                        )
-                    }
-                }
-
+                com.nuvio.tv.ui.components.RemoteTextField(
+                    url, stringResource(R.string.plugin_url_or_short_code_placeholder), Modifier.weight(1f), onUrlChange
+                )
                 Button(
-                    onClick = {
-                        onConfirm()
-                        isEditing = false
-                        keyboardController?.hide()
-                        focusManager.clearFocus(force = true)
-                    },
+                    onClick = onConfirm,
                     enabled = !isLoading && url.isNotBlank(),
                     modifier = Modifier
                         .focusProperties { end = FocusRequester.Cancel }

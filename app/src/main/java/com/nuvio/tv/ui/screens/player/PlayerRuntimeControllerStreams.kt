@@ -183,6 +183,22 @@ private fun PlayerRuntimeController.currentSourceStreamsRequest(): SourceStreams
 
 internal fun PlayerRuntimeController.loadSourceStreams(forceRefresh: Boolean) {
     streamRepository.setLocalPluginSearchPaused(false)
+    if (providerSources.isNotEmpty()) {
+        val addons = providerSources.map { it.addonGroupName }.distinct()
+        sourceFilterFullList = providerSources
+        _uiState.update {
+            it.copy(
+                isLoadingSourceStreams = false,
+                sourceAllStreams = providerSources,
+                sourceFilteredStreams = providerSources.take(SOURCE_FILTER_PAGE_SIZE),
+                sourceSelectedAddonFilter = null,
+                sourceAvailableAddons = addons,
+                sourceChips = mergeSourceChipStatuses(existing = emptyList(), succeededNames = addons),
+                sourceStreamsError = null
+            )
+        }
+        return
+    }
     val request = currentSourceStreamsRequest() ?: return
     val type = request.type
     val vid = request.videoId
@@ -896,6 +912,12 @@ internal fun PlayerRuntimeController.switchToSourceStream(
     stream: Stream
 ) {
     if (resolveUsenetForSwitch(stream, fromEpisodePanel = false)) return
+    if (providerSources.isNotEmpty() && streamFallbackResumePosition == null) {
+        failedCloudUrls.clear()
+        stream.url?.let { failedCloudUrls.add(it) }
+        streamFallbackResumePosition = currentPlaybackPositionMs()?.takeIf { it > 0 }
+        streamFallbackStartPaused = userPausedManually
+    }
     sourceStreamsScope?.cancel()
     sourceStreamsScope = null
     sourceStreamsJob = null
@@ -994,6 +1016,9 @@ internal fun PlayerRuntimeController.switchToSourceStream(
     nextEpisodeAutoPlayJob?.cancel()
     nextEpisodeAutoPlayJob = null
 
+    if (providerSources.isNotEmpty()) {
+        previousCloudSource = providerSources.firstOrNull { it.url == currentStreamUrl && it.url != url }
+    }
     val resumePositionMs = currentPlaybackPositionMs()?.coerceAtLeast(0L) ?: 0L
     flushPlaybackSnapshotForSwitchOrExit()
 

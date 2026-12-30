@@ -89,6 +89,7 @@ internal fun ModernHomeRowsList(
     isFastScrolling: State<Boolean>,
     onFastScrollingChanged: (Boolean) -> Unit,
     contentFocusRequester: FocusRequester,
+    featureFocus: FocusRequester? = null,
     rowsViewportHeight: Dp,
     catalogBottomPadding: Dp,
     verticalRowBringIntoViewSpec: BringIntoViewSpec,
@@ -178,6 +179,7 @@ internal fun ModernHomeRowsList(
         landscapeCatalogCardWidth,
         landscapeCatalogCardHeight
     ) {
+        if (!com.nuvio.tv.core.runtime.DeviceMemoryProfile.allowVerticalImagePrefetch) return@LaunchedEffect
         val prefetchAheadRows = 1
         val prefetchItemsPerRow = 1
         snapshotFlow {
@@ -286,6 +288,7 @@ internal fun ModernHomeRowsList(
         LocalFastScrollActive provides isFastScrolling,
         LocalVerticalRowsScrolling provides isVerticalRowsScrollingState
     ) {
+        val topTab = com.nuvio.tv.LocalTopTab.current
         LazyColumn(
             state = verticalRowListState,
             modifier = modifier
@@ -303,12 +306,17 @@ internal fun ModernHomeRowsList(
                 .onPreviewKeyEvent { event ->
                     val firstRowKey = carouselRows.list.firstOrNull()?.key
                     val lastRowKey = carouselRows.list.lastOrNull()?.key
+                    if (featureFocus != null && event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp &&
+                        activeRowKey.value == firstRowKey && featureFocus.requestFocus()) return@onPreviewKeyEvent true
                     if (event.type == KeyEventType.KeyDown &&
                         event.key == Key.DirectionUp &&
                         effectiveExpandEnabled &&
                         expandedCatalogFocusKey.value != null &&
                         activeRowKey.value == firstRowKey
-                    ) return@onPreviewKeyEvent true
+                    ) {
+                        if (topTab != FocusRequester.Default) topTab.requestFocus()
+                        return@onPreviewKeyEvent true
+                    }
                     if (event.type == KeyEventType.KeyDown &&
                         event.key == Key.DirectionDown &&
                         effectiveExpandEnabled &&
