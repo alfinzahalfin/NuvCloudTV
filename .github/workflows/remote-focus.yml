@@ -8,7 +8,7 @@ on:
       - 'app/src/androidTestFull/**'
       - 'app/src/full/java/com/nuvio/tv/updater/**'
       - 'app/src/main/java/com/nuvio/tv/ui/screens/player/PlayerMediaSourceFactory.kt'
-      - 'app/src/main/java/com/nuvio/tv/ui/screens/player/PlayerRuntimeController.kt'
+      - 'app/src/main/java/com/nuvio/tv/ui/screens/player/PlayerRuntimeController*.kt'
       - 'app/src/full/java/com/nuvio/tv/ui/screens/search/CloudProviderPanel.kt'
       - 'app/src/full/java/com/nuvio/tv/ui/screens/home/CloudHome.kt'
       - 'app/src/main/java/com/nuvio/tv/ui/screens/home/Featured.kt'
