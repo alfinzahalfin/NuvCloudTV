@@ -724,10 +724,14 @@ class PluginManager @Inject constructor(
             count
         }
 
-    suspend fun rollbackCloud(scraperId: String) = reconcileMutex.withLock {
+    suspend fun rollbackCloud(scraperId: String, failedVersion: String? = null) = reconcileMutex.withLock {
         val all = dataStore.scrapers.first()
         val target = all.first { it.id == scraperId && it.type == RepositoryType.EXTERNAL_DEX }
         val repo = repositories.first().first { it.id == target.repositoryId }
+        if (failedVersion != null) {
+            check(!externalExtensionLoader.safeMode.value && target.version == failedVersion &&
+                externalExtensionLoader.failedToLink(scraperId) && externalExtensionLoader.previousVersion(scraperId) != null)
+        }
         if (repo.autoUpdateInstalled) dataStore.updateRepository(repo.copy(autoUpdateInstalled = false))
         val version = withContext(Dispatchers.IO) { externalExtensionLoader.restoreInstalled(scraperId) }
         dataStore.saveScrapers(all.map { if (it.id == scraperId) it.copy(version = version) else it })

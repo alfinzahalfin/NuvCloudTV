@@ -289,7 +289,11 @@ class ExternalExtensionLoader @Inject constructor(
     /**
      * Load a .cs3 DEX file and return the MainAPI instance(s) registered by the plugin.
      */
+    private val linkageFailures = ConcurrentHashMap.newKeySet<String>()
+    fun failedToLink(id: String) = id in linkageFailures
+
     fun loadExtension(scraperId: String): List<MainAPI> {
+        linkageFailures.remove(scraperId)
         if (safeMode.value) return emptyList()
         // Check cache first
         apiCache[scraperId]?.let { return it }
@@ -402,6 +406,7 @@ class ExternalExtensionLoader @Inject constructor(
             Log.e(TAG, "Failed to load extension $scraperId: ${e.message}", e)
             emptyList()
         } catch (e: Error) {
+            if (e is LinkageError) linkageFailures.add(scraperId)
             val missingClass = extractMissingClassName(e)
             if (missingClass != null) {
                 Log.e(TAG, "Failed to load extension $scraperId: MISSING CLASS: $missingClass (${e.javaClass.simpleName})", e)
@@ -638,6 +643,7 @@ class ExternalExtensionLoader @Inject constructor(
         val previous = rollbackFile(id)
         check(previous.renameTo(File(extensionsDir, "${safeFileName(id)}.cs3")))
         previousVersions.edit().remove(id).apply()
+        compatibility.edit().remove(id).apply()
         evictCache(id)
         return version
     }
@@ -653,6 +659,7 @@ class ExternalExtensionLoader @Inject constructor(
     }
 
     fun evictCache(scraperId: String) {
+        linkageFailures.remove(scraperId)
         apiCache.remove(scraperId)
         classLoaderCache.remove(scraperId)
         extractorPreloadedIds.remove(scraperId)

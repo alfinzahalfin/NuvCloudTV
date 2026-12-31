@@ -101,6 +101,9 @@ internal fun SearchResponse.releaseYear(): Int? = when (this) {
 internal fun SearchResponse.progressPrefix() = cloudTitleKey(name, type?.name, releaseYear(), url) + ":"
 
 internal data class EpisodeKey(val season: Int, val number: Int, val track: String)
+internal fun shouldAutoPlay(mode: String?, count: Int, busy: Boolean): Boolean =
+    !busy && count > 0 && (mode == "auto" || (mode == "smart" && count == 1))
+
 internal data class Part(val data: String, val label: String, val season: Int? = null, val number: Int? = null,
     val exact: EpisodeKey? = null)
 private val resolution = Regex("""(?i)\b(2160|1440|1080|720|480|360)p?\b""")
@@ -376,8 +379,8 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
     var season by remember(hit) { mutableStateOf<Int?>(null) }
     var descending by remember(hit) { mutableStateOf(false) }
     var parts by remember(hit) { mutableStateOf<List<Part>?>(null) }
-    var part by remember(hit) { mutableStateOf<Part?>(null) }
-    var links by remember(hit, part) { mutableStateOf<List<SourceLink>?>(null) }
+    var part by remember(profile, hit) { mutableStateOf<Part?>(null) }
+    var links by remember(profile, hit, part, retry) { mutableStateOf<List<SourceLink>?>(null) }
     var issue by remember(hit, part) { mutableStateOf<LinkIssue?>(null) }
     var requestBackup by remember(hit, part) { mutableStateOf(false) }
     var searching by remember(hit, part) { mutableStateOf(false) }
@@ -410,7 +413,7 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
         info = loaded?.first
         val items = loaded?.second.orEmpty()
         parts = items
-        part = items.singleOrNull { markKey(it) == bookmark } ?: items.singleOrNull()
+        // Loading metadata must never select an episode or start extraction.
     }
     LaunchedEffect(hit, part, retry) {
         val episode = part ?: return@LaunchedEffect
@@ -464,22 +467,60 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
             requestBackup = false
         }
     }
+    var launched by remember(hit, part) { mutableStateOf(false) }
+    val mode = prefs.getString("sourceMode", "smart")
+    fun bestIndex() = links.orEmpty().indices.maxWithOrNull(
+        compareBy<Int> { CloudPlayback.rank(links.orEmpty()[it].result.url, prefs.getInt("lastPlayedHost", 0)) }
+            .thenBy { links.orEmpty()[it].result.let { link -> qualityHeight(link.quality.orEmpty() + " " + link.title) } }
+    ) ?: 0
+    fun launchSource(i: Int) {
+        if (launched || part == null) return
+        val selected = links?.getOrNull(i) ?: return
+        launched = true
+        val link = selected.result
+        val episode = part
+        val streams = links.orEmpty().map { it.result.toStream("cloudstream/${it.provider}", it.provider) }
+        val choices = if (episode?.number == null && hit.type == TvType.Movie && info is MovieLoadResponse) {
+            (streams + extraMovieStreams).distinctBy { it.url }
+        } else streams
+        val refresh = if (selected.provider == api.name && episode != null) {
+            refreshLink(api, runner, episode.data, link)
+        } else null
+        ProviderSources.set(profile, link.url, choices, episode?.let { markKey(it) }, refresh)
+        StreamSidecarSubtitles.set(link.url, link.subtitles)
+        val route = Screen.Player.createRoute(streamUrl = link.url, title = hit.name,
+            profileId = profile, clearKeys = link.clearKeys,
+            contentName = hit.name, poster = hit.posterUrl, addonName = selected.provider,
+            streamName = link.title, headers = link.headers, streamType = link.type,
+            season = episode?.season, episode = episode?.number, episodeTitle = episode?.label)
+        close()
+        onPlay(route)
+    }
+    LaunchedEffect(hit, part, links, searching, checking, requestBackup, retry) {
+        if (shouldAutoPlay(mode, links.orEmpty().size, searching || checking || requestBackup)) {
+            launchSource(bestIndex())
+        }
+    }
     val movieUnavailable = hit.type == TvType.Movie && (info == null || info is MovieLoadResponse) &&
         (parts?.isEmpty() == true || (parts?.size == 1 && part != null && links?.isEmpty() == true))
     LaunchedEffect(hit, movieUnavailable) {
         if (movieUnavailable) onMovieUnavailable?.invoke()
     }
-    val back = { if (part != null && parts.orEmpty().size > 1) part = null else close() }
+    val back = { if (part != null) part = null else close() }
+    val movie = info is MovieLoadResponse || info is LiveStreamLoadResponse
     val episodes = part == null
     val seasons = remember(parts) { parts.orEmpty().mapNotNull { it.season }.distinct().sorted() }
     val shown = remember(parts, season, descending) {
         parts?.filter { season == null || it.season == season }?.let { if (descending) it.reversed() else it }
     }
-    val resume = remember(shown) {
-        shown.orEmpty().indices.maxByOrNull { index ->
-            prefs.cloudMark(markKey(shown.orEmpty()[index]))?.time ?: 0L
-        } ?: 0
+    val resume = remember(profile, shown, bookmark) {
+        shown?.indexOfFirst { markKey(it) == bookmark }?.takeIf { it >= 0 } ?: run {
+            shown.orEmpty().indices.maxByOrNull { index ->
+                prefs.cloudMark(markKey(shown.orEmpty()[index]))?.time ?: 0L
+            } ?: 0
+        }
     }
+    val readyMovie = episodes && movie && !shown.isNullOrEmpty()
     val titles = if (episodes) shown?.map { item ->
         val key = markKey(item)
         item.label + (prefs.cloudMark(key)?.let { "   ▶ ${it.percent}%" }
@@ -488,6 +529,7 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
         sourceLabel(it, api.name)
     }
     val message = when {
+        part != null && titles == null -> if (id) "Mencari sumber…" else "Finding sources…"
         titles == null -> if (id) "Memuat…" else "Loading…"
         checking -> if (id) "Mencari cadangan…" else "Checking backups…"
         info == null -> if (id) "Detail gagal dimuat" else "Could not load details"
@@ -500,7 +542,7 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
         else -> if (id) "Provider tidak mengirim tautan" else "Provider returned no links"
     }
     key(hit, part, season, descending, titles == null) {
-        val mark = part?.let { prefs.cloudMark(markKey(it)) }
+        val mark = (part ?: shown?.getOrNull(resume))?.let { prefs.cloudMark(markKey(it)) }
         val caption = listOfNotNull(api.name,
             links?.let { list -> "${list.size} " + (if (id) "sumber" else "sources") + if (searching) "…" else "" },
             hit.type?.name, (info?.year ?: hit.releaseYear())?.toString(),
@@ -510,17 +552,22 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
             part?.takeIf { it.number != null }?.label
         ).joinToString("   ·   ")
         CloudDetailPage(hit, info, plot, cast, artwork?.poster, artwork?.backdrop, caption, back,
-            titles?.takeIf { it.isNotEmpty() } ?: listOf(message),
+            if (readyMovie) emptyList() else titles?.takeIf { it.isNotEmpty() } ?: listOf(message),
             if (episodes) resume else 0, id, mark?.percent, related, related != null || sourcePicker != null, controls = { play ->
-                if (!titles.isNullOrEmpty()) {
+                if (part != null && (searching || checking || requestBackup || titles == null)) {
+                    CloudButton(if (id) "Batalkan" else "Cancel", click = back)
+                } else if (!titles.isNullOrEmpty()) {
                     val last = if (episodes) shown?.getOrNull(resume) else part
                     val hasProgress = last?.let { prefs.cloudMark(markKey(it)) } != null
                     val primary = when {
                         hasProgress -> if (id) "Lanjutkan" else "Resume"
-                        episodes -> if (id) "Pilih episode" else "Episodes"
+                        episodes && !movie -> if (id) "Pilih episode" else "Episodes"
                         else -> if (id) "Putar" else "Play"
                     }
-                    CloudButton("▶  $primary", active = true) { play() }
+                    val time = mark?.position?.div(1000)?.let {
+                        "  %02d:%02d:%02d".format(it / 3600, it / 60 % 60, it % 60)
+                    }.orEmpty()
+                    CloudButton("▶  $primary$time", active = true) { play() }
                 } else if (titles != null) CloudButton(if (id) "Coba lagi" else "Retry") { retry++ }
                 if (!episodes && !searching && !checking && !links.isNullOrEmpty()) {
                     CloudButton(if (id) "Cari ulang" else "Refresh links") { retry++ }
@@ -543,28 +590,10 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
             }) { i ->
             when {
                 titles == null -> Unit
-                titles.isEmpty() -> retry++
+                titles.isEmpty() -> if (!checking && !requestBackup) retry++
                 episodes -> part = shown?.getOrNull(i)
-                else -> links?.getOrNull(i)?.let { selected ->
-                    val link = selected.result
-                    val episode = part
-                    val streams = links.orEmpty().map { it.result.toStream("cloudstream/${it.provider}", it.provider) }
-                    val choices = if (episode?.number == null && hit.type == TvType.Movie && info is MovieLoadResponse) {
-                        (streams + extraMovieStreams).distinctBy { it.url }
-                    } else streams
-                    val refresh = if (selected.provider == api.name && episode != null) {
-                        refreshLink(api, runner, episode.data, link)
-                    } else null
-                    ProviderSources.set(profile, link.url, choices, episode?.let { markKey(it) }, refresh)
-                    StreamSidecarSubtitles.set(link.url, link.subtitles)
-                    val route = Screen.Player.createRoute(streamUrl = link.url, title = hit.name,
-                        profileId = profile, clearKeys = link.clearKeys,
-                        contentName = hit.name, poster = hit.posterUrl, addonName = selected.provider,
-                        streamName = link.title, headers = link.headers, streamType = link.type,
-                        season = episode?.season, episode = episode?.number, episodeTitle = episode?.label)
-                    close()
-                    onPlay(route)
-                }
+                else -> launchSource(i)
+
             }
         }
     }
@@ -610,7 +639,11 @@ internal fun CloudDetailPage(hit: SearchResponse, info: LoadResponse?, plot: Str
                 }
                 // A horizontal scroller needs a bounded width. Keep it directly in the detail column.
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    controls { select(start) }
+                    Box(if (options.isEmpty()) Modifier.focusRequester(initial) else Modifier) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            controls { select(start) }
+                        }
+                    }
                     if (!plot.isNullOrBlank()) CloudButton(if (id) "Sinopsis" else "Synopsis") { expanded = true }
                     if (showTrailer) info?.trailers?.firstOrNull { it.extractorUrl.startsWith("https://") }?.let { trailer ->
                         CloudButton("Trailer") {

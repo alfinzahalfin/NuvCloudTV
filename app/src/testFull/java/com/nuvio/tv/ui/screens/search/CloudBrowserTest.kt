@@ -7,6 +7,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CloudBrowserTest {
+    @Test fun playbackWaitsForFinalResultsAndRespectsManualSelection() {
+        for (mode in listOf("smart", "manual", "auto")) {
+            assertFalse(shouldAutoPlay(mode, 1, true))
+            assertFalse(shouldAutoPlay(mode, 0, false))
+        }
+        assertTrue(shouldAutoPlay("smart", 1, false))
+        assertFalse(shouldAutoPlay("smart", 2, false))
+        assertFalse(shouldAutoPlay("manual", 1, false))
+        assertTrue(shouldAutoPlay("auto", 3, false))
+    }
+
     @Test fun usesSelectedProviderAndPageWithoutTmdb() = runBlocking {
         val first = mockk<MainAPI>()
         val second = mockk<MainAPI>()

@@ -25,9 +25,11 @@ internal object CloudPlayback {
         }
     }
 
-    fun report(context: Context, engine: String, mime: String?, code: String) {
+    fun report(context: Context, engine: String, mime: String?, code: String, codec: String? = null) {
         val format = mime?.substringBefore(';')?.takeIf { it.matches(Regex("[a-zA-Z0-9.+/-]{1,64}")) } ?: "?"
-        val text = "${com.nuvio.tv.BuildConfig.VERSION_NAME} · Android ${android.os.Build.VERSION.SDK_INT}\n$engine · $format\n$code"
+        val video = codec?.takeIf { it.matches(Regex("[A-Za-z0-9./_-]{1,48}")) } ?: "?"
+        val status = code.takeIf { it.matches(Regex("[A-Z0-9_]{1,80}")) } ?: "ERROR"
+        val text = "${com.nuvio.tv.BuildConfig.VERSION_NAME} · Android ${android.os.Build.VERSION.SDK_INT}\n$engine · $format · Video $video\n$status"
         context.getSharedPreferences("tv_options", 0).edit().putString("playbackReport", text).apply()
     }
 }

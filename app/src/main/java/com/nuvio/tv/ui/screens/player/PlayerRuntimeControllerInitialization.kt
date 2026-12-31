@@ -1587,7 +1587,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     }
 
                     override fun onPlayerError(error: PlaybackException) {
-                        CloudPlayback.report(context, currentInternalPlayerEngine.name, currentStreamMimeType, error.errorCodeName)
+                        CloudPlayback.report(context, currentInternalPlayerEngine.name, currentStreamMimeType, error.errorCodeName, currentVideoTrackCodecs ?: currentVideoTrackMimeType)
                         if (streamFallbackSession != null &&
                             (_exoPlayer !== this@apply || streamFallbackJob?.isActive == true)) return
                         if (isReleasingPlayer && error.errorCode == PlaybackException.ERROR_CODE_TIMEOUT) return

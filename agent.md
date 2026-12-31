@@ -30,6 +30,8 @@ Dokumen ini menjadi acuan perubahan aplikasi dan rilis. Periksa persyaratan yang
 
 ## Sumber dan pemutar
 
+- Saat detail CloudStream atau Mix dibuka, muat metadata dahulu. Cari sumber hanya setelah Putar, Lanjutkan atau pilihan episode. Mode Cerdas menunggu pencarian selesai dan hanya memutar otomatis jika ada satu sumber. Mode Manual selalu meminta pilihan. Mode Otomatis memilih sumber dengan peringkat tertinggi.
+
 - Tampilkan tautan secara bertahap, hilangkan duplikat, tampilkan jumlah dan sediakan pencarian ulang serta pilihan manual. Gunakan metadata sumber untuk label kualitas. Prioritaskan server yang berhasil dan batasi sementara percobaan ulang server gagal.
 - Untuk cadangan otomatis, cocokkan identitas konten. Pada serial dan anime, periksa juga musim, episode dan jalur audio. Jika identitas meragukan, serahkan pilihan kepada pengguna.
 - Pertahankan header yang dibutuhkan sumber, subtitle, posisi dan status jeda saat berpindah. Hormati pengaturan perpindahan otomatis. Hindari pengulangan sumber gagal dan batasi pembaruan tautan sementara.
@@ -44,4 +46,4 @@ Dokumen ini menjadi acuan perubahan aplikasi dan rilis. Periksa persyaratan yang
    Other Version hanya menawarkan versi lebih lama yang sesuai kanal, ABI dan edisi. Verifikasi APK sebelum ekspor. Jelaskan risiko kehilangan data dan perlunya cadangan di luar aplikasi. Jangan hapus aplikasi atau data secara otomatis.
 4. Untuk rilis TV, verifikasi empat APK bertanda tangan dari kombinasi `arm64-v8a` dan `armeabi-v7a` dengan Small dan Compact. Small tidak menyertakan pustaka pengenalan ucapan untuk sinkronisasi, sedangkan Compact menyertakannya.
 5. Cocokkan identitas aplikasi, sertifikat dan SHA-256 tiap aset setelah unggah. Sertakan `SHA256SUMS.txt`, hasil pengujian dan keterbatasan yang diketahui. Pastikan sumber pada tag sesuai dengan build.
-6. Terbitkan beta sebagai GitHub prerelease. Pastikan rilis stabil tetap menjadi Latest. Evaluasi hasil uji TV sebelum promosi ke stabil.
+6. Terbitkan beta sebagai GitHub prerelease. Pastikan rilis stabil tetap menjadi Latest. Gunakan pengujian otomatis Full dan emulator untuk rilis GitHub. Verifikasi TV fisik bersifat opsional.

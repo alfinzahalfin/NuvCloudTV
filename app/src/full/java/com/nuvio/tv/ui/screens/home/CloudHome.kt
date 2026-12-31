@@ -104,7 +104,16 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
     }
     LaunchedEffect(profile, source, retry) {
         if (source != null) loaded = providerCall {
-            model.loader.loadExtension(source.id)
+            val result = model.loader.loadExtension(source.id)
+            if (result.isEmpty() && model.loader.failedToLink(source.id) &&
+                model.loader.previousVersion(source.id) != null) {
+                model.manager.rollbackCloud(source.id, source.version)
+                withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    android.widget.Toast.makeText(context, if (id) "Ekstensi dipulihkan. Pembaruan otomatis repo dijeda."
+                        else "Extension restored. Repository auto-update paused.", android.widget.Toast.LENGTH_LONG).show()
+                }
+                model.loader.loadExtension(source.id)
+            } else result
         }.orEmpty()
     }
     val immersive = com.nuvio.tv.LocalProviderBackdrop.current

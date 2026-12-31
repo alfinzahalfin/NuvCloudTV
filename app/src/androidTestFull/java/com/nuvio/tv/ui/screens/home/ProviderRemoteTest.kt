@@ -27,6 +27,26 @@ class ProviderRemoteTest {
 
     data class ProviderData(val id: String, val season: Int? = null, val episode: Int? = null, val detailPath: String? = null)
 
+    @Suppress("DEPRECATION", "DEPRECATION_ERROR")
+    @Test fun movieDetailsWaitForRemotePlayBeforeSelecting() {
+        var requests = 0
+        compose.setContent {
+            com.nuvio.tv.ui.theme.NuvioTheme {
+                val hit = MovieSearchResponse(name = "Test", url = "opaque:1",
+                    apiName = "Test", type = TvType.Movie, posterUrl = null)
+                CloudDetailPage(hit, null, null, emptyList(), null, null, "Test",
+                    close = {}, options = emptyList(), start = 0, id = true, progress = null,
+                    related = null, showTrailer = false,
+                    controls = { play -> CloudButton("Putar", click = play) },
+                    select = { requests++ })
+            }
+        }
+        compose.onNodeWithText("Putar").assertIsFocused()
+        compose.runOnIdle { org.junit.Assert.assertEquals(0, requests) }
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        compose.runOnIdle { org.junit.Assert.assertEquals(1, requests) }
+    }
+
     @Test fun providerNextToClockCanReachTabsAndContent() {
         val content = FocusRequester()
         compose.setContent {

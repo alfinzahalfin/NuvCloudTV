@@ -42,6 +42,7 @@ private fun Option(prefs: SharedPreferences, field: String, label: String, value
 @Composable
 internal fun TvControls(profile: Int, id: Boolean, prefs: SharedPreferences) {
     val context = LocalContext.current
+    val cloud = remember(profile) { context.getSharedPreferences("cloud_browser_$profile", 0) }
     val player = remember(profile) { context.getSharedPreferences("viewing_$profile", 0) }
     var panel by remember { mutableStateOf("") }
     fun t(a: String, b: String) = if (id) a else b
@@ -67,6 +68,22 @@ internal fun TvControls(profile: Int, id: Boolean, prefs: SharedPreferences) {
                 var confirm by remember { mutableStateOf(player.getBoolean("confirmLeave", false)) }
                 Text(t("Pemutar dan beranda", "Player and home"), color = Color.White, fontSize = 20.sp)
                 LazyColumn(Modifier.weight(1f)) {
+                    item {
+                        val keys = listOf("smart", "manual", "auto")
+                        val labels = listOf(t("Cerdas", "Smart"), "Manual", t("Otomatis", "Automatic"))
+                        var sourceMode by remember(cloud) {
+                            mutableIntStateOf(keys.indexOf(cloud.getString("sourceMode", "smart")).coerceAtLeast(0))
+                        }
+                        SettingsActionRow(t("Sumber CloudStream dan Mix", "CloudStream and Mix sources"),
+                            when (sourceMode) {
+                                1 -> t("Selalu pilih sumber sendiri", "Always choose a source")
+                                2 -> t("Putar sumber terbaik", "Play the highest ranked source")
+                                else -> t("Langsung putar jika hanya ada satu sumber", "Play directly when only one source is found")
+                            }, labels[sourceMode], onClick = {
+                                sourceMode = (sourceMode + 1) % keys.size
+                                cloud.edit().putString("sourceMode", keys[sourceMode]).apply()
+                            })
+                    }
                     item { Option(player,"theme", t("Tema pemutar", "Player theme"), listOf("Spotlight","Cinema","Glass","Classic","Lite"), "Cinema") }
                     item { Option(player,"hide", t("Sembunyikan kontrol", "Hide controls"), listOf("2","3","5","7","10"), "3"," s") }
                     item { Option(player,"seek", t("Langkah arah kiri / kanan", "Arrow seek step"), listOf("5","10","15","30"), "10"," s") }

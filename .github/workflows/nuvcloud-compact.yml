@@ -27,7 +27,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  playstore:
+  full-lint:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -44,19 +44,19 @@ jobs:
       - run: |
           touch local.properties local.dev.properties
           python3 native/usenet/scripts/fetch_prebuilts.py
-          ./gradlew --max-workers=2 :app:compilePlaystoreDebugKotlin
+          ./gradlew --max-workers=2 :app:compileFullDebugKotlin
       - name: Check Android lint on changed lines
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          ./gradlew --max-workers=2 -PreportTvLint=true :app:lintPlaystoreDebug
+          ./gradlew --max-workers=2 -PreportTvLint=true :app:lintFullDebug
           if [ -z "$BASE_SHA" ]; then BASE_SHA=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ || git rev-parse HEAD^); fi
-          python3 scripts/check_tv_lint.py "$BASE_SHA" app/build/reports/lint-results-playstoreDebug.xml
+          python3 scripts/check_tv_lint.py "$BASE_SHA" app/build/reports/lint-results-fullDebug.xml
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: playstore-lint
-          path: app/build/reports/lint-results-playstoreDebug.*
+          name: full-lint
+          path: app/build/reports/lint-results-fullDebug.*
           if-no-files-found: warn
 
   compact:

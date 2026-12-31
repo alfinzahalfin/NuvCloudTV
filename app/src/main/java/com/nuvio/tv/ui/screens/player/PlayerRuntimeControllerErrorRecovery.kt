@@ -554,8 +554,10 @@ internal fun PlayerRuntimeController.tryParsingErrorProbeFallback(
         )
 
         if (probedMime == "text/html") {
-            CloudPlayback.report(context, currentInternalPlayerEngine.name, probedMime, error.errorCodeName)
-            val message = context.getString(com.nuvio.tv.R.string.player_error_source_invalid_content, error.errorCodeName)
+            CloudPlayback.report(context, currentInternalPlayerEngine.name, probedMime, error.errorCodeName, currentVideoTrackCodecs ?: currentVideoTrackMimeType)
+            val message = if (context.resources.configuration.locales[0].language in listOf("id", "in"))
+                "Server mengirim halaman HTML. Cari ulang tautan atau pilih sumber lain."
+            else "The server returned HTML. Refresh links or choose another source."
             if (tryRefreshExpiredLinkAfterError(message) || tryFallbackToNextSourceAfterError(message) ||
                 tryServerFallback() || tryNextStream(message)) return@launch
             _uiState.update { it.copy(error = message, isBuffering = false, showLoadingOverlay = false, showPauseOverlay = false) }
@@ -600,6 +602,7 @@ internal fun PlayerRuntimeController.tryParsingErrorProbeFallback(
             _uiState.update {
                 it.copy(
                     error = userFacingError,
+                    showSwitchToMpvErrorAction = !clearKeysNeedExoPlayer && !isUsingMpvEngine(),
                     isBuffering = false,
                     showLoadingOverlay = false,
                     showPauseOverlay = false

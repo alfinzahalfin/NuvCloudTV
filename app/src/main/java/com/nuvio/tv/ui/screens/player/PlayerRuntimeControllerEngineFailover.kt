@@ -26,10 +26,15 @@ internal fun PlayerRuntimeController.maybeAutoSwitchInternalPlayerOnStartupError
     beginSwitchTraceSession(reason = "startup-failover", targetEngine = targetEngine)
     logSwitchTrace(
         stage = "startup-failover-trigger",
-        message = "allowEngineFailover=$allowEngineFailover detailedError=${detailedError.take(220)}"
+        message = "allowEngineFailover=$allowEngineFailover"
     )
     rememberCurrentTrackPreferenceForEngineSwitch()
-    Log.w(PlayerRuntimeController.TAG, "Startup playback error; auto-switching engine: $detailedError")
+    val paused = userPausedManually
+    val resume = currentPlaybackPositionMs()?.takeIf { it > 0 } ?: playbackTimeline.value.currentPosition
+    if (resume > 0 && _uiState.value.pendingSeekPosition == null) {
+        _uiState.update { it.copy(pendingSeekPosition = resume) }
+    }
+    Log.w(PlayerRuntimeController.TAG, "Startup playback error; switching engine")
     startupEngineFailoverTriggered = true
 
     val targetEngineLabel = targetEngineLabel(targetEngine)
@@ -57,7 +62,8 @@ internal fun PlayerRuntimeController.maybeAutoSwitchInternalPlayerOnStartupError
         url = currentStreamUrl,
         headers = currentHeaders,
         overrideInternalPlayerEngine = targetEngine,
-        allowEngineFailover = false
+        allowEngineFailover = false,
+        startPaused = paused
     )
     hidePlayerEngineSwitchInfoJob = scope.launch {
         delay(2200)
@@ -97,7 +103,7 @@ internal fun PlayerRuntimeController.switchToInternalPlayerEngine(
     }
 
     startupEngineFailoverTriggered = false
-    userPausedManually = false
+    val paused = userPausedManually
     resetErrorRetryState()
     hidePlayerEngineSwitchInfoJob?.cancel()
     _uiState.update {
@@ -134,7 +140,8 @@ internal fun PlayerRuntimeController.switchToInternalPlayerEngine(
         url = currentStreamUrl,
         headers = currentHeaders,
         overrideInternalPlayerEngine = targetEngine,
-        allowEngineFailover = true
+        allowEngineFailover = true,
+        startPaused = paused
     )
 
     hidePlayerEngineSwitchInfoJob = scope.launch {
