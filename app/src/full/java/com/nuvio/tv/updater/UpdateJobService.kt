@@ -92,9 +92,10 @@ class UpdateJobService : JobService() {
         if (!VersionUtils.isRemoteNewer(update.tag, BuildConfig.VERSION_NAME)) return
         if (update.tag == preferences.ignoredTag.first()) return
 
-        downloadStore.download(update).getOrThrow()
+        if (preferences.updateChannel.first() != channel) return
+        downloadStore.download(update, channel).getOrThrow()
         Log.d(TAG, "Downloaded ${update.tag} in the background")
-        if (autoInstallEnabled) scheduleIdleInstall(applicationContext)
+        if (autoInstallEnabled && preferences.updateChannel.first() == channel) scheduleIdleInstall(applicationContext)
     }
 
     private suspend fun installDownloaded(entryPoint: UpdateJobEntryPoint) {
@@ -102,6 +103,7 @@ class UpdateJobService : JobService() {
         if (!canInstallSilently(applicationContext) || !preferences.autoInstallEnabled.first()) return
         val (tag, apkFile) = entryPoint.updateDownloadStore().pendingInstall() ?: return
         if (tag == preferences.ignoredTag.first()) return
+        if (!ReleaseSelector.permitsTag(preferences.updateChannel.first(), tag)) return
         Log.d(TAG, "Installing $tag while the device is idle")
         preferences.setAutoInstalledTag(tag)
         ApkInstaller.install(applicationContext, apkFile, background = true)

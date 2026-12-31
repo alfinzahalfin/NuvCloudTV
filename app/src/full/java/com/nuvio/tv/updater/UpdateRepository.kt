@@ -14,6 +14,19 @@ class UpdateRepository @Inject constructor(
     private val gitHubReleaseApi: GitHubReleaseApi
 ) {
 
+    internal suspend fun history(channel: UpdateChannel): List<AppUpdate> {
+        val response = gitHubReleaseApi.getReleases(BuildConfig.GITHUB_OWNER, BuildConfig.GITHUB_REPO)
+        check(response.isSuccessful)
+        return ReleaseSelector.olderReleases(requireNotNull(response.body()), channel, BuildConfig.VERSION_NAME)
+            .mapNotNull { release ->
+                val asset = AbiSelector.chooseBestApkAsset(release.assets) ?: return@mapNotNull null
+                val tag = release.tagName ?: return@mapNotNull null
+                if (!asset.name.startsWith("NuvCloudTV-")) return@mapNotNull null
+                AppUpdate(tag, release.name ?: tag, "", release.htmlUrl, asset.name,
+                    asset.browserDownloadUrl, asset.size, asset.digest)
+            }
+    }
+
     suspend fun getLatestUpdate(channel: UpdateChannel): Result<AppUpdate> {
         return runCatching {
             val owner = BuildConfig.GITHUB_OWNER

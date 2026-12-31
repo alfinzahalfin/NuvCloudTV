@@ -223,12 +223,12 @@ android {
             // Optional bilingual build for Indonesian TVs. Android uses "in" for Bahasa Indonesia.
             resourceConfigurations += listOf("en", "in")
         }
-        applicationId = "com.nuvcloud.tv.beta"
+        applicationId = "com.nuvcloud.tv"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1095
-        versionName = "2.2.0-beta.1"
+        versionCode = 1096
+        versionName = "2.2.0-beta.2"
 
         buildConfigField("String", "PARENTAL_GUIDE_API_URL", "\"${localProperties.getProperty("PARENTAL_GUIDE_API_URL", "")}\"")
         buildConfigField("String", "INTRODB_API_URL", "\"${localProperties.getProperty("INTRODB_API_URL", "")}\"")

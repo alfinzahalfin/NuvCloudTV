@@ -40,7 +40,8 @@ Dokumen ini menjadi acuan perubahan aplikasi dan rilis. Periksa persyaratan yang
 
 1. Periksa perubahan dengan `git diff --check`. Jalankan pengujian yang relevan di alur **NuvCloudTV Compact** dan **Remote focus** untuk perubahan aplikasi. Periksa DNS, fokus remote, API ekstensi, isolasi plugin dan add-on, pemutar serta pemilihan APK.
 2. Pastikan lint tidak menemukan error pada perubahan. Laporkan sisa temuan proyek secara terpisah. Perbaiki penyebab kegagalan tanpa menonaktifkan pengujian.
-3. Pertahankan ID stabil `com.nuvcloud.tv` dan ID beta `com.nuvcloud.tv.beta`. Pisahkan aset pembaruan berdasarkan kanal, ABI dan edisi. Beta harus dapat dipasang berdampingan dengan versi stabil.
+3. Gunakan ID `com.nuvcloud.tv`, sertifikat yang sama, versionCode yang meningkat dan nama `NuvCloudTV-<abi>-<edisi>.apk` untuk Stabil dan Beta agar pembaruan mempertahankan profil. Stabil hanya boleh menerima rilis final, termasuk di Other Version dan instalasi otomatis. Batalkan tawaran lama saat berganti kanal. Beta boleh menerima prarilis maupun versi final yang lebih baru. Abaikan APK beta.1 dengan ID terpisah.
+   Other Version hanya menawarkan versi lebih lama yang sesuai kanal, ABI dan edisi. Verifikasi APK sebelum ekspor. Jelaskan risiko kehilangan data dan perlunya cadangan di luar aplikasi. Jangan hapus aplikasi atau data secara otomatis.
 4. Untuk rilis TV, verifikasi empat APK bertanda tangan dari kombinasi `arm64-v8a` dan `armeabi-v7a` dengan Small dan Compact. Small tidak menyertakan pustaka pengenalan ucapan untuk sinkronisasi, sedangkan Compact menyertakannya.
 5. Cocokkan identitas aplikasi, sertifikat dan SHA-256 tiap aset setelah unggah. Sertakan `SHA256SUMS.txt`, hasil pengujian dan keterbatasan yang diketahui. Pastikan sumber pada tag sesuai dengan build.
 6. Terbitkan beta sebagai GitHub prerelease. Pastikan rilis stabil tetap menjadi Latest. Evaluasi hasil uji TV sebelum promosi ke stabil.

@@ -61,6 +61,11 @@ class UpdateViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(UpdateUiState())
     val uiState: StateFlow<UpdateUiState> = _uiState.asStateFlow()
+    internal suspend fun history(channel: UpdateChannel) = updateRepository.history(channel)
+    internal suspend fun exportOlder(update: AppUpdate, uri: android.net.Uri?) = withContext(Dispatchers.IO) {
+        downloadStore.exportOlder(update, uri)
+    }
+
     private var updateCheckJob: Job? = null
 
     init {
@@ -235,6 +240,7 @@ class UpdateViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 updateChannel = channel,
+                showOptimizedInstallNotice = false,
                 isChecking = false,
                 update = null,
                 isUpdateAvailable = false,
@@ -248,8 +254,8 @@ class UpdateViewModel @Inject constructor(
             )
         }
         viewModelScope.launch {
-            downloadStore.clear()
             updatePreferences.setUpdateChannel(channel)
+            downloadStore.clear()
             if (!BuildConfig.IS_DEBUG_BUILD) {
                 checkForUpdates(force = true, showNoUpdateFeedback = false)
             }
@@ -258,6 +264,7 @@ class UpdateViewModel @Inject constructor(
 
     fun downloadUpdate() {
         val update = _uiState.value.update ?: return
+        val channel = _uiState.value.updateChannel
 
         viewModelScope.launch {
             _uiState.update {
@@ -269,7 +276,7 @@ class UpdateViewModel @Inject constructor(
             }
 
             val result = withContext(Dispatchers.IO) {
-                downloadStore.download(update) { downloaded, total ->
+                downloadStore.download(update, channel) { downloaded, total ->
                     val progress = if (total != null && total > 0) {
                         (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
                     } else {
@@ -279,6 +286,7 @@ class UpdateViewModel @Inject constructor(
                 }
             }
 
+            if (_uiState.value.update != update || _uiState.value.updateChannel != channel) return@launch
             result
                 .onSuccess { file ->
                     _uiState.update {
@@ -328,6 +336,7 @@ class UpdateViewModel @Inject constructor(
         // while the app is closed for the install and offers to open it again.
         val useSystemInstaller = !ApkInstaller.supportsDexMetadata || !_uiState.value.optimizeDuringInstall
         viewModelScope.launch(Dispatchers.IO) {
+            if (_uiState.value.downloadedApkPath != apkPath) return@launch
             if (useSystemInstaller) {
                 launchSystemInstaller(apkFile)
                 return@launch

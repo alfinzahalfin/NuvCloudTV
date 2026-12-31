@@ -5,6 +5,18 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ReleaseSelectorTest {
+    @Test fun stableNeverOffersBetaInUpdatesOrHistory() {
+        val releases = listOf(release("v2.2.0-beta.2", prerelease = true), release("v2.2.0-beta.1"),
+            release("v2.1.1", prerelease = true), release("v2.1.0"), release("v2.0.2"))
+        assertEquals("v2.1.0", ReleaseSelector.eligibleReleases(releases, UpdateChannel.STABLE).first().tagName)
+        assertEquals("v2.2.0-beta.2", ReleaseSelector.eligibleReleases(releases, UpdateChannel.BETA).first().tagName)
+        assertEquals(listOf("v2.1.0", "v2.0.2"),
+            ReleaseSelector.olderReleases(releases, UpdateChannel.STABLE, "2.2.0-beta.2").map { it.tagName })
+        assertEquals(listOf("v2.0.2"),
+            ReleaseSelector.olderReleases(releases, UpdateChannel.STABLE, "2.1.0").map { it.tagName })
+        assertEquals(false, ReleaseSelector.permitsTag(UpdateChannel.STABLE, "v2.2.0-beta.2"))
+    }
+
     @Test
     fun `stable channel excludes GitHub and tag prereleases`() {
         val releases = listOf(

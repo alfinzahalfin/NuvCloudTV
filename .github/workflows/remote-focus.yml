@@ -6,6 +6,7 @@ on:
       - 'app/src/main/java/com/nuvio/tv/ui/components/RemoteTextField.kt'
       - 'app/src/androidTest/java/com/nuvio/tv/ui/components/RemoteTextFieldTest.kt'
       - 'app/src/androidTestFull/**'
+      - 'app/src/full/java/com/nuvio/tv/updater/**'
       - 'app/src/main/java/com/nuvio/tv/ui/screens/player/PlayerMediaSourceFactory.kt'
       - 'app/src/main/java/com/nuvio/tv/ui/screens/player/PlayerRuntimeController.kt'
       - 'app/src/full/java/com/nuvio/tv/ui/screens/search/CloudProviderPanel.kt'

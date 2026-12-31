@@ -95,6 +95,8 @@ internal fun UpdateChannelSettings(
         }
     )
 
+    OtherVersions(viewModel, state.updateChannel)
+
     if (showChannelDialog) {
         SettingsSingleChoiceDialog(
             title = stringResource(R.string.about_update_channel_title),

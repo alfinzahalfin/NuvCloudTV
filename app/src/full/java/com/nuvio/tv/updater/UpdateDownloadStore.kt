@@ -29,7 +29,7 @@ class UpdateDownloadStore @Inject constructor(
 
     fun destinationFor(update: AppUpdate): File {
         val safeName = update.assetName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-        return File(updatesDir, safeName)
+        return File(updatesDir, update.tag.replace(Regex("[^a-zA-Z0-9._-]"), "_") + "-" + safeName)
     }
 
     /** Returns the already downloaded APK for this release, or null when it is missing or incomplete. */
@@ -44,6 +44,7 @@ class UpdateDownloadStore @Inject constructor(
     /** Returns the downloaded APK when it is for a version newer than the installed one. */
     suspend fun pendingInstall(): Pair<String, File>? {
         val (tag, path) = updatePreferences.downloadedUpdate.first() ?: return null
+        if (!ReleaseSelector.permitsTag(updatePreferences.updateChannel.first(), tag)) return null
         val file = File(path)
         if (!file.exists() || !VersionUtils.isRemoteNewer(tag, BuildConfig.VERSION_NAME)) return null
         return tag to file
@@ -51,8 +52,12 @@ class UpdateDownloadStore @Inject constructor(
 
     suspend fun download(
         update: AppUpdate,
+        channel: UpdateChannel,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit = { _, _ -> }
     ): Result<File> = downloadMutex.withLock {
+        if (channel != updatePreferences.updateChannel.first() || !ReleaseSelector.permitsTag(channel, update.tag)) {
+            return@withLock Result.failure(IllegalStateException("Update channel changed"))
+        }
         downloadedFileFor(update)?.let { return@withLock Result.success(it) }
         val destination = destinationFor(update)
         if (context.filesDir.usableSpace < (update.assetSizeBytes ?: 0L) + 8L * 1024 * 1024) {
@@ -75,6 +80,10 @@ class UpdateDownloadStore @Inject constructor(
             kotlinx.coroutines.delay(1500)
             attempt()
         } else first
+        if (channel != updatePreferences.updateChannel.first()) {
+            destination.delete()
+            return@withLock Result.failure(IllegalStateException("Update channel changed"))
+        }
         result
             .onSuccess { file ->
                 updatesDir.listFiles()?.filter { it != file }?.forEach { it.delete() }
@@ -83,8 +92,47 @@ class UpdateDownloadStore @Inject constructor(
             }
     }
 
+    // Historical builds never enter the automatic installer queue.
+    internal suspend fun exportOlder(update: AppUpdate, destination: android.net.Uri?) {
+        require(VersionUtils.isRemoteNewer(BuildConfig.VERSION_NAME, update.tag))
+        val channel = updatePreferences.updateChannel.first()
+        require(ReleaseSelector.permitsTag(channel, update.tag))
+        val folder = File(context.cacheDir, "archive-" + java.util.UUID.randomUUID())
+        val file = File(folder, "archive.apk")
+        val resolver = context.contentResolver
+        try {
+            apkDownloader.download(update.assetUrl, file, { _, _ -> }, update.digest).getOrThrow()
+            require(verifyDigest(file, update.digest))
+            ApkInstaller.validate(context, file, archiveTag = update.tag)
+            check(channel == updatePreferences.updateChannel.first())
+            if (destination != null) {
+                checkNotNull(resolver.openOutputStream(destination)).use { file.inputStream().use { src -> src.copyTo(it) } }
+            } else if (android.os.Build.VERSION.SDK_INT >= 29) {
+                val values = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, update.tag + "-" + update.assetName)
+                    put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/vnd.android.package-archive")
+                    put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+                }
+                val uri = checkNotNull(resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values))
+                try {
+                    checkNotNull(resolver.openOutputStream(uri)).use { output ->
+                        file.inputStream().use { it.copyTo(output) }
+                    }
+                    values.clear()
+                    values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
+                    check(resolver.update(uri, values, null, null) == 1)
+                } catch (failure: Exception) {
+                    resolver.delete(uri, null, null)
+                    throw failure
+                }
+            } else error("Choose an APK destination")
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
     /** Drops the downloaded APK once it is installed, outdated, or no longer wanted. */
-    suspend fun clear() {
+    suspend fun clear() = downloadMutex.withLock {
         updatesDir.deleteRecursively()
         updatePreferences.setDownloadedUpdate(null, null)
     }

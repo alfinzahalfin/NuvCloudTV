@@ -14,7 +14,7 @@ import java.io.File
 object ApkInstaller {
 
     @Suppress("DEPRECATION")
-    internal fun validate(context: Context, file: File) {
+    internal fun validate(context: Context, file: File, archiveTag: String? = null) {
         val pm = context.packageManager
         val modern = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
         val flags = if (modern) android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
@@ -22,7 +22,10 @@ object ApkInstaller {
         val installed = pm.getPackageInfo(context.packageName, flags)
         val update = requireNotNull(pm.getPackageArchiveInfo(file.absolutePath, flags)) { "Invalid APK" }
         require(update.packageName == context.packageName)
-        require(if (modern) update.longVersionCode > installed.longVersionCode else update.versionCode > installed.versionCode)
+        val comparison = if (modern) update.longVersionCode.compareTo(installed.longVersionCode)
+            else update.versionCode.compareTo(installed.versionCode)
+        if (archiveTag == null) require(comparison > 0)
+        else require(comparison < 0 && VersionUtils.parse(update.versionName) == VersionUtils.parse(archiveTag))
         fun signers(info: PackageInfo) = if (modern) info.signingInfo?.apkContentsSigners?.toSet()
             else info.signatures?.toSet()
         val expected = signers(installed)

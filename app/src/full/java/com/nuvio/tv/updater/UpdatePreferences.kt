@@ -169,6 +169,8 @@ class UpdatePreferences @Inject constructor(
     suspend fun setUpdateChannel(channel: UpdateChannel) {
         dataStore.edit { prefs ->
             prefs[updateChannelKey] = channel.storedValue
+            prefs.remove(downloadedTagKey)
+            prefs.remove(downloadedApkPathKey)
             prefs.remove(ignoredTagKey)
         }
     }

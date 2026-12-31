@@ -8,6 +8,14 @@ internal object ReleaseSelector {
         RegexOption.IGNORE_CASE
     )
 
+    fun permitsTag(channel: UpdateChannel, tag: String): Boolean {
+        val version = VersionUtils.parse(tag) ?: return false
+        return channel == UpdateChannel.BETA || (version.prerelease.isEmpty() && '+' !in tag)
+    }
+
+    fun olderReleases(releases: List<GitHubReleaseDto>, channel: UpdateChannel, current: String) =
+        eligibleReleases(releases, channel).filter { VersionUtils.isRemoteNewer(current, it.tagName) }
+
     fun eligibleReleases(
         releases: List<GitHubReleaseDto>,
         channel: UpdateChannel
@@ -22,7 +30,8 @@ internal object ReleaseSelector {
                 prerelease = isPrerelease(release, version)
             )
         }
-        .filter { candidate -> channel == UpdateChannel.BETA || !candidate.prerelease }
+        .filter { candidate -> channel == UpdateChannel.BETA ||
+            (!candidate.prerelease && permitsTag(channel, candidate.release.tagName.orEmpty())) }
         .sortedByDescending(ReleaseCandidate::version)
         .map(ReleaseCandidate::release)
         .toList()
