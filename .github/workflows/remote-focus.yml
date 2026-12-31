@@ -1,7 +1,7 @@
 name: Remote focus
 on:
   push:
-    branches: [feat/lite-appletv-ui]
+    branches: [beta/2.2.0]
     paths:
       - 'app/src/main/java/com/nuvio/tv/ui/components/RemoteTextField.kt'
       - 'app/src/androidTest/java/com/nuvio/tv/ui/components/RemoteTextFieldTest.kt'

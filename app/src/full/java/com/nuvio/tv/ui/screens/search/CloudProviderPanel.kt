@@ -30,6 +30,8 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.lagradost.cloudstream3.*
 import com.nuvio.tv.core.plugin.PluginManager
+import com.nuvio.tv.core.plugin.cloudstream.LinkIssue
+import com.nuvio.tv.core.plugin.cloudstream.providerTimeout
 import com.nuvio.tv.core.plugin.cloudstream.ExternalExtensionLoader
 import com.nuvio.tv.core.plugin.cloudstream.ExternalExtensionRunner
 import com.nuvio.tv.core.profile.ProfileManager
@@ -41,6 +43,7 @@ import com.nuvio.tv.ui.screens.home.loadProviderBatch
 import com.nuvio.tv.ui.screens.home.recoverCatalog
 import com.nuvio.tv.ui.screens.player.cloudTitleKey
 import com.nuvio.tv.ui.screens.player.cloudMark
+import com.nuvio.tv.ui.screens.player.CloudPlayback
 import com.nuvio.tv.ui.screens.player.ProviderSources
 import com.nuvio.tv.ui.screens.player.StreamSidecarSubtitles
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -98,6 +101,10 @@ internal fun SearchResponse.progressPrefix() = cloudTitleKey(name, type?.name, r
 internal data class EpisodeKey(val season: Int, val number: Int, val track: String)
 internal data class Part(val data: String, val label: String, val season: Int? = null, val number: Int? = null,
     val exact: EpisodeKey? = null)
+private val resolution = Regex("""(?i)\b(2160|1440|1080|720|480|360)p?\b""")
+internal fun qualityHeight(label: String): Int =
+    if (label.contains("4K", true)) 2160 else resolution.find(label)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+
 internal data class SourceLink(val provider: String, val result: LocalScraperResult)
 
 internal fun episodeKey(season: Int?, number: Int?, track: String): EpisodeKey? =
@@ -120,8 +127,8 @@ internal fun partsOf(response: LoadResponse): List<Part> {
     }
 }
 
-internal suspend fun <T> providerCall(block: suspend () -> T): T? = try {
-    withContext(Dispatchers.IO) { withTimeoutOrNull(65_000) { block() } }
+internal suspend fun <T> providerCall(timeoutMs: Long = 65_000L, block: suspend () -> T): T? = try {
+    withContext(Dispatchers.IO) { withTimeoutOrNull(timeoutMs) { block() } }
 } catch (e: CancellationException) {
     throw e
 } catch (_: Exception) {
@@ -174,7 +181,6 @@ internal fun CloudProviderPanel(
     var selected by remember(results) { mutableStateOf<SearchResponse?>(null) }
     LaunchedEffect(source, retry) {
         if (source != null) apis = providerCall {
-            vm.loader.ensureExtractorsLoaded(listOf(source.id))
             vm.loader.loadExtension(source.id).map { entry ->
                 val names = providerCall {
                     if (entry.hasMainPage) entry.mainPage.map { it.name }.ifEmpty { listOf(entry.name) } else emptyList()
@@ -345,7 +351,9 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
     var parts by remember(hit) { mutableStateOf<List<Part>?>(null) }
     var part by remember(hit) { mutableStateOf<Part?>(null) }
     var links by remember(hit, part) { mutableStateOf<List<SourceLink>?>(null) }
+    var issue by remember(hit, part) { mutableStateOf<LinkIssue?>(null) }
     var requestBackup by remember(hit, part) { mutableStateOf(false) }
+    var searching by remember(hit, part) { mutableStateOf(false) }
     var checking by remember(hit, part) { mutableStateOf(false) }
     val context = LocalContext.current
     val settings by model.metadata.settings.collectAsState()
@@ -367,7 +375,11 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
     LaunchedEffect(hit, retry) {
         if (part != null) return@LaunchedEffect
         parts = null
-        val loaded = providerCall { api.load(hit.url)?.let { it to partsOf(it) } }
+        val loaded = providerCall(125_000L) {
+            withTimeoutOrNull(providerTimeout(api.loadTimeoutMs, 65_000L)) {
+                api.load(hit.url)?.let { it to partsOf(it) }
+            }
+        }
         info = loaded?.first
         val items = loaded?.second.orEmpty()
         parts = items
@@ -377,8 +389,32 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
         val episode = part ?: return@LaunchedEffect
         links = null
         requestBackup = false
-        links = providerCall { runner.linksForSelection(api, episode.data).map { SourceLink(api.name, it) } }.orEmpty()
-        requestBackup = autoEpisodes && links.isNullOrEmpty()
+        searching = true
+        val queue = java.util.concurrent.ConcurrentLinkedQueue<LocalScraperResult>()
+        val ordered = linkedMapOf<String, SourceLink>()
+        val last = prefs.getInt("lastPlayedHost", 0)
+        fun publish(batch: List<LocalScraperResult>) {
+            // Rank new batches only. Never move the user's focused source.
+            val ranked = batch.distinctBy { it.url }.sortedWith(
+                compareByDescending<LocalScraperResult> { CloudPlayback.rank(it.url, last) }
+                    .thenByDescending { qualityHeight(it.quality.orEmpty() + " " + it.title) })
+            for (link in ranked) ordered[link.url] = SourceLink(api.name, link)
+            if (ordered.isNotEmpty()) links = ordered.values.toList()
+        }
+        try {
+            val pending = async {
+                providerCall(125_000L) { runner.selectionResult(api, episode.data) { queue.add(it) } }
+            }
+            while (pending.isActive) {
+                delay(350)
+                if (queue.isNotEmpty()) publish(generateSequence { queue.poll() }.toList())
+            }
+            val selection = pending.await()
+            publish(selection?.links.orEmpty())
+            issue = if (selection == null) LinkIssue.FAILURE else selection.issue
+            if (ordered.isEmpty()) links = emptyList()
+            requestBackup = autoEpisodes && ordered.isEmpty()
+        } finally { searching = false }
     }
     val exact = part?.exact?.takeIf { key -> parts.orEmpty().count { it.exact == key } == 1 }
     LaunchedEffect(hit, part, requestBackup, retry) {
@@ -422,14 +458,25 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
         item.label + (prefs.cloudMark(key)?.let { "   ▶ ${it.percent}%" }
             ?: if (prefs.getBoolean("done:$key", false)) "    ✓" else "")
     } else links?.map {
-        listOfNotNull(it.result.title, it.result.quality, it.provider.takeIf { name -> name != api.name }).joinToString("  ·  ")
+        listOfNotNull(it.result.title, it.result.quality?.takeUnless { quality -> it.result.title.contains(quality, true) }, it.provider.takeIf { name -> name != api.name }).joinToString("  ·  ")
     }
-    val message = if (titles == null) {
-        if (id) "Memuat…" else "Loading…"
-    } else if (id) "Tidak ada sumber yang dapat diputar" else "No playable sources"
+    val message = when {
+        titles == null -> if (id) "Memuat…" else "Loading…"
+        checking -> if (id) "Mencari cadangan…" else "Checking backups…"
+        info == null -> if (id) "Detail gagal dimuat" else "Could not load details"
+        episodes -> if (id) "Daftar episode kosong" else "No episodes returned"
+        issue == LinkIssue.TIMEOUT -> if (id) "Pencarian sumber kehabisan waktu" else "Source lookup timed out"
+        issue == LinkIssue.DNS -> if (id) "DNS gagal menemukan server" else "DNS lookup failed"
+        issue == LinkIssue.INCOMPATIBLE -> if (id) "Ekstensi tidak kompatibel" else "Incompatible extension"
+        issue == LinkIssue.FAILURE -> if (id) "Ekstensi gagal memuat sumber" else "Source lookup failed"
+        issue == LinkIssue.UNSUPPORTED -> if (id) "Tautan tidak didukung" else "Unsupported links"
+        else -> if (id) "Provider tidak mengirim tautan" else "Provider returned no links"
+    }
     key(hit, part, season, descending, titles == null) {
         val mark = part?.let { prefs.cloudMark(markKey(it)) }
-        val caption = listOfNotNull(api.name, hit.type?.name, (info?.year ?: hit.releaseYear())?.toString(),
+        val caption = listOfNotNull(api.name,
+            links?.let { list -> "${list.size} " + (if (id) "sumber" else "sources") + if (searching) "…" else "" },
+            hit.type?.name, (info?.year ?: hit.releaseYear())?.toString(),
             (enrichment?.takeIf { settings.useDetails }?.runtimeMinutes ?: info?.duration)?.takeIf { it > 0 }?.let { "$it min" },
             basic?.rating?.takeIf { it > 0 }?.let { "★ %.1f".format(it) } ?: info?.score?.let { "★ $it" },
             (basic?.genres?.takeIf { it.isNotEmpty() } ?: info?.tags)?.take(3)?.joinToString(" / "),
@@ -448,7 +495,10 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
                     }
                     CloudButton("▶  $primary", active = true) { play() }
                 } else if (titles != null) CloudButton(if (id) "Coba lagi" else "Retry") { retry++ }
-                if (exact != null && episodeBackup != null && links != null && links.orEmpty().none { it.provider != api.name }) {
+                if (!episodes && !searching && !checking && !links.isNullOrEmpty()) {
+                    CloudButton(if (id) "Cari ulang" else "Refresh links") { retry++ }
+                }
+                if (!searching && exact != null && episodeBackup != null && links != null && links.orEmpty().none { it.provider != api.name }) {
                     CloudButton(if (checking) "…" else if (id) "Cari cadangan" else "Find backups") {
                         requestBackup = true
                     }

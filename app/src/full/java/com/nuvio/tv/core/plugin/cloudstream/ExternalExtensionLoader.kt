@@ -202,6 +202,9 @@ class ExternalExtensionLoader @Inject constructor(
     /** Tracks which scraper IDs have already been scanned for extractors */
     private val extractorPreloadedIds = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
+    private val compatibility by lazy { context.getSharedPreferences("extension_api_checks", 0) }
+    internal fun apiWarning(id: String) = compatibility.getString(id, null)
+
     private val extensionsDir: File
         get() = File(context.filesDir, "cs_extensions").also { it.mkdirs() }
 
@@ -255,12 +258,14 @@ class ExternalExtensionLoader @Inject constructor(
                             }
                         }
                     }
-                    java.util.zip.ZipFile(partialFile).use { zip ->
-                        check(zip.getEntry("classes.dex") != null) { "Missing classes.dex" }
+                    val warning = java.util.zip.ZipFile(partialFile).use { zip ->
+                        val dex = checkNotNull(zip.getEntry("classes.dex")) { "Missing classes.dex" }
+                        zip.getInputStream(dex).use { missingExtensionClass(it, context.classLoader) }
                     }
                     if (Build.VERSION.SDK_INT >= 28) check(partialFile.setReadOnly())
                     if (previous != null) preserveInstalled(scraperId, previous)
                     check(partialFile.renameTo(targetFile))
+                    compatibility.edit().putString(scraperId, warning).apply()
                 } finally {
                     partialFile.delete()
                 }
@@ -341,7 +346,7 @@ class ExternalExtensionLoader @Inject constructor(
             // the arg to Activity? and chains through.
             val activity = AcraApplication.getActivity()
             try {
-                plugin.load((activity as Context?) ?: context)
+                plugin.apply { filename = dexFile.absolutePath }.load((activity as Context?) ?: context)
             } catch (e: Exception) {
                 Log.w(TAG, "plugin.load() threw (partial load, ${plugin.registeredMainAPIs.size} APIs so far): ${e.message}", e)
             } catch (e: Error) {
@@ -388,6 +393,7 @@ class ExternalExtensionLoader @Inject constructor(
             if (safeMode.value) return emptyList()
             if (apis.isNotEmpty()) {
                 apiCache[scraperId] = apis.toList()
+                if (plugin.registeredExtractorAPIs.isNotEmpty()) extractorPreloadedIds.add(scraperId)
             }
 
             Log.d(TAG, "Loaded extension $scraperId: ${apis.size} providers (${apis.joinToString { it.name }})")
@@ -474,7 +480,7 @@ class ExternalExtensionLoader @Inject constructor(
 
             val activity = AcraApplication.getActivity()
             try {
-                plugin.load((activity as Context?) ?: context)
+                plugin.apply { filename = dexFile.absolutePath }.load((activity as Context?) ?: context)
                 diagnostics.addStep("load(Context): OK, ${plugin.registeredMainAPIs.size} APIs")
             } catch (e: Exception) {
                 diagnostics.addStep("load() FAILED: ${e.javaClass.simpleName}: ${e.message?.take(120)}")
@@ -508,6 +514,7 @@ class ExternalExtensionLoader @Inject constructor(
             if (safeMode.value) return emptyList()
             if (apis.isNotEmpty()) {
                 apiCache[scraperId] = apis.toList()
+                if (plugin.registeredExtractorAPIs.isNotEmpty()) extractorPreloadedIds.add(scraperId)
             }
 
             apis
@@ -567,7 +574,7 @@ class ExternalExtensionLoader @Inject constructor(
                 if (plugin != null) {
                     val activity = AcraApplication.getActivity()
                     try {
-                        plugin.load((activity as Context?) ?: context)
+                        plugin.apply { filename = dexFile.absolutePath }.load((activity as Context?) ?: context)
                     } catch (_: Exception) {
                     } catch (_: Error) {
                     }
@@ -679,17 +686,13 @@ class ExternalExtensionLoader @Inject constructor(
         fallbackApis: MutableList<MainAPI>, fallbackExtractors: MutableList<ExtractorApi>,
         report: (String) -> Unit
     ) {
-        val candidates = allClasses.filter { className ->
-            !className.contains('$') &&
-            !className.contains("Plugin") &&
-            !className.contains("Fragment") &&
-            className.startsWith("com.")
-        }
-
-        for (className in candidates) {
+        // Extractors can live outside com.* (including extensions in org.* and id.*).
+        for (className in allClasses) {
+            if ('$' in className) continue
             try {
                 val clazz = classLoader.loadClass(className)
-                if (includeApis
+                if (includeApis && className.startsWith("com.") &&
+                    "Plugin" !in className && "Fragment" !in className
                     && MainAPI::class.java.isAssignableFrom(clazz)
                     && !java.lang.reflect.Modifier.isAbstract(clazz.modifiers)
                     && !clazz.isInterface) {

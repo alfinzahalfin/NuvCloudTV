@@ -107,7 +107,6 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
     }
     LaunchedEffect(profile, source, retry) {
         if (source != null) loaded = providerCall {
-            model.loader.ensureExtractorsLoaded(listOf(source.id))
             model.loader.loadExtension(source.id)
         }.orEmpty()
     }

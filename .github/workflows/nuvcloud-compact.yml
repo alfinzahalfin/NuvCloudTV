@@ -2,16 +2,18 @@ name: NuvCloudTV Compact
 
 on:
   push:
-    branches: [feat/lite-appletv-ui]
+    branches: [beta/2.2.0]
     paths:
       - 'app/**'
       - 'scripts/check_tv_lint.py'
+      - 'scripts/check_cloud_compat.py'
       - 'scripts/configure_tv_login.py'
       - '.github/workflows/nuvcloud-compact.yml'
   pull_request:
     paths:
       - 'app/**'
       - 'scripts/check_tv_lint.py'
+      - 'scripts/check_cloud_compat.py'
       - 'gradle/**'
       - '*.gradle.kts'
       - '.github/workflows/nuvcloud-compact.yml'
@@ -99,12 +101,18 @@ jobs:
           done
           SH
           bash "$RUNNER_TEMP/compact-build.sh" :app:testFullDebugUnitTest \
-            --tests '*DeviceMemoryProfileTest' --tests '*CloudStreamUrlTest' --tests '*CloudBrowserTest' --tests '*CloudToolsTest' --tests '*TvUpdateTest' --tests '*ProviderRowsTest' --tests '*ProviderSourcesTest' --tests '*CloudCatalogTest' --tests '*PluginManagerRefreshTest.*DEX*' \
+            --tests '*DeviceMemoryProfileTest' --tests '*CloudStreamUrlTest' --tests '*CloudBrowserTest' --tests '*CloudToolsTest' --tests '*ContainerProbeTest' --tests '*ProviderLinkSessionTest' --tests '*TvUpdateTest' --tests '*ProviderRowsTest' --tests '*ProviderSourcesTest' --tests '*CloudCatalogTest' --tests '*PluginManagerRefreshTest.*DEX*' \
+            --tests '*PluginMediaTypeTest' --tests '*PluginEpisodeRequestRulesTest' --tests '*AddonEventDispatcherTest' --tests '*StreamRepositoryPluginIsolationTest' \
             --tests '*CloudMixIndexTest' --tests '*CloudMetadataTest' --tests '*CatalogDiskCacheTest' --tests '*PluginSafeModeTest' --tests '*TvPerformanceTest' \
             --tests '*TvArchiveTest' --tests '*CatalogDnsTest' --tests '*ProviderChecksTest' --tests '*QrCodeGeneratorTest' --tests '*ServerDiscoveryPolicyTest' --tests '*FocusRingStyleTest'
       # Keep the two Kotlin compilations out of the same worker pool.
       - name: Build ARM packages
         run: bash "$RUNNER_TEMP/compact-build.sh" :app:assembleFullRelease
+      - name: Verify external extension APIs after shrinking
+        run: |
+          for abi in arm64-v8a armeabi-v7a; do
+            python3 scripts/check_cloud_compat.py "app/build/outputs/apk/full/release/app-full-$abi-release.apk" --require-host-api
+          done
       - name: Summarize Gradle failure
         if: failure()
         run: |
@@ -140,7 +148,7 @@ jobs:
           for abi in arm64-v8a armeabi-v7a; do
             package=$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest application-id "app-full-$abi-release.apk")
             echo "Checking $abi $variant application ID: $package"
-            test "$package" = com.nuvcloud.tv
+            test "$package" = com.nuvcloud.tv.beta
             unzip -Z1 "app-full-$abi-release.apk" > "$RUNNER_TEMP/libs.txt"
             for lib in libonnxruntime.so libsherpa-onnx-jni.so; do
               if [[ "$ORG_GRADLE_PROJECT_omitSpeechSync" == "true" ]]; then
@@ -149,7 +157,7 @@ jobs:
                 grep -Fxq "lib/$abi/$lib" "$RUNNER_TEMP/libs.txt"
               fi
             done
-            out="NuvCloudTV-$abi-$variant.apk"
+            out="NuvCloudTV-Beta-$abi-$variant.apk"
             echo "Signing $out"
             "$signer" sign --ks "$store" --ks-key-alias "$SIGNING_ALIAS" --ks-pass env:SIGNING_PASS --key-pass env:SIGNING_KEY_PASS --out "$out" "app-full-$abi-release.apk"
             "$signer" verify --verbose --print-certs "$out" | tee "$RUNNER_TEMP/cert.txt"
@@ -160,7 +168,7 @@ jobs:
             sha256sum "$out" >> "$GITHUB_STEP_SUMMARY"
           done
           du -h NuvCloudTV-*.apk | tee -a "$GITHUB_STEP_SUMMARY"
-          echo "::notice::Verified ARM APKs, com.nuvcloud.tv. $(du -h NuvCloudTV-*.apk | xargs)"
+          echo "::notice::Verified ARM APKs, com.nuvcloud.tv.beta. $(du -h NuvCloudTV-*.apk | xargs)"
       - uses: actions/upload-artifact@v7
         if: github.event_name != 'pull_request'
         with:

@@ -1040,6 +1040,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
 
                 "application/vnd.ms-sstr+xml" -> MimeTypes.APPLICATION_SS
 
+                "video/mp2t" -> "video/mp2t"
                 "video/mp4",
                 "application/mp4",
                 "video/x-m4v" -> MimeTypes.VIDEO_MP4
@@ -1116,7 +1117,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             }
             val sanitizedHeaders = sanitizeHeaders(headers)
             val probeClient = PlayerPlaybackNetworking.createHttpClient(defaultHeaders = sanitizedHeaders)
-            val methods = listOf("HEAD", "GET")
+            val methods = listOf("GET", "HEAD")
             for (method in methods) {
                 runCatching {
                     val requestBuilder = Request.Builder().url(url)
@@ -1138,23 +1139,18 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
                         }
 
                         val finalUrl = response.request.url.toString()
-                        inferAdaptiveMimeTypeFromPath(finalUrl)?.let { return@withContext it }
-
-                        val contentType = response.header("Content-Type")
-                        normalizeMimeType(contentType)?.let { return@withContext it }
-
-                        val responseHeadersMap = response.headers.names().associateWith { response.header(it).orEmpty() }
-                        inferMimeTypeFromResponseHeaders(responseHeadersMap)?.let { return@withContext it }
-
                         if (method == "GET") {
-                            val snippet = response.body?.byteStream()?.use { stream ->
-                                val bytes = ByteArray(512)
-                                val read = stream.read(bytes)
-                                if (read > 0) String(bytes, 0, read, Charsets.UTF_8) else null
-                            }
-                            sniffManifestMimeType(snippet)?.let { return@withContext it }
+                            val prefix = response.peekBody(512L).bytes()
+                            val detected = detectContainer(prefix)
+                            if (detected != null) return@withContext detected
+                            sniffManifestMimeType(String(prefix, Charsets.UTF_8).removePrefix("\uFEFF"))
+                                ?.let { return@withContext it }
                         }
-
+                        if (response.header("Content-Type")?.startsWith("text/html", true) == true)
+                            return@withContext "text/html"
+                        inferAdaptiveMimeTypeFromPath(finalUrl)?.let { return@withContext it }
+                        val headersMap = response.headers.names().associateWith { response.header(it).orEmpty() }
+                        inferMimeTypeFromResponseHeaders(headersMap)?.let { return@withContext it }
                         inferMimeTypeFromPath(finalUrl)?.let { return@withContext it }
                     }
                 }.getOrNull()?.let { return@withContext it }

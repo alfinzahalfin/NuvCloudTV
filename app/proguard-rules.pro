@@ -133,6 +133,8 @@
 # rename or remove any class that extensions may reference.
 -keep class kotlin.** { *; }
 -keep class kotlinx.coroutines.** { *; }
+# Dynamically installed CloudStream code references these classes by their original JVM names.
+-keep class kotlinx.serialization.** { *; }
 
 -keep class okhttp3.** { *; }
 -keepclassmembers class okhttp3.** { *; }

@@ -35,7 +35,7 @@ internal fun TvOptions(activity: MainActivity?) {
     var cache by remember { mutableIntStateOf(prefs.getInt("cache", 0)) }
     var rewind by remember { mutableIntStateOf(prefs.getInt("rewind", 0)) }
     var saver by remember { mutableStateOf(prefs.getBoolean("saver", false)) }
-    val profile = activity?.profileManager?.activeProfileId?.value ?: 0
+    val profile = activity?.profileManager?.activeProfileId?.collectAsState()?.value ?: 0
     var backups by remember { mutableStateOf(false) }
     var qr by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     val scope = rememberCoroutineScope()
@@ -95,7 +95,7 @@ internal fun TvOptions(activity: MainActivity?) {
     }
     val description = t("Hemat data, cache gambar dan posisi lanjut", "Data saver, image cache and resume offset")
     SettingsGroupCard(modifier = Modifier.fillMaxWidth(), title = "NuvCloudTV", subtitle = description) {
-        if (activity != null) TvControls(activity.profileManager.activeProfileId.value, id, prefs)
+        if (activity != null) TvControls(profile, id, prefs)
         SettingsToggleRow(title = t("Hemat data", "Data saver"), subtitle = t("Batasi video adaptif ke 720p jika tersedia dan matikan trailer otomatis", "Prefer up to 720p on adaptive streams and disable automatic trailers"),
             checked = saver, onToggle = { saver = !saver; prefs.edit().putBoolean("saver", saver).apply() })
         SettingsActionRow(title = t("Batas cache gambar", "Image cache limit"),

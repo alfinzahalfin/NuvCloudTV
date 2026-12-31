@@ -21,6 +21,24 @@ class ProviderRemoteTest {
         compose.waitForIdle()
     }
 
+    data class ProviderData(val id: String, val season: Int? = null, val episode: Int? = null, val detailPath: String? = null)
+
+    @Test fun phiseRepoCanReadCloudStreamJson() {
+        val method = Class.forName("com.lagradost.cloudstream3.MainAPIKt").getMethod("getJson")
+        val json = method.invoke(null) as kotlinx.serialization.json.Json
+        org.junit.Assert.assertTrue(json.configuration.ignoreUnknownKeys)
+        org.junit.Assert.assertEquals("2", json.parseToJsonElement("2").toString())
+    }
+
+    @Test fun cloudXLoadLinksJsonSignatureDecodesProviderData() {
+        val utils = com.lagradost.cloudstream3.utils.AppUtils
+        val parse = utils.javaClass.getMethod("parseJson", String::class.java, kotlin.reflect.KClass::class.java)
+        val movie = parse.invoke(utils, """{"id":"demo","detailPath":"/movie"}""", ProviderData::class)
+        org.junit.Assert.assertEquals(ProviderData("demo", detailPath = "/movie"), movie)
+        val series = parse.invoke(utils, """{"id":"series","season":1,"episode":2}""", ProviderData::class)
+        org.junit.Assert.assertEquals(ProviderData("series", 1, 2), series)
+    }
+
     @Test fun dohHandlesHttpFailureWithoutExternalNetwork() {
         val client = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
             okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)

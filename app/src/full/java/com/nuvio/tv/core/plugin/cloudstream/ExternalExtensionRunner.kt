@@ -602,40 +602,53 @@ class ExternalExtensionRunner @Inject constructor(
         return linksForSelection(api, data)
     }
 
-    internal suspend fun linksForSelection(api: MainAPI, data: String): List<LocalScraperResult> {
-        if (extensionLoader.safeMode.value) return emptyList()
+    internal suspend fun linksForSelection(api: MainAPI, data: String): List<LocalScraperResult> =
+        selectionResult(api, data).links
+
+    internal data class SelectionResult(val links: List<LocalScraperResult>, val issue: LinkIssue?)
+
+    internal suspend fun selectionResult(
+        api: MainAPI, data: String, onLink: ((LocalScraperResult) -> Unit)? = null
+    ): SelectionResult {
+        if (extensionLoader.safeMode.value) return SelectionResult(emptyList(), LinkIssue.FAILURE)
         val links = java.util.Collections.synchronizedList(mutableListOf<ExtractorLink>())
         val subtitles = java.util.Collections.synchronizedList(mutableListOf<SubtitleFile>())
-
-        val success = withTimeoutOrNull(LOADLINKS_TIMEOUT_MS) {
+        val timeout = providerTimeout(api.loadLinksTimeoutMs, LOADLINKS_TIMEOUT_MS)
+        val failure = runLinkSession(timeout) {
+            api.loadLinks(data = data, isCasting = false,
+                subtitleCallback = { subtitles.add(it) }, callback = { link ->
+                    links.add(link)
+                    if (onLink != null) {
+                        val preview = runCatching {
+                            playbackUrl(link.url)?.let { url ->
+                                link.toLocalScraperResult(api.name,
+                                    synchronized(subtitles) { subtitles.toList() }.toDomainSubtitles(api.name), url)
+                            }
+                        }.getOrNull()
+                        if (preview != null) onLink(preview)
+                    }
+                })
+        }
+        val raw = synchronized(links) { links.toList() }
+        val subs = synchronized(subtitles) { subtitles.toList() }.toDomainSubtitles(api.name)
+        val playable = raw.mapNotNull { link ->
             try {
-                api.loadLinks(
-                    data = data,
-                    isCasting = false,
-                    subtitleCallback = { subtitles.add(it) },
-                    callback = { links.add(it) }
-                )
-            } catch (e: Exception) {
-                Log.e(TAG, "SearchBased ${api.name} loadLinks threw: ${e.javaClass.simpleName}: ${e.message}", e)
-                false
-            } catch (e: Error) {
-                val missing = extractMissingClass(e)
-                Log.e(TAG, "SearchBased ${api.name} loadLinks error: ${missing ?: e.message}", e)
-                false
+                val url = playbackUrl(link.url) ?: return@mapNotNull null
+                link.toLocalScraperResult(api.name, subs, url)
+            } catch (_: LinkageError) {
+                null
+            } catch (_: Exception) {
+                null
             }
         }
-        if (success == null) {
-            Log.w(TAG, "SearchBased ${api.name} loadLinks timed out at ${LOADLINKS_TIMEOUT_MS}ms (${links.size} links collected so far)")
+        val issue = when {
+            playable.isNotEmpty() -> null
+            failure != null -> failure
+            raw.isNotEmpty() -> LinkIssue.UNSUPPORTED
+            else -> LinkIssue.EMPTY
         }
-
-        if (success != true && links.isEmpty()) {
-            Log.w(TAG, "SearchBased ${api.name}: loadLinks returned false/null, 0 links")
-            return emptyList()
-        }
-
-        Log.d(TAG, "SearchBased ${api.name}: ${links.size} links, ${subtitles.size} subs")
-        val domainSubtitles = subtitles.toDomainSubtitles(api.name)
-        return links.filterValid().map { link -> link.toLocalScraperResult(api.name, domainSubtitles) }
+        Log.d(TAG, "${api.name} loadLinks: ${raw.size} received, ${playable.size} usable, status=$issue")
+        return SelectionResult(playable, issue)
     }
 
     /** Extract year from SearchResponse concrete types (not in the interface). */
@@ -884,7 +897,8 @@ class ExternalExtensionRunner @Inject constructor(
 
     private fun ExtractorLink.toLocalScraperResult(
         providerName: String,
-        subtitles: List<com.nuvio.tv.domain.model.Subtitle> = emptyList()
+        subtitles: List<com.nuvio.tv.domain.model.Subtitle> = emptyList(),
+        playback: String = url
     ): LocalScraperResult {
         val qualityStr = Qualities.getStringByInt(quality).ifEmpty { null }
         val streamType = when (type) {
@@ -894,13 +908,13 @@ class ExternalExtensionRunner @Inject constructor(
         }
         val allHeaders = buildMap {
             putAll(headers)
-            if (referer.isNotBlank()) put("Referer", referer)
+            if (referer.isNotBlank() && headers.keys.none { it.equals("Referer", true) }) put("Referer", referer)
         }
 
         return LocalScraperResult(
             title = name,
             name = source,
-            url = url,
+            url = playback,
             quality = qualityStr,
             type = streamType,
             headers = allHeaders.ifEmpty { null },

@@ -11,12 +11,91 @@ plugins {
 
 import com.android.build.gradle.internal.tasks.CompileArtProfileTask
 import com.android.build.gradle.internal.tasks.L8DexDesugarLibTask
+import com.android.build.api.instrumentation.AsmClassVisitorFactory
+import com.android.build.api.instrumentation.ClassContext
+import com.android.build.api.instrumentation.ClassData
+import com.android.build.api.instrumentation.InstrumentationParameters
+import com.android.build.api.instrumentation.InstrumentationScope
+import org.objectweb.asm.ClassVisitor
+import org.objectweb.asm.MethodVisitor
+import org.objectweb.asm.Opcodes
 import java.io.File
 import java.util.Properties
 import java.net.URI
 import java.security.MessageDigest
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+
+// CloudX Moviebox (including Netnaija and Sflix) invokes this instance overload
+// from loadLinks. CloudStream 4.7 only exposes the reified source-level API.
+// Add the missing JVM signature to the host, leaving downloaded plugins untouched.
+class CloudJsonVisitor(next: ClassVisitor) : ClassVisitor(Opcodes.ASM9, next) {
+    private val signature = "(Ljava/lang/String;Lkotlin/reflect/KClass;)Ljava/lang/Object;"
+    private var present = false
+
+    override fun visitMethod(access: Int, name: String, descriptor: String, generic: String?,
+                             exceptions: Array<out String>?): MethodVisitor? {
+        if (name == "parseJson" && descriptor == signature) present = true
+        return super.visitMethod(access, name, descriptor, generic, exceptions)
+    }
+
+    override fun visitEnd() {
+        if (!present) {
+            super.visitMethod(Opcodes.ACC_PUBLIC or Opcodes.ACC_FINAL, "parseJson", signature, null, null).apply {
+                visitCode()
+                visitMethodInsn(Opcodes.INVOKESTATIC, "com/lagradost/cloudstream3/MainAPIKt",
+                    "getMapper", "()Lcom/fasterxml/jackson/databind/json/JsonMapper;", false)
+                visitVarInsn(Opcodes.ALOAD, 1)
+                visitVarInsn(Opcodes.ALOAD, 2)
+                visitMethodInsn(Opcodes.INVOKESTATIC, "kotlin/jvm/JvmClassMappingKt",
+                    "getJavaObjectType", "(Lkotlin/reflect/KClass;)Ljava/lang/Class;", false)
+                visitMethodInsn(Opcodes.INVOKEVIRTUAL, "com/fasterxml/jackson/databind/ObjectMapper",
+                    "readValue", "(Ljava/lang/String;Ljava/lang/Class;)Ljava/lang/Object;", false)
+                visitInsn(Opcodes.ARETURN)
+                visitMaxs(3, 3)
+                visitEnd()
+            }
+        }
+        super.visitEnd()
+    }
+}
+
+// PhiseRepo extensions compiled against newer CloudStream access the top-level json property.
+class CloudJsonGetterVisitor(next: ClassVisitor) : ClassVisitor(Opcodes.ASM9, next) {
+    private val signature = "()Lkotlinx/serialization/json/Json;"
+    private var present = false
+
+    override fun visitMethod(access: Int, name: String, descriptor: String, generic: String?,
+                             exceptions: Array<out String>?): MethodVisitor? {
+        if (name == "getJson" && descriptor == signature) present = true
+        return super.visitMethod(access, name, descriptor, generic, exceptions)
+    }
+
+    override fun visitEnd() {
+        if (!present) {
+            super.visitMethod(Opcodes.ACC_PUBLIC or Opcodes.ACC_STATIC, "getJson", signature, null, null).apply {
+                visitCode()
+                visitMethodInsn(Opcodes.INVOKESTATIC, "com/lagradost/cloudstream3/ExtensionJsonKt",
+                    "getExtensionJson", signature, false)
+                visitInsn(Opcodes.ARETURN)
+                visitMaxs(1, 0)
+                visitEnd()
+            }
+        }
+        super.visitEnd()
+    }
+}
+
+abstract class CloudJsonFactory : AsmClassVisitorFactory<InstrumentationParameters.None> {
+    override fun isInstrumentable(classData: ClassData) =
+        classData.className == "com.lagradost.cloudstream3.utils.AppUtils" ||
+            classData.className == "com.lagradost.cloudstream3.MainAPIKt"
+
+    override fun createClassVisitor(classContext: ClassContext, nextClassVisitor: ClassVisitor) =
+        if (classContext.currentClassData.className == "com.lagradost.cloudstream3.MainAPIKt")
+            CloudJsonGetterVisitor(nextClassVisitor)
+        else CloudJsonVisitor(nextClassVisitor)
+}
 
 // Copies the per-API dex metadata (.dm) files AGP builds next to the binary ART profile into the APK's assets, so the
 // in-app updater can install the next version together with its profile and have it compiled at install time.
@@ -144,12 +223,12 @@ android {
             // Optional bilingual build for Indonesian TVs. Android uses "in" for Bahasa Indonesia.
             resourceConfigurations += listOf("en", "in")
         }
-        applicationId = "com.nuvcloud.tv"
+        applicationId = "com.nuvcloud.tv.beta"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1094
-        versionName = "2.1.0"
+        versionCode = 1095
+        versionName = "2.2.0-beta.1"
 
         buildConfigField("String", "PARENTAL_GUIDE_API_URL", "\"${localProperties.getProperty("PARENTAL_GUIDE_API_URL", "")}\"")
         buildConfigField("String", "INTRODB_API_URL", "\"${localProperties.getProperty("INTRODB_API_URL", "")}\"")
@@ -394,6 +473,7 @@ androidComponents {
     }
     // Only the full flavor ships the in-app updater.
     onVariants(selector().withFlavor("distribution" to "full")) { variant ->
+        variant.instrumentation.transformClassesWith(CloudJsonFactory::class.java, InstrumentationScope.ALL) {}
         // AGP makes no ART profile for debuggable variants, and ART ignores .dm files for them anyway.
         if (variant.debuggable) return@onVariants
         val variantName = variant.name.replaceFirstChar { it.uppercase() }

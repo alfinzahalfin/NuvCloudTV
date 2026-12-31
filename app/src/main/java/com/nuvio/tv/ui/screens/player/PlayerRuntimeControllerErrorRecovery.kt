@@ -553,7 +553,13 @@ internal fun PlayerRuntimeController.tryParsingErrorProbeFallback(
             headers = currentHeaders
         )
 
-        if (probedMime != null && probedMime != previousMimeType) {
+        if (probedMime == "text/html") {
+            CloudPlayback.report(context, currentInternalPlayerEngine.name, probedMime, error.errorCodeName)
+            val message = context.getString(com.nuvio.tv.R.string.player_error_source_invalid_content, error.errorCodeName)
+            if (tryRefreshExpiredLinkAfterError(message) || tryFallbackToNextSourceAfterError(message) ||
+                tryServerFallback() || tryNextStream(message)) return@launch
+            _uiState.update { it.copy(error = message, isBuffering = false, showLoadingOverlay = false, showPauseOverlay = false) }
+        } else if (probedMime != null && probedMime != previousMimeType) {
             Log.i(
                 PlayerRuntimeController.TAG,
                 "Stream probe resolved mimeType=$probedMime (was $previousMimeType). Retrying playback..."

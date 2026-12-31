@@ -128,6 +128,17 @@ internal fun NetworkPanel(ctx: Context, id: Boolean) {
         CatalogDns.reset()
         result = t("Berlaku untuk koneksi baru.", "Applies to new connections.")
     }
+    val report = remember(ctx) { ctx.getSharedPreferences("tv_options", 0).getString("playbackReport", null) }
+    val export = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        if (uri != null && report != null) scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { checkNotNull(ctx.contentResolver.openOutputStream(uri)).use { it.write(report.toByteArray()) } }.isSuccess
+            }
+            result = if (ok) t("Tersimpan", "Saved") else t("Gagal menyimpan", "Save failed")
+        }
+    }
     Text(stats, color = Color(0xFFB9DFFF), fontSize = 14.sp)
     Text(t("DNS ekstensi · $selected", "Extension DNS · $selected"), color = Color.White, fontSize = 18.sp)
     LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -165,6 +176,13 @@ internal fun NetworkPanel(ctx: Context, id: Boolean) {
         item { SettingsToggleRow(t("DNS cadangan", "DNS fallback"),
             t("Jika gagal, coba Cloudflare atau Google bila Cloudflare aktif", "Retry via Cloudflare, or Google when Cloudflare is selected"),
             fallback, { fallback = !fallback; prefs.edit().putBoolean("fallback", fallback).apply() }) }
+        if (report != null) item {
+            SettingsActionRow(t("Ekspor diagnostik pemutaran", "Export playback diagnostics"), report, onClick = {
+                runCatching { export.launch("NuvCloudTV-playback.txt") }.onFailure {
+                    result = t("Pemilih berkas tidak tersedia", "File picker unavailable")
+                }
+            })
+        }
         item { SettingsActionRow(t("Reset DNS ekstensi", "Reset extension DNS"), null, onClick = {
             prefs.edit().clear().apply()
             fallback = false

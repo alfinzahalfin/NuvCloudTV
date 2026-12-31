@@ -101,7 +101,6 @@ internal fun CloudMix(model: CloudBrowserModel, prefs: SharedPreferences, source
                     val started = android.os.SystemClock.elapsedRealtime()
                     val apis = loadGate.withPermit {
                         providerCall {
-                            model.loader.ensureExtractorsLoaded(listOf(item.id))
                             model.loader.loadExtension(item.id)
                         }.orEmpty()
                     }

@@ -72,6 +72,8 @@ internal suspend fun PlayerRuntimeController.resolveSelectedStreamWithFallback(
 
 /** A Usenet release showed its first frame: results label it and fallback prefers it. */
 internal fun PlayerRuntimeController.recordPlayedRelease() {
+    if (providerSources.isNotEmpty()) CloudPlayback.record(context, profileId, currentStreamUrl, true)
+    CloudPlayback.report(context, currentInternalPlayerEngine.name, currentStreamMimeType, "OK")
     val stream = streamFallbackSession?.current ?: return
     if (!stream.isUsenet() || !UsenetSidecar.isSessionUrl(currentStreamUrl)) return
     runCatching { UnplayableReleases.get(context).recordPlayed(stream) }
@@ -91,6 +93,7 @@ internal fun PlayerRuntimeController.tryNextStream(detailedError: String): Boole
         if (!context.getSharedPreferences("cloud_browser_$profileId", 0).getBoolean("fallback", true)) return false
         if (streamFallbackJob?.isActive == true) return true
         val failed = currentStreamUrl
+        CloudPlayback.record(context, profileId, failed, false)
         if (failedCloudUrls.isEmpty()) failedCloudUrls.add(initialStreamUrl)
         failedCloudUrls.add(failed)
         val next = nextCloudSource(providerSources, failedCloudUrls) ?: return false
@@ -104,6 +107,8 @@ internal fun PlayerRuntimeController.tryNextStream(detailedError: String): Boole
             streamFallbackResumePosition = resume
             streamFallbackStartPaused = userPausedManually
             streamFallbackJob = null
+            android.widget.Toast.makeText(context, context.getString(com.nuvio.tv.R.string.player_finding_next_stream),
+                android.widget.Toast.LENGTH_SHORT).show()
             switchToSourceStream(next)
         }
         return true

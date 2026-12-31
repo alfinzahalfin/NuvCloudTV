@@ -249,7 +249,10 @@ internal fun CloudCatalog(state: PluginUiState, vm: PluginViewModel, more: () ->
             val shape = RoundedCornerShape(16.dp)
             val local = card.installed
             val version = card.entry?.version?.toString() ?: local?.version.orEmpty()
+            val warning = if (local != null) model.loader.apiWarning(card.key) else null
             val label = when {
+                (card.entry?.apiVersion ?: 1) > 1 -> t("Periksa versi API", "Check API version")
+                warning != null -> t("Cek API · $warning", "Check API · $warning")
                 local == null -> "+ $install"
                 card.update -> "$update   v${local.version} → v$version"
                 !local.enabled -> t("Nonaktif", "Disabled")
@@ -370,7 +373,8 @@ internal fun CloudCatalog(state: PluginUiState, vm: PluginViewModel, more: () ->
                 if (local == null || card.update) actions.add((if (local == null) install else update) to {
                     work {
                         manager.installCloud(card.repo.id, requireNotNull(card.entry).internalName)
-                        "$installed · ${card.name}"
+                        model.loader.apiWarning(card.key)?.let { t("API mungkin tidak tersedia · $it", "API may be missing · $it") }
+                            ?: "$installed · ${card.name}"
                     }
                 })
                 if (local != null) {

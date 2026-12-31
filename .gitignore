@@ -43,6 +43,7 @@ backups/
 .supabase_db.env
 scripts/*
 !scripts/configure_tv_login.py
+!scripts/check_cloud_compat.py
 !scripts/generate-release-notes.sh
 !scripts/generate_release_notes.py
 !scripts/release_notes/
