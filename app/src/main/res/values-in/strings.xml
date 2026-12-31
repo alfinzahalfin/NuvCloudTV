@@ -3665,4 +3665,7 @@
     <string name="player_disc_title_extra">Tambahan · %1$d menit</string>
     <string name="player_disc_title_subtitles">Subtitle %1$s</string>
     <string name="player_disc_title_failed">Judul ini tidak dapat diputar</string>
+    <plurals name="cw_premiere_in_days"><item quantity="other">Tayang perdana dalam %d hari</item></plurals>
+    <plurals name="calendar_episode_count"><item quantity="other">%d episode</item></plurals>
+    <plurals name="player_disc_title_clips"><item quantity="other">%d klip</item></plurals>
 </resources>

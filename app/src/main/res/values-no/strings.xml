@@ -1112,4 +1112,6 @@
     <string name="watchlist_removed">Fjernet fra ønskelisten</string>
     <string name="playback_player_auto">Automatisk (Best for innhold)</string>
     <string name="playback_player_auto_desc">ExoPlayer for filmer og serier · MPV for anime</string>
+    <string name="supporters_contributors_donation_progress_remaining" formatted="false">Etter 100% går videre støtte til utvikling.</string>
+    <string name="playback_cache_info_auto" formatted="false">Automatisk modus bruker omtrent 10% av ledig plass.</string>
 </resources>

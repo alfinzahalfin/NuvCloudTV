@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.lagradost.cloudstream3.MainAPI
@@ -26,7 +26,9 @@ internal fun FamilySession(model: CloudBrowserModel, api: MainAPI, id: Boolean, 
     val profiles by model.profiles.profiles.collectAsState()
     val activeId by model.profiles.activeProfileId.collectAsState()
     val profile = profiles.find { it.id == activeId } ?: return
-    val context = LocalContext.current
+    val locked = stringResource(R.string.profile_pin_locked)
+    val invalid = stringResource(R.string.profile_pin_invalid)
+    val networkRequired = stringResource(R.string.error_network_required)
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf<SearchResponse?>(null) }
     var unlock by remember { mutableStateOf(false) }
@@ -49,11 +51,11 @@ internal fun FamilySession(model: CloudBrowserModel, api: MainAPI, id: Boolean, 
                                         onSuccess = {
                                             when {
                                                 it.unlocked -> leave()
-                                                it.retryAfterSeconds > 0 -> error = context.getString(R.string.profile_pin_locked, it.retryAfterSeconds)
-                                                else -> error = context.getString(R.string.profile_pin_invalid)
+                                                it.retryAfterSeconds > 0 -> error = locked.format(it.retryAfterSeconds)
+                                                else -> error = invalid
                                             }
                                         },
-                                        onFailure = { error = context.getString(R.string.error_network_required) }
+                                        onFailure = { error = networkRequired }
                                     )
                                 } finally { busy = false }
                             }

@@ -2247,4 +2247,6 @@
     <string name="trakt_comments_error_request_failed">ட்ராக்ட் கருத்துகள் கோரிக்கை தோல்வியடைந்தது</string>
     <string name="trakt_library_error_fetch_list_items">பட்டியல் உருப்படிகளைப் பெற முடியவில்லை</string>
 
+    <string name="supporters_contributors_donation_progress_remaining" formatted="false">100% அடைந்த பிறகு கூடுதல் ஆதரவு மேம்பாட்டுக்குப் பயன்படுத்தப்படும்.</string>
+    <string name="playback_cache_info_auto" formatted="false">தானியங்கி பயன்முறை காலி இடத்தில் சுமார் 10% பயன்படுத்தும்.</string>
 </resources>

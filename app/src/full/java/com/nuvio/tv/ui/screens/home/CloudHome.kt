@@ -296,7 +296,7 @@ internal fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, Strin
                 if (available.size > 1) {
                     LazyRow(state = filterState, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         itemsIndexed(filters, key = { _, pair -> pair.first }) { _, (repo, label) ->
-                            CloudButton(label, Modifier.focusRequester(chips.getOrPut(repo) { FocusRequester() })
+                            CloudButton(label, Modifier.focusRequester(remember(repo) { chips.getOrPut(repo) { FocusRequester() } })
                                 .onFocusChanged { if (it.isFocused) lastChip = repo }
                                 .onPreviewKeyEvent {
                                     val event = it.nativeKeyEvent
@@ -318,7 +318,7 @@ internal fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, Strin
                         val ink = if (focus) Color.Black else Color.White
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                             .background(if (focus) Color.White else if (active) Color(0xFF284C71) else Color.Transparent)
-                            .focusRequester(rows.getOrPut(item?.id.orEmpty()) { FocusRequester() })
+                            .focusRequester(remember(item?.id) { rows.getOrPut(item?.id.orEmpty()) { FocusRequester() } })
                             .onPreviewKeyEvent {
                                 val event = it.nativeKeyEvent
                                 val step = when (event.keyCode) {

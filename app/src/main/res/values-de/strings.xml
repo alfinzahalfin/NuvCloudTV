@@ -2287,4 +2287,6 @@
     <string name="trakt_comments_error_request_failed">Trakt comments request failed</string>
     <string name="trakt_library_error_fetch_list_items">Failed to fetch list items</string>
 
+    <string name="supporters_contributors_donation_progress_remaining" formatted="false">Ab 100% fließen weitere Beiträge in die Entwicklung.</string>
+    <string name="playback_cache_info_auto" formatted="false">Im automatischen Modus werden etwa 10% des freien Speicherplatzes genutzt.</string>
 </resources>

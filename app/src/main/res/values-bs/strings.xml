@@ -1481,4 +1481,6 @@
     <string name="collections_tab_all">Sve</string>
     <string name="collections_tab_combined">Kombinovano</string>
 
+    <string name="supporters_contributors_donation_progress_remaining" formatted="false">Nakon 100% dodatna podrška ide za razvoj.</string>
+    <string name="playback_cache_info_auto" formatted="false">Automatski način koristi oko 10% slobodnog prostora.</string>
 </resources>

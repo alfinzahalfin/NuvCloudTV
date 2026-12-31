@@ -105,7 +105,7 @@ internal class TvArchive(private val context: Context, profile: Int) {
         } finally { pending.delete() }
     }
     fun downloads(raw: String) {
-        check(Build.VERSION.SDK_INT >= 29)
+        if (Build.VERSION.SDK_INT < 29) error("Downloads requires Android 10")
         val cr = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, "NuvCloudTV-${System.currentTimeMillis()}.json")

@@ -1,0 +1,19 @@
+<resources>
+    <string name="rating_rate">Beri nilai</string>
+    <string name="rating_your_rating">Nilaimu</string>
+    <string name="rating_rate_episode">Nilai episode</string>
+    <string name="rating_rated">Dinilai %1$s/10</string>
+    <string name="rating_value">%1$s dari 10</string>
+    <string name="rating_syncs_to">Disinkronkan ke %1$s</string>
+    <string name="rating_saved">Nilai disimpan</string>
+    <string name="rating_removed">Nilai dihapus</string>
+    <string name="rating_failed">Gagal memperbarui nilaimu di %1$s</string>
+    <string name="rating_remove">Hapus</string>
+    <string name="tracking_ratings_title">Penilaian</string>
+    <string name="tracking_ratings_subtitle">Tempat menyimpan dan mengambil nilaimu</string>
+    <string name="tracking_ratings_dialog_subtitle">Beri nilai dari halaman detail. Nilai disimpan dan ditampilkan dari layanan pilihanmu.</string>
+    <string name="tracking_ratings_off_description">Sembunyikan tombol penilaian.</string>
+    <string name="tracking_ratings_simkl_description">Nilai film dan serial. Judul yang dinilai akan ditambahkan ke daftar Simkl jika belum ada.</string>
+    <string name="tracking_ratings_mdblist_description">Nilai film, serial, dan episode.</string>
+    <string name="tracking_ratings_trakt_description">Nilai film, serial, dan episode.</string>
+</resources>

@@ -987,4 +987,6 @@
     <string name="update_ignore">नज़रअंदाज़ करें</string>
     <string name="playback_player_auto">ऑटो (सामग्री के लिए सर्वश्रेष्ठ)</string>
     <string name="playback_player_auto_desc">ExoPlayer मूवीज़ और टीवी शोज़ के लिए · MPV एनीमे के लिए</string>
+    <string name="supporters_contributors_donation_progress_remaining" formatted="false">100% के बाद अतिरिक्त सहयोग विकास में लगता है।</string>
+    <string name="playback_cache_info_auto" formatted="false">स्वचालित मोड में लगभग 10% खाली जगह का उपयोग होता है।</string>
 </resources>
