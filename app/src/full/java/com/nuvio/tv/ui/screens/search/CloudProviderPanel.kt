@@ -128,6 +128,15 @@ private fun sourceLabel(source: SourceLink, selectedProvider: String): String {
 
 internal data class SourceLink(val provider: String, val result: LocalScraperResult)
 
+private fun reloadLinks(api: MainAPI, runner: ExternalExtensionRunner, data: String):
+    suspend () -> List<com.nuvio.tv.domain.model.Stream> = {
+    providerCall(125_000L) {
+        runner.linksForSelection(api, data).distinctBy { it.url }.map {
+            it.toStream("cloudstream/${api.name}", api.name)
+        }
+    }.orEmpty()
+}
+
 private fun refreshLink(api: MainAPI, runner: ExternalExtensionRunner, data: String,
                         original: LocalScraperResult): suspend () -> com.nuvio.tv.domain.model.Stream? = {
     providerCall(16_000L) {
@@ -359,7 +368,8 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
     id: Boolean, close: () -> Unit, bookmark: String? = null,
     actions: (@Composable () -> Unit)? = null, related: ((SearchResponse) -> Unit)? = null,
     sourcePicker: (@Composable () -> Unit)? = null,
-    onMovieUnavailable: (() -> Unit)? = null,
+    onMovieUnavailable: ((Boolean) -> Unit)? = null,
+    continueMovieRequest: Boolean = false,
     episodeBackup: (suspend (LoadResponse, EpisodeKey) -> List<SourceLink>)? = null,
     autoEpisodes: Boolean = false,
     extraMovieStreams: List<com.nuvio.tv.domain.model.Stream> = emptyList(),
@@ -413,7 +423,8 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
         info = loaded?.first
         val items = loaded?.second.orEmpty()
         parts = items
-        // Loading metadata must never select an episode or start extraction.
+        // Only continue an explicit Play request on a matching Mix fallback.
+        if (continueMovieRequest && loaded?.first is MovieLoadResponse) part = items.singleOrNull()
     }
     LaunchedEffect(hit, part, retry) {
         val episode = part ?: return@LaunchedEffect
@@ -469,10 +480,14 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
     }
     var launched by remember(hit, part) { mutableStateOf(false) }
     val mode = prefs.getString("sourceMode", "smart")
-    fun bestIndex() = links.orEmpty().indices.maxWithOrNull(
-        compareBy<Int> { CloudPlayback.rank(links.orEmpty()[it].result.url, prefs.getInt("lastPlayedHost", 0)) }
-            .thenBy { links.orEmpty()[it].result.let { link -> qualityHeight(link.quality.orEmpty() + " " + link.title) } }
-    ) ?: 0
+    fun bestIndex(): Int {
+        val choices = links.orEmpty()
+        val lastHost = prefs.getInt("lastPlayedHost", 0)
+        return choices.indices.maxWithOrNull(
+            compareBy<Int> { CloudPlayback.rank(choices[it].result.url, lastHost) }
+                .thenBy { choices[it].result.let { link -> qualityHeight(link.quality.orEmpty() + " " + link.title) } }
+        ) ?: 0
+    }
     fun launchSource(i: Int) {
         if (launched || part == null) return
         val selected = links?.getOrNull(i) ?: return
@@ -486,7 +501,8 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
         val refresh = if (selected.provider == api.name && episode != null) {
             refreshLink(api, runner, episode.data, link)
         } else null
-        ProviderSources.set(profile, link.url, choices, episode?.let { markKey(it) }, refresh)
+        val reload = episode?.let { reloadLinks(api, runner, it.data) }
+        ProviderSources.set(profile, link.url, choices, episode?.let { markKey(it) }, refresh, reload)
         StreamSidecarSubtitles.set(link.url, link.subtitles)
         val route = Screen.Player.createRoute(streamUrl = link.url, title = hit.name,
             profileId = profile, clearKeys = link.clearKeys,
@@ -504,7 +520,7 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
     val movieUnavailable = hit.type == TvType.Movie && (info == null || info is MovieLoadResponse) &&
         (parts?.isEmpty() == true || (parts?.size == 1 && part != null && links?.isEmpty() == true))
     LaunchedEffect(hit, movieUnavailable) {
-        if (movieUnavailable) onMovieUnavailable?.invoke()
+        if (movieUnavailable) onMovieUnavailable?.invoke(part != null || continueMovieRequest)
     }
     val back = { if (part != null) part = null else close() }
     val movie = info is MovieLoadResponse || info is LiveStreamLoadResponse
@@ -593,7 +609,6 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
                 titles.isEmpty() -> if (!checking && !requestBackup) retry++
                 episodes -> part = shown?.getOrNull(i)
                 else -> launchSource(i)
-
             }
         }
     }

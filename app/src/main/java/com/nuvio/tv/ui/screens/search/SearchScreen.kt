@@ -855,8 +855,8 @@ fun SearchScreen(
                                     firstVisibleItemScrollOffset = saved?.second ?: 0
                                 )
                             }
-                            val rowFocusRequester = searchRowFocusRequesters.getOrPut(catalogKey) { FocusRequester() }
-                            val entryFocusRequester = searchRowEntryFocusRequesters.getOrPut(catalogKey) { FocusRequester() }
+                            val rowFocusRequester = remember(catalogKey) { searchRowFocusRequesters.getOrPut(catalogKey) { FocusRequester() } }
+                            val entryFocusRequester = remember(catalogKey) { searchRowEntryFocusRequesters.getOrPut(catalogKey) { FocusRequester() } }
 
                             CatalogRowSection(
                                 catalogRow = catalogRow,
@@ -1016,9 +1016,7 @@ private fun RecentSearchesSection(
     val removeFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     var pendingDownwardFocus by remember { mutableStateOf<Pair<String, String>?>(null) }
     // Downward focus enters the query column. The remove buttons are reached with right.
-    val firstSearchFocusRequester = searchFocusRequesters.getOrPut(recentSearches.first()) {
-        FocusRequester()
-    }
+    val firstSearchFocusRequester = remember(recentSearches, recentSearches.first()) { searchFocusRequesters.getOrPut(recentSearches.first()) { FocusRequester() } }
     LaunchedEffect(recentSearches, pendingDownwardFocus) {
         val visibleQueries = recentSearches.toSet()
         searchFocusRequesters.keys.retainAll(visibleQueries)
@@ -1073,19 +1071,15 @@ private fun RecentSearchesSection(
 
         recentSearches.forEachIndexed { index, recentQuery ->
             key(recentQuery) {
-                val searchFocusRequester = searchFocusRequesters.getOrPut(recentQuery) {
-                    FocusRequester()
-                }
-                val removeFocusRequester = removeFocusRequesters.getOrPut(recentQuery) {
-                    FocusRequester()
-                }
+                val searchFocusRequester = remember(recentSearches, recentQuery) { searchFocusRequesters.getOrPut(recentQuery) { FocusRequester() } }
+                val removeFocusRequester = remember(recentSearches, recentQuery) { removeFocusRequesters.getOrPut(recentQuery) { FocusRequester() } }
                 val previousRemoveFocusRequester = if (index == 0) {
                     clearHistoryFocusRequester
                 } else {
-                    removeFocusRequesters.getOrPut(recentSearches[index - 1]) { FocusRequester() }
+                    remember(recentSearches, recentSearches[index - 1]) { removeFocusRequesters.getOrPut(recentSearches[index - 1]) { FocusRequester() } }
                 }
                 val nextRemoveFocusRequester = recentSearches.getOrNull(index + 1)?.let {
-                    removeFocusRequesters.getOrPut(it) { FocusRequester() }
+                    remember(recentSearches, it) { removeFocusRequesters.getOrPut(it) { FocusRequester() } }
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),

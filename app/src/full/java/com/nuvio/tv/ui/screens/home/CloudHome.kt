@@ -132,7 +132,7 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
                 .border(1.dp, if (focus) Color.White else Color(0xFF395978), pill)
                 .onFocusChanged { focus = it.isFocused }.clickable { picker = true }
                 .padding(start = 6.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 ProviderLogo(source)
                 val ink = if (focus) Color.Black else Color.White
                 if (source != null) {
@@ -143,7 +143,7 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
                     }
                     Box(Modifier.size(7.dp).clip(pill).background(status))
                 }
-                Text(api?.name ?: source?.name ?: "Provider", color = ink, fontSize = 14.sp,
+                Text(api?.name ?: source?.name ?: "Provider", color = ink, fontSize = 13.sp,
                     fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false))
                 androidx.compose.material3.Icon(Icons.Filled.ArrowDropDown, null, Modifier.size(18.dp), tint = ink)

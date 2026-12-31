@@ -1456,7 +1456,7 @@
     <string name="action_back">Grįžti</string>
     <string name="supporters_contributors_donation_progress_title">Šio mėnesio serverio ir priežiūros išlaidos</string>
     <string name="supporters_contributors_donation_progress_complete">Padengta. Papildoma parama skiriama kūrimui.</string>
-    <string name="supporters_contributors_donation_progress_remaining">Pasiekus 100%, papildoma parama skiriama kūrimui.</string>
+    <string name="supporters_contributors_donation_progress_remaining" formatted="false">Pasiekus 100%, papildoma parama skiriama kūrimui.</string>
     <string name="supporters_contributors_loading_donation_progress">Įkeliama finansavimo eiga...</string>
     <string name="supporter_membership_title">„Nuvio“ rėmėjo narystė</string>
     <string name="supporter_membership_description">Parama „Nuvio“ padeda padengti infrastruktūros ir tolesnio kūrimo išlaidas, o pagrindinės funkcijos visiems lieka nemokamos.</string>
@@ -3201,7 +3201,7 @@
     <string name="playback_cache_vod_size">VOD podėlio dydis</string>
     <string name="playback_cache_vod_size_sub">Didžiausia progresyvių VOD srautų podėlio užimama vieta diske (seniausiai naudoti duomenys pašalinami pirmiausia, LRU).</string>
     <string name="playback_cache_info_range">Ribos: %1$d-%2$d MB.</string>
-    <string name="playback_cache_info_auto">Automatiniu režimu siekiama naudoti apie 10% laisvos vietos.</string>
+    <string name="playback_cache_info_auto" formatted="false">Automatiniu režimu siekiama naudoti apie 10% laisvos vietos.</string>
     <string name="playback_cache_info_manual_headroom">Rankiniu režimu paliekama apie %1$dMB laisvos vietos.</string>
     <string name="playback_cache_info_free_disk">Laisva vieta diske: %1$s.</string>
     <string name="playback_cache_info_restart">Pakeitus režimą ar dydį nauja podėlio riba taikoma iš naujo paleidus programą.</string>

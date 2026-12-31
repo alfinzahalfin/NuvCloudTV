@@ -184,6 +184,29 @@ private fun PlayerRuntimeController.currentSourceStreamsRequest(): SourceStreams
 internal fun PlayerRuntimeController.loadSourceStreams(forceRefresh: Boolean) {
     streamRepository.setLocalPluginSearchPaused(false)
     if (providerSources.isNotEmpty()) {
+        val reload = reloadCloudLinks
+        if (forceRefresh && reload != null) {
+            if (sourceStreamsJob?.isActive == true) return
+            _uiState.update { it.copy(isLoadingSourceStreams = true, sourceStreamsError = null) }
+            val work = kotlinx.coroutines.CoroutineScope(scope.coroutineContext +
+                kotlinx.coroutines.SupervisorJob(scope.coroutineContext[kotlinx.coroutines.Job]))
+            sourceStreamsScope?.cancel()
+            sourceStreamsScope = work
+            sourceStreamsJob = work.launch {
+                val fresh = reload()
+                if (fresh.isNotEmpty()) {
+                    val refreshedProviders = fresh.map { it.addonGroupName }.toSet()
+                    providerSources = (fresh + providerSources.filterNot { it.addonGroupName in refreshedProviders })
+                        .distinctBy { it.url }
+                    failedCloudUrls.clear()
+                } else {
+                    android.widget.Toast.makeText(context, context.getString(com.nuvio.tv.R.string.player_stream_fallback_exhausted),
+                        android.widget.Toast.LENGTH_SHORT).show()
+                }
+                loadSourceStreams(forceRefresh = false)
+            }
+            return
+        }
         val addons = providerSources.map { it.addonGroupName }.distinct()
         sourceFilterFullList = providerSources
         _uiState.update {

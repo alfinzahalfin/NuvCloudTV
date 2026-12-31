@@ -722,7 +722,7 @@
     <string name="supporters_contributors_donate_copy">Nuvio bo ostal brezplačen in odprtokoden. Če želite podpreti projekt, lahko pomagate pokriti porabljen čas in infrastrukturo, ki stoji za njim.</string>
     <string name="supporters_contributors_donation_progress_title">Strežnik in vzdrževanje ta mesec</string>
     <string name="supporters_contributors_donation_progress_complete">Pokrito. Dodatna podpora gre zdaj v razvoj.</string>
-    <string name="supporters_contributors_donation_progress_remaining">Nad 100 % gre dodatna podpora v razvoj.</string>
+    <string name="supporters_contributors_donation_progress_remaining" formatted="false">Nad 100 % gre dodatna podpora v razvoj.</string>
     <string name="supporters_contributors_loading_donation_progress">Nalaganje napredka financiranja...</string>
     <string name="supporters_contributors_donate_button">Podprite Nuvio</string>
     <string name="supporters_contributors_qr_title">Skenirajte za podporo</string>
@@ -3477,7 +3477,7 @@
     <string name="playback_cache_vod_size">Velikost predpomnilnika VOD</string>
     <string name="playback_cache_vod_size_sub">Največja poraba diska za progresivni predpomnilnik VOD (izločanje po pravilu LRU).</string>
     <string name="playback_cache_info_range">Razpon: %1$d–%2$d MB.</string>
-    <string name="playback_cache_info_auto">Samodejni način cilja na približno 10 % prostega prostora.</string>
+    <string name="playback_cache_info_auto" formatted="false">Samodejni način cilja na približno 10 % prostega prostora.</string>
     <string name="playback_cache_info_manual_headroom">Ročni način ohranja približno %1$d MB rezerve.</string>
     <string name="playback_cache_info_free_disk">Razpoložljivi prosti prostor na disku: %1$s.</string>
     <string name="playback_cache_info_restart">Nova omejitev predpomnilnika pri preklopu med načini/velikostmi začne veljati po ponovnem zagonu aplikacije.</string>

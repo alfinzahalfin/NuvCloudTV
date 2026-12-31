@@ -705,7 +705,7 @@
     <string name="supporters_contributors_donate_copy">Nuvio va rămâne gratuit și open source. Dacă vrei să susții proiectul, poți ajuta la acoperirea timpului și infrastructurii din spatele lui.</string>
     <string name="supporters_contributors_donation_progress_title">Servere și mentenanță luna aceasta</string>
     <string name="supporters_contributors_donation_progress_complete">Acoperit. Susținerea suplimentară merge acum către dezvoltare.</string>
-    <string name="supporters_contributors_donation_progress_remaining">După 100%, susținerea suplimentară merge către dezvoltare.</string>
+    <string name="supporters_contributors_donation_progress_remaining" formatted="false">După 100%, susținerea suplimentară merge către dezvoltare.</string>
     <string name="supporters_contributors_loading_donation_progress">Se încarcă progresul finanțării...</string>
     <string name="supporters_contributors_donate_button">Susține Nuvio</string>
     <string name="supporters_contributors_qr_title">Scanează pentru a susține</string>
@@ -3409,7 +3409,7 @@
     <string name="playback_cache_vod_size">Dimensiune cache VOD</string>
     <string name="playback_cache_vod_size_sub">Spațiul maxim pe disc folosit pentru cache-ul VOD progresiv (eliminare LRU).</string>
     <string name="playback_cache_info_range">Interval: %1$d-%2$d MB.</string>
-    <string name="playback_cache_info_auto">Modul automat folosește aproximativ 10% din spațiul liber.</string>
+    <string name="playback_cache_info_auto" formatted="false">Modul automat folosește aproximativ 10% din spațiul liber.</string>
     <string name="playback_cache_info_manual_headroom">Modul manual păstrează o rezervă de aproximativ %1$dMB.</string>
     <string name="playback_cache_info_free_disk">Spațiu liber disponibil: %1$s.</string>
     <string name="playback_cache_info_restart">Noua limită de cache se aplică după repornirea aplicației când schimbi modul sau dimensiunea.</string>

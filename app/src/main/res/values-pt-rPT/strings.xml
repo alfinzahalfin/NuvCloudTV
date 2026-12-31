@@ -673,7 +673,7 @@
     <string name="supporters_contributors_donate_copy">O Nuvio continuará gratuito e de código aberto. Se quiseres apoiar o projeto, podes ajudar a cobrir o tempo e a infraestrutura por trás dele.</string>
     <string name="supporters_contributors_donation_progress_title">Servidor e manutenção deste mês</string>
     <string name="supporters_contributors_donation_progress_complete">Coberto. O apoio adicional reverte agora para o desenvolvimento.</string>
-    <string name="supporters_contributors_donation_progress_remaining">Após os 100%, o apoio adicional reverte para o desenvolvimento.</string>
+    <string name="supporters_contributors_donation_progress_remaining" formatted="false">Após os 100%, o apoio adicional reverte para o desenvolvimento.</string>
     <string name="supporters_contributors_loading_donation_progress">A carregar progresso de financiamento...</string>
     <string name="supporters_contributors_donate_button">Apoiar o Nuvio</string>
     <string name="supporters_contributors_qr_title">Lê o código para apoiar</string>
@@ -3388,7 +3388,7 @@
     <string name="playback_cache_vod_size">Tamanho da cache VOD</string>
     <string name="playback_cache_vod_size_sub">Utilização máxima de disco para a cache VOD progressiva (removida por LRU).</string>
     <string name="playback_cache_info_range">Intervalo: %1$d-%2$d MB.</string>
-    <string name="playback_cache_info_auto">O modo automático visa cerca de 10% do espaço livre.</string>
+    <string name="playback_cache_info_auto" formatted="false">O modo automático visa cerca de 10% do espaço livre.</string>
     <string name="playback_cache_info_manual_headroom">O modo manual mantém cerca de %1$d MB de margem.</string>
     <string name="playback_cache_info_free_disk">Espaço em disco livre disponível: %1$s.</string>
     <string name="playback_cache_info_restart">O novo limite da cache aplica-se após reiniciar a aplicação ao alterar entre modos/tamanhos.</string>

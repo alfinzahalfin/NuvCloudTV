@@ -179,6 +179,7 @@ private fun MixDetails(model: CloudBrowserModel, prefs: SharedPreferences, match
     val context = LocalContext.current
     var picker by remember { mutableStateOf(false) }
     var manual by remember { mutableStateOf(false) }
+    var continuePlayback by remember { mutableStateOf(false) }
     var unavailable by remember { mutableStateOf(emptySet<Match>()) }
     val auto = !manual && prefs.getBoolean("fallback", true)
     LaunchedEffect(unavailable, matches, auto, picker) {
@@ -230,7 +231,10 @@ private fun MixDetails(model: CloudBrowserModel, prefs: SharedPreferences, match
                         }
                     }
                 }
-            }, onMovieUnavailable = { unavailable = unavailable + detail }, extraMovieStreams = extras,
+            }, onMovieUnavailable = { requested ->
+                continuePlayback = requested
+                unavailable = unavailable + detail
+            }, continueMovieRequest = auto && current != initial && continuePlayback, extraMovieStreams = extras,
             onPlay = onPlay)
     }
     if (picker) {

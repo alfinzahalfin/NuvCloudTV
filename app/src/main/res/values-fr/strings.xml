@@ -715,7 +715,7 @@
     <string name="supporters_contributors_donate_copy">Nuvio restera gratuit et open source. Si vous souhaitez soutenir le projet, vous pouvez aider à couvrir le temps et l’infrastructure nécessaires à son développement.</string>
     <string name="supporters_contributors_donation_progress_title">Serveur et maintenance de ce mois-ci</string>
     <string name="supporters_contributors_donation_progress_complete">Couverts. Tout soutien supplémentaire est désormais consacré au développement.</string>
-    <string name="supporters_contributors_donation_progress_remaining">Au-delà de 100&#160;%, tout soutien supplémentaire est consacré au développement.</string>
+    <string name="supporters_contributors_donation_progress_remaining" formatted="false">Au-delà de 100&#160;%, tout soutien supplémentaire est consacré au développement.</string>
     <string name="supporters_contributors_loading_donation_progress">Chargement de la progression du financement…</string>
     <string name="supporters_contributors_donate_button">Soutenir Nuvio</string>
     <string name="supporters_contributors_qr_title">Scanner pour soutenir</string>
@@ -3478,7 +3478,7 @@
     <string name="playback_cache_vod_size">Taille du cache VOD</string>
     <string name="playback_cache_vod_size_sub">Utilisation maximale du disque pour le cache VOD progressif (éviction LRU)</string>
     <string name="playback_cache_info_range">Plage&#160;: %1$d-%2$d Mo</string>
-    <string name="playback_cache_info_auto">Le mode automatique vise environ 10&#160;% de l’espace libre.</string>
+    <string name="playback_cache_info_auto" formatted="false">Le mode automatique vise environ 10&#160;% de l’espace libre.</string>
     <string name="playback_cache_info_manual_headroom">Le mode manuel conserve environ %1$d Mo de marge.</string>
     <string name="playback_cache_info_free_disk">Espace disque libre&#160;: %1$s</string>
     <string name="playback_cache_info_restart">Le nouveau plafond du cache s’applique après le redémarrage de l’application lors d’un changement de mode ou de taille.</string>
