@@ -1608,6 +1608,7 @@ private fun SidebarFocusRecoveryEffect(
     }
 }
 
+internal val LocalHomeProvider = compositionLocalOf<MutableState<(@Composable () -> Unit)?>?> { null }
 val LocalProviderBackdrop = compositionLocalOf<MutableState<Boolean>?> { null }
 val LocalCloudMenuHidden = compositionLocalOf<MutableState<Boolean>?> { null }
 val LocalTopBarHeight = compositionLocalOf { 0.dp }
@@ -1646,7 +1647,10 @@ private fun CloudNavigation(
     var inBar by remember { mutableStateOf(false) }
     val immersive = remember(currentRoute) { mutableStateOf(false) }
     val menuHidden = remember(currentRoute) { mutableStateOf(false) }
-    val collapsed = visible && currentRoute == Screen.Home.route && menuHidden.value && !inBar
+    val homeProvider = remember(currentRoute) { mutableStateOf<(@Composable () -> Unit)?>(null) }
+    val provider = if (currentRoute == Screen.Home.route) homeProvider.value else null
+    var providerFocused by remember(currentRoute) { mutableStateOf(false) }
+    val collapsed = visible && currentRoute == Screen.Home.route && menuHidden.value && !inBar && !providerFocused
     val barHeight = if (visible && !collapsed) 56.dp else 0.dp
     val reveal by animateFloatAsState(if (collapsed) 0f else 1f, tween(180), label = "menuReveal")
     fun enterContent() {
@@ -1692,7 +1696,8 @@ private fun CloudNavigation(
                             NuvioTheme.palette.secondary.copy(alpha = 0.34f), Color.Transparent)), capsule))
                 }
                 Row(
-                    Modifier.padding(horizontal = 76.dp).widthIn(max = 720.dp)
+                    Modifier.padding(start = if (provider == null) 76.dp else 224.dp,
+                        end = if (provider == null) 76.dp else 48.dp).widthIn(max = 720.dp)
                         .clip(capsule)
                         .then(if (simpleTabs) Modifier else Modifier
                             .background(Brush.verticalGradient(listOf(Color(0xDD394359), Color(0xB3182438))))
@@ -1736,7 +1741,8 @@ private fun CloudNavigation(
                         }
                     }
                 }
-                CloudStatus(Modifier.align(Alignment.CenterStart))
+                ClockAndProvider(Modifier.align(Alignment.CenterStart), provider,
+                    onProviderFocus = { providerFocused = it }, enterContent = { enterContent() })
                 var avatarFocused by remember { mutableStateOf(false) }
                 val profileTitle = activeProfileName.ifBlank { "TV" }
                 Box(Modifier.align(Alignment.CenterEnd).size(34.dp).clip(RoundedCornerShape(50))
@@ -1762,6 +1768,7 @@ private fun CloudNavigation(
             CompositionLocalProvider(
                 LocalSidebarExpanded provides (visible && inBar),
                 LocalTopBarHeight provides barHeight,
+                LocalHomeProvider provides homeProvider,
                 LocalProviderBackdrop provides immersive,
                 LocalCloudMenuHidden provides menuHidden,
                 LocalTopTab provides if (visible) currentTab else FocusRequester.Default,
@@ -1778,6 +1785,29 @@ private fun CloudNavigation(
     }
     // While the bar owns focus, Back takes precedence over the underlying screen.
     BackHandler(enabled = visible && inBar) { onExitApp() }
+}
+
+@Composable
+internal fun ClockAndProvider(
+    modifier: Modifier,
+    provider: (@Composable () -> Unit)?,
+    onProviderFocus: (Boolean) -> Unit,
+    enterContent: () -> Unit
+) {
+    Row(modifier.widthIn(max = 216.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CloudStatus(Modifier.widthIn(max = 76.dp))
+        if (provider != null) {
+            Box(Modifier.onFocusChanged { onProviderFocus(it.hasFocus) }
+                .onPreviewKeyEvent { event ->
+                    if (event.key == Key.DirectionDown && event.type == KeyEventType.KeyDown) {
+                        enterContent()
+                        true
+                    } else false
+                }.focusGroup()) { provider() }
+        }
+    }
 }
 
 @Composable

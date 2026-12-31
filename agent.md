@@ -5,7 +5,7 @@ Dokumen ini menjadi acuan perubahan aplikasi dan rilis. Periksa persyaratan yang
 ## Android TV dan tampilan
 
 - Pertahankan dukungan Android 7.0 (API 24) dan perangkat ARM 32-bit serta 64-bit. Jaga agar aplikasi tetap dapat dipakai dengan remote tanpa layar sentuh atau mouse.
-- Pertahankan beranda opsi B. Tempatkan pemilih provider di samping kategori tepat di bawah judul. Tampilkan nama aktif, indikator status dan daftar pilihan. Nama panjang tidak boleh menggeser kontrol lain.
+- Tempatkan pemilih provider di pojok kiri atas beranda, tepat di samping jam. Pastikan arah kanan menuju tab navigasi dan arah bawah menuju konten. Tampilkan nama aktif, indikator status dan daftar pilihan. Nama panjang tidak boleh menggeser kontrol lain.
 - **Cari** dan **Pengaturan** wajib berupa teks tanpa ikon, termasuk padanan dalam bahasa lain.
 - Pastikan fokus D-pad terlihat, tombol OK membuka pilihan yang disorot, dan Kembali mengembalikan fokus ke posisi semula. Periksa daftar kosong, pemuatan bertahap, teks panjang, serta tema yang didukung.
 - Batasi pemakaian memori, cache dan pekerjaan paralel pada TV dengan RAM kecil. Batalkan pekerjaan yang sudah tidak relevan saat layar, profil atau provider berubah. Hindari operasi jaringan di thread UI.

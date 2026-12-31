@@ -27,6 +27,30 @@ class ProviderRemoteTest {
 
     data class ProviderData(val id: String, val season: Int? = null, val episode: Int? = null, val detailPath: String? = null)
 
+    @Test fun providerNextToClockCanReachTabsAndContent() {
+        val content = FocusRequester()
+        compose.setContent {
+            com.nuvio.tv.ui.theme.NuvioTheme {
+                androidx.compose.foundation.layout.Column {
+                    androidx.compose.foundation.layout.Row {
+                        com.nuvio.tv.ClockAndProvider(Modifier, { CloudButton("Provider") {} }, {},
+                            { content.requestFocus() })
+                        CloudButton("Beranda") {}
+                    }
+                    CloudButton("Kategori", Modifier.focusRequester(content)) {}
+                }
+            }
+        }
+        val provider = compose.onNodeWithText("Provider")
+        provider.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        compose.onNodeWithText("Beranda").assertIsFocused()
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        provider.assertIsFocused()
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        compose.onNodeWithText("Kategori").assertIsFocused()
+    }
+
     @Suppress("DEPRECATION", "DEPRECATION_ERROR")
     @Test fun catalogMovieAndSeriesDetailsOpenAndCloseWithOverflowingActions() {
         val selected = androidx.compose.runtime.mutableStateOf<TvType?>(null)

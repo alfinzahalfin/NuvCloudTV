@@ -29,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -50,7 +49,7 @@ import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.SearchResponse
 import com.nuvio.tv.LocalContentFocusRequester
 import com.nuvio.tv.LocalTopBarHeight
-import com.nuvio.tv.LocalTopTab
+import com.nuvio.tv.LocalHomeProvider
 import com.nuvio.tv.domain.model.ScraperInfo
 import com.nuvio.tv.ui.components.LocalStartupLoadingState
 import com.nuvio.tv.ui.screens.search.*
@@ -94,9 +93,7 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
     var retry by remember { mutableIntStateOf(0) }
     var loaded by remember(profile, source, retry) { mutableStateOf<List<MainAPI>?>(null) }
     val api = loaded?.getOrNull(index) ?: loaded?.firstOrNull()
-    val selector = remember { FocusRequester() }
-    val bar = LocalTopTab.current
-    val target = LocalContentFocusRequester.current
+    val providerSlot = LocalHomeProvider.current
     val ordinary = if (id) "Beranda standar" else "Standard home"
     fun select(value: String, position: Int) {
         key = value
@@ -124,9 +121,6 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
             Row(Modifier.widthIn(max = 180.dp).clip(pill)
                 .background(if (focus) Color.White else Color(0x96122137))
                 .border(1.dp, if (focus) Color.White else Color(0xFF395978), pill)
-                .focusRequester(selector)
-                .then(if (source != null && target != FocusRequester.Default) Modifier.focusRequester(target) else Modifier)
-                .focusProperties { up = bar }
                 .onFocusChanged { focus = it.isFocused }.clickable { picker = true }
                 .padding(start = 6.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -146,17 +140,23 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
                 androidx.compose.material3.Icon(Icons.Filled.ArrowDropDown, null, Modifier.size(18.dp), tint = ink)
             }
         }
+        val latestProvider = rememberUpdatedState(provider)
+        DisposableEffect(providerSlot) {
+            val render: @Composable () -> Unit = { latestProvider.value.invoke() }
+            providerSlot?.value = render
+            onDispose { if (providerSlot != null && providerSlot.value === render) providerSlot.value = null }
+        }
         val hasMix = !prefs.getStringSet("pins", emptySet()).isNullOrEmpty()
-        if (api == null && !hideSelector) {
+        if (api == null && !hideSelector && (hasMix || source != null || providerSlot == null)) {
             Row(Modifier.align(Alignment.TopEnd).zIndex(3f).padding(top = topInset + 6.dp, end = 32.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                provider()
+                if (providerSlot == null) provider()
                 if (hasMix) CloudButton("Mix") { mix = true }
                 if (source != null) CloudButton(if (id) "Muat ulang" else "Reload") { retry++ }
             }
         }
         if (source == null) {
-            CompositionLocalProvider(LocalTopTab provides selector) { standard() }
+            standard()
         } else {
             val startup = LocalStartupLoadingState.current
             LaunchedEffect(startup) { startup?.complete = true }
@@ -165,7 +165,7 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
                 Text(if (loaded == null) "CloudStream…" else if (id) "Katalog tidak tersedia. Pilih provider lain."
                     else "Catalog unavailable. Choose another provider.", color = secondary, modifier = Modifier.align(Alignment.Center))
             } else androidx.compose.runtime.key(profile, source, api, index, retry) {
-                ProviderShelf(api, model, prefs, source, profile, index, id, onPlay, provider, hasMix, { mix = true }, { picker = true }, {
+                ProviderShelf(api, model, prefs, source, profile, index, id, onPlay, if (providerSlot == null) provider else null, hasMix, { mix = true }, { picker = true }, {
                     key = prefs.getString("home", "").orEmpty()
                     index = prefs.getInt("homeIndex", 0)
                     retry++
@@ -377,7 +377,7 @@ internal fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, Strin
 }
 
 @Composable
-private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android.content.SharedPreferences, source: ScraperInfo, activeId: Int, slot: Int, id: Boolean, onPlay: (String) -> Unit, provider: @Composable () -> Unit, hasMix: Boolean, openMix: () -> Unit, switch: () -> Unit, reload: () -> Unit, health: (Boolean, Long) -> Unit) {
+private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android.content.SharedPreferences, source: ScraperInfo, activeId: Int, slot: Int, id: Boolean, onPlay: (String) -> Unit, provider: (@Composable () -> Unit)?, hasMix: Boolean, openMix: () -> Unit, switch: () -> Unit, reload: () -> Unit, health: (Boolean, Long) -> Unit) {
     val sourceId = source.id
     val context = LocalContext.current.applicationContext
     val locale = LocalConfiguration.current.locales[0].toLanguageTag()
@@ -566,8 +566,10 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
                     fontSize = 25.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(Modifier.fillMaxWidth().padding(start = 32.dp), verticalAlignment = Alignment.CenterVertically) {
-                provider()
-                LazyRow(Modifier.weight(1f), contentPadding = PaddingValues(start = 8.dp, end = 32.dp),
+                provider?.invoke()
+                val contentFocus = LocalContentFocusRequester.current
+                LazyRow(Modifier.weight(1f).then(if (contentFocus == FocusRequester.Default) Modifier
+                    else Modifier.focusRequester(contentFocus)), contentPadding = PaddingValues(start = 8.dp, end = 32.dp),
                     horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     if (hasMix) item { CloudButton("Mix", click = openMix) }
                     itemsIndexed(tabs) { i, label -> CloudButton(label, active = shelf == i) {
