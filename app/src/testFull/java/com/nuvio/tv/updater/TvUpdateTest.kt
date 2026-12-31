@@ -49,6 +49,10 @@ class TvUpdateTest {
         val devices = listOf("arm64-v8a", "armeabi-v7a")
         val choices = listOf("armeabi-v7a-small", "arm64-v8a-compact", "arm64-v8a-small")
             .map { GitHubAssetDto("NuvCloudTV-$it.apk", "https://example.org") }
+        val beta = GitHubAssetDto("NuvCloudTV-Beta-arm64-v8a-small.apk", "https://example.org")
+        assertNull(AbiSelector.choose(choices, devices, true, beta = true))
+        assertNull(AbiSelector.choose(listOf(beta), devices, true))
+        assertEquals(beta, AbiSelector.choose(choices + beta, devices, true, beta = true))
         assertEquals(choices[2], AbiSelector.choose(choices, devices, true))
         assertEquals(choices[1], AbiSelector.choose(choices, devices, false))
         assertNull(AbiSelector.choose(choices, listOf("x86"), true))

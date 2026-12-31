@@ -4,12 +4,14 @@ import com.nuvio.tv.domain.model.Stream
 
 /** Pass resolved episode links once, without writing signed URLs or headers to disk. */
 internal object ProviderSources {
-    data class Pending(val profile: Int, val url: String, val streams: List<Stream>, val created: Long, val key: String?)
+    data class Pending(val profile: Int, val url: String, val streams: List<Stream>, val created: Long, val key: String?,
+        val refresh: (suspend () -> Stream?)?)
     private var pending: Pending? = null
 
     @Synchronized
-    fun set(profile: Int, url: String, streams: List<Stream>, key: String? = null) {
-        pending = Pending(profile, url, streams, System.nanoTime(), key)
+    fun set(profile: Int, url: String, streams: List<Stream>, key: String? = null,
+            refresh: (suspend () -> Stream?)? = null) {
+        pending = Pending(profile, url, streams, System.nanoTime(), key, refresh)
     }
 
     @Synchronized

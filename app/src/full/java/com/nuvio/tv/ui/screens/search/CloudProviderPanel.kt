@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.search
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -105,7 +107,32 @@ private val resolution = Regex("""(?i)\b(2160|1440|1080|720|480|360)p?\b""")
 internal fun qualityHeight(label: String): Int =
     if (label.contains("4K", true)) 2160 else resolution.find(label)?.groupValues?.get(1)?.toIntOrNull() ?: 0
 
+private val dolbyVideo = Regex("""(?i)\b(dolby[ ._-]?vision|dovi|dv)\b""")
+private val hdrVideo = Regex("""(?i)\bhdr(10\+?)?\b""")
+
+private fun sourceLabel(source: SourceLink, selectedProvider: String): String {
+    val result = source.result
+    val label = listOfNotNull(result.title, result.quality?.takeUnless { result.title.contains(it, true) },
+        source.provider.takeIf { it != selectedProvider }).joinToString("  ·  ")
+    val metadata = result.title + " " + result.quality.orEmpty()
+    val badges = buildList {
+        if (qualityHeight(metadata) == 2160) add("4K")
+        if (dolbyVideo.containsMatchIn(metadata)) add("Dolby Vision")
+        if (hdrVideo.containsMatchIn(metadata)) add("HDR")
+    }
+    return if (badges.isEmpty()) label else badges.joinToString(" · ", "[", "]  ") + label
+}
+
 internal data class SourceLink(val provider: String, val result: LocalScraperResult)
+
+private fun refreshLink(api: MainAPI, runner: ExternalExtensionRunner, data: String,
+                        original: LocalScraperResult): suspend () -> com.nuvio.tv.domain.model.Stream? = {
+    providerCall(16_000L) {
+        runner.linksForSelection(api, data).singleOrNull {
+            it.title == original.title && it.quality == original.quality && it.type == original.type
+        }?.takeIf { it.url != original.url }?.toStream("cloudstream/${api.name}", api.name)
+    }
+}
 
 internal fun episodeKey(season: Int?, number: Int?, track: String): EpisodeKey? =
     if (season != null && season > 0 && number != null && number > 0) EpisodeKey(season, number, track) else null
@@ -458,7 +485,7 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
         item.label + (prefs.cloudMark(key)?.let { "   ▶ ${it.percent}%" }
             ?: if (prefs.getBoolean("done:$key", false)) "    ✓" else "")
     } else links?.map {
-        listOfNotNull(it.result.title, it.result.quality?.takeUnless { quality -> it.result.title.contains(quality, true) }, it.provider.takeIf { name -> name != api.name }).joinToString("  ·  ")
+        sourceLabel(it, api.name)
     }
     val message = when {
         titles == null -> if (id) "Memuat…" else "Loading…"
@@ -525,7 +552,10 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
                     val choices = if (episode?.number == null && hit.type == TvType.Movie && info is MovieLoadResponse) {
                         (streams + extraMovieStreams).distinctBy { it.url }
                     } else streams
-                    ProviderSources.set(profile, link.url, choices, episode?.let { markKey(it) })
+                    val refresh = if (selected.provider == api.name && episode != null) {
+                        refreshLink(api, runner, episode.data, link)
+                    } else null
+                    ProviderSources.set(profile, link.url, choices, episode?.let { markKey(it) }, refresh)
                     StreamSidecarSubtitles.set(link.url, link.subtitles)
                     val route = Screen.Player.createRoute(streamUrl = link.url, title = hit.name,
                         profileId = profile, clearKeys = link.clearKeys,
@@ -549,15 +579,16 @@ private fun CloudDetailPage(hit: SearchResponse, info: LoadResponse?, plot: Stri
     var expanded by remember { mutableStateOf(false) }
     val art = backdrop ?: info?.backgroundPosterUrl ?: poster ?: info?.posterUrl ?: hit.posterUrl
     val initial = remember { FocusRequester() }
+    val detailBackground = com.nuvio.tv.ui.theme.NuvioTheme.palette.background
     val brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
-        listOf(Color(0xFF080F1B), Color(0xEF080F1B), Color(0x50080F1B)))
+        listOf(detailBackground, detailBackground.copy(alpha = .94f), detailBackground.copy(alpha = .31f)))
     Dialog(onDismissRequest = close, properties = androidx.compose.ui.window.DialogProperties(
         usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Box(Modifier.fillMaxSize().background(Color(0xFF080F1B))) {
+        Box(Modifier.fillMaxSize().background(detailBackground)) {
             AsyncImage(art, null, Modifier.fillMaxWidth(.74f).fillMaxHeight().align(Alignment.CenterEnd),
                 contentScale = ContentScale.Crop)
             Box(Modifier.fillMaxSize().background(brush).background(androidx.compose.ui.graphics.Brush.verticalGradient(
-                listOf(Color.Transparent, Color(0x3D080F1B), Color(0xFF080F1B)))))
+                listOf(Color.Transparent, detailBackground.copy(alpha = .24f), detailBackground))))
             Column(Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -579,7 +610,7 @@ private fun CloudDetailPage(hit: SearchResponse, info: LoadResponse?, plot: Stri
                 }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     item {
-                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             controls { select(start) }
                             if (!plot.isNullOrBlank()) CloudButton(if (id) "Sinopsis" else "Synopsis") { expanded = true }
                             if (showTrailer) info?.trailers?.firstOrNull { it.extractorUrl.startsWith("https://") }?.let { trailer ->

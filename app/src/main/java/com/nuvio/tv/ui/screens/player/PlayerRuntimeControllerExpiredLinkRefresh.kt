@@ -34,6 +34,33 @@ internal fun PlayerRuntimeController.tryRefreshExpiredLinkAfterError(errorMessag
     if (failedUrl.isBlank() || failedUrl.startsWith("torrent://")) return false
     val fromLinkCache = failedUrl == linkCacheSourceUrl
     if (!fromLinkCache && !failedUrl.hasLikelyExpiringPlaybackCredentials()) return false
+    if (providerSources.isNotEmpty()) {
+        if (streamFallbackJob?.isActive == true) return true
+        val refresh = refreshProviderSource ?: return false
+        if (failedUrl != initialStreamUrl ||
+            !context.getSharedPreferences("cloud_browser_$profileId", 0).getBoolean("fallback", true)
+        ) return false
+        refreshProviderSource = null
+        val resume = currentPlaybackPositionMs()?.takeIf { it > 0L }
+            ?: playbackTimeline.value.currentPosition.takeIf { it > 0L }
+            ?: streamFallbackResumePosition ?: resolvePendingInitialResumePosition()
+        streamFallbackJob = scope.launch {
+            kotlinx.coroutines.yield()
+            showRecoveryOverlay()
+            val fresh = refresh()
+            if (isInBackground || isReleasingPlayer || currentStreamUrl != failedUrl) return@launch
+            streamFallbackJob = null
+            if (fresh == null) {
+                if (!tryNextStream(errorMessage)) showErrorUnlessSourceFallback(errorMessage)
+                return@launch
+            }
+            failedCloudUrls.add(failedUrl)
+            streamFallbackResumePosition = resume
+            streamFallbackStartPaused = userPausedManually
+            switchToSourceStream(fresh)
+        }
+        return true
+    }
     if (failedUrl == linkRefreshAttemptedUrl) return false
     linkRefreshAttemptedUrl = failedUrl
     linkCacheSourceUrl = null

@@ -8,6 +8,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ProviderLinkSessionTest {
+    @Test fun detectsMissingApiAcrossBlockBoundary() {
+        val loader = requireNotNull(javaClass.classLoader)
+        val dex = "x".repeat(32760) + "Lcom/lagradost/cloudstream3/AbsentBetaApi;"
+        assertEquals("AbsentBetaApi", missingExtensionClass(dex.byteInputStream(), loader))
+        assertNull(missingExtensionClass("Lother/package/Ignore;".byteInputStream(), loader))
+    }
+
     @Test fun normalizesOnlyWebLinksWithoutChangingSignedPaths() {
         assertEquals("https://cdn.example/A?x=%2F", playbackUrl(" HTTPS://cdn.example/A?x=%2F "))
         assertEquals("https://cdn.example/v", playbackUrl("//cdn.example/v"))
