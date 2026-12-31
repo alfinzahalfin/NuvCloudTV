@@ -1,6 +1,10 @@
 package com.nuvio.tv.ui.screens.home
 
 import android.view.KeyEvent
+import com.lagradost.cloudstream3.MovieSearchResponse
+import com.lagradost.cloudstream3.TvType
+import com.nuvio.tv.ui.screens.search.CloudButton
+import com.nuvio.tv.ui.screens.search.CloudDetailPage
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -22,6 +26,36 @@ class ProviderRemoteTest {
     }
 
     data class ProviderData(val id: String, val season: Int? = null, val episode: Int? = null, val detailPath: String? = null)
+
+    @Suppress("DEPRECATION", "DEPRECATION_ERROR")
+    @Test fun catalogMovieAndSeriesDetailsOpenAndCloseWithOverflowingActions() {
+        val selected = androidx.compose.runtime.mutableStateOf<TvType?>(null)
+        compose.setContent {
+            com.nuvio.tv.ui.theme.NuvioTheme {
+                androidx.compose.foundation.layout.Column {
+                    CloudButton("Poster film") { selected.value = TvType.Movie }
+                    CloudButton("Poster serial") { selected.value = TvType.TvSeries }
+                }
+                selected.value?.let { type ->
+                    val hit = MovieSearchResponse(name = "Detail $type", url = "opaque:1",
+                        apiName = "Test", type = type, posterUrl = null)
+                    CloudDetailPage(hit, null, "Plot", emptyList(), null, null, "Test",
+                        close = { selected.value = null },
+                        options = listOf(if (type == TvType.Movie) "Sumber film" else "Episode 1"),
+                        start = 0, id = true, progress = null, related = null, showTrailer = false,
+                        controls = { repeat(20) { index -> CloudButton("Pilihan $index") {} } },
+                        select = {})
+                }
+            }
+        }
+        for ((poster, option) in listOf("Poster film" to "Sumber film", "Poster serial" to "Episode 1")) {
+            compose.onNodeWithText(poster).performClick()
+            compose.onNodeWithText(option).assertIsDisplayed()
+            compose.onNodeWithText("Kembali").performScrollTo().assertIsDisplayed().performClick()
+            compose.onNodeWithText(option).assertDoesNotExist()
+            compose.onNodeWithText(poster).assertIsDisplayed()
+        }
+    }
 
     @Test fun phiseRepoCanReadCloudStreamJson() {
         val method = Class.forName("com.lagradost.cloudstream3.MainAPIKt").getMethod("getJson")

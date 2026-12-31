@@ -571,7 +571,7 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
 }
 
 @Composable
-private fun CloudDetailPage(hit: SearchResponse, info: LoadResponse?, plot: String?, cast: List<String>,
+internal fun CloudDetailPage(hit: SearchResponse, info: LoadResponse?, plot: String?, cast: List<String>,
     poster: String?, backdrop: String?, caption: String, close: () -> Unit,
     options: List<String>, start: Int, id: Boolean, progress: Int?, related: ((SearchResponse) -> Unit)?, showTrailer: Boolean,
     controls: @Composable (() -> Unit) -> Unit, select: (Int) -> Unit) {
@@ -608,22 +608,19 @@ private fun CloudDetailPage(hit: SearchResponse, info: LoadResponse?, plot: Stri
                         }
                     }
                 }
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    item {
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            controls { select(start) }
-                            if (!plot.isNullOrBlank()) CloudButton(if (id) "Sinopsis" else "Synopsis") { expanded = true }
-                            if (showTrailer) info?.trailers?.firstOrNull { it.extractorUrl.startsWith("https://") }?.let { trailer ->
-                                CloudButton("Trailer") {
-                                    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
-                                        android.net.Uri.parse(trailer.extractorUrl))) }.onFailure {
-                                        android.widget.Toast.makeText(ctx, "Trailer unavailable", android.widget.Toast.LENGTH_SHORT).show()
-                                    }
-                                }
+                // A horizontal scroller needs a bounded width. Keep it directly in the detail column.
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    controls { select(start) }
+                    if (!plot.isNullOrBlank()) CloudButton(if (id) "Sinopsis" else "Synopsis") { expanded = true }
+                    if (showTrailer) info?.trailers?.firstOrNull { it.extractorUrl.startsWith("https://") }?.let { trailer ->
+                        CloudButton("Trailer") {
+                            runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse(trailer.extractorUrl))) }.onFailure {
+                                android.widget.Toast.makeText(ctx, "Trailer unavailable", android.widget.Toast.LENGTH_SHORT).show()
                             }
-                            CloudButton(if (id) "Kembali" else "Back", click = close)
                         }
                     }
+                    CloudButton(if (id) "Kembali" else "Back", click = close)
                 }
                 val actors = cast.take(8)
                 if (actors.isNotEmpty()) Text(actors.joinToString("   ·   "),
