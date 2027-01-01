@@ -305,6 +305,9 @@ open class MainActivity : ComponentActivity() {
     lateinit var memberAccessRepository: MemberAccessRepository
 
     @Inject
+    lateinit var liveTvRepository: com.nuvio.tv.domain.repository.LiveTvRepository
+
+    @Inject
     lateinit var libraryRepository: com.nuvio.tv.domain.repository.LibraryRepository
 
     @Inject
@@ -689,6 +692,7 @@ open class MainActivity : ComponentActivity() {
             }
             val discoverLocation = mainUiPrefs.discoverLocation
             val hideCalendar = mainUiPrefs.hideCalendar
+            val liveTvEnabled by liveTvRepository.liveTvEnabled.collectAsState(initial = true)
 
             NuvioTheme(
                 appTheme = mainUiPrefs.theme,
@@ -1186,8 +1190,10 @@ open class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    LaunchedEffect(hideCalendar, currentRoute) {
-                        if (hideCalendar && currentRoute == Screen.Calendar.route) {
+                    LaunchedEffect(hideCalendar, liveTvEnabled, currentRoute) {
+                        if ((hideCalendar && currentRoute == Screen.Calendar.route) ||
+                            (!liveTvEnabled && currentRoute == Screen.Live.route)
+                        ) {
                             navController.navigate(Screen.Home.route) {
                                 popUpTo(navController.graph.startDestinationId) { saveState = false }
                                 launchSingleTop = true
@@ -1195,7 +1201,7 @@ open class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    val rootRoutes = remember(discoverLocation, hideCalendar) {
+                    val rootRoutes = remember(discoverLocation, hideCalendar, liveTvEnabled) {
                         buildSet {
                             add(Screen.Home.route)
                             add(Screen.Search.route)
@@ -1203,6 +1209,7 @@ open class MainActivity : ComponentActivity() {
                             if (!hideCalendar) {
                                 add(Screen.Calendar.route)
                             }
+                            if (liveTvEnabled) add(Screen.Live.route)
                             add(Screen.Settings.route)
                             if (discoverLocation == DiscoverLocation.IN_SIDEBAR) {
                                 add(Screen.Discover.route)
@@ -1215,7 +1222,7 @@ open class MainActivity : ComponentActivity() {
                     val strNavSearch = stringResource(R.string.nav_search)
                     val strNavLibrary = stringResource(R.string.nav_library)
                     val strNavCalendar = stringResource(R.string.nav_calendar)
-                    val strNavLiveTv = stringResource(R.string.nav_live_tv)
+                    val strNavLiveTv = stringResource(R.string.live_tv_title)
                     val strNavSettings = stringResource(R.string.nav_settings)
                     val drawerItems = remember(
                         strNavHome,
@@ -1224,6 +1231,7 @@ open class MainActivity : ComponentActivity() {
                         strNavLibrary,
                         strNavCalendar,
                         strNavLiveTv,
+                        liveTvEnabled,
                         strNavSettings,
                         discoverLocation,
                         hideCalendar
@@ -1268,13 +1276,15 @@ open class MainActivity : ComponentActivity() {
                                     )
                                 )
                             }
-                            add(
-                                DrawerItem(
-                                    route = Screen.Live.route,
-                                    label = strNavLiveTv,
-                                    icon = Icons.Default.LiveTv
+                            if (liveTvEnabled) {
+                                add(
+                                    DrawerItem(
+                                        route = Screen.Live.route,
+                                        label = strNavLiveTv,
+                                        icon = Icons.Default.LiveTv
+                                    )
                                 )
-                            )
+                            }
                             add(
                                 DrawerItem(
                                     route = Screen.Settings.route,
@@ -1651,7 +1661,7 @@ private fun CloudNavigation(
     }
     val visible = currentRoute in rootRoutes
     val tabs = rememberDrawerItemFocusRequesters(drawerItems)
-    val currentTab = tabs.getValue(selectedDrawerRoute ?: drawerItems.first().route)
+    val currentTab = selectedDrawerRoute?.let { tabs[it] } ?: tabs.getValue(drawerItems.first().route)
     val content = remember { FocusRequester() }
     val focus = LocalFocusManager.current
     var inBar by remember { mutableStateOf(false) }

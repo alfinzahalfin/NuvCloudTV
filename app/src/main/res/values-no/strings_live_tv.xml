@@ -1,0 +1,13 @@
+<resources>
+    <string name="live_tv_title">Direkte-TV</string>
+    <string name="live_tv_search_hint">Søk etter kanaler…</string>
+    <string name="live_tv_empty_title">Ingen spillelister</string>
+    <string name="live_tv_empty_message">Legg til en M3U-spilleliste for å se direkte-TV.</string>
+    <string name="live_tv_add_playlist">Legg til spilleliste</string>
+    <string name="live_tv_loading">Laster inn kanaler…</string>
+    <string name="live_tv_no_channels">Fant ingen kanaler</string>
+    <string name="live_tv_playlists">Spillelister</string>
+    <string name="live_tv_free_channels">Gratis kanaler etter land</string>
+    <string name="live_tv_country_hint">Landskode (id, us, gb)</string>
+    <string name="live_tv_enable_live_tv">Vis direkte-TV i sidepanelet</string>
+</resources>

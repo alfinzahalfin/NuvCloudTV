@@ -1,0 +1,13 @@
+<resources>
+    <string name="live_tv_title">بث مباشر</string>
+    <string name="live_tv_search_hint">البحث عن قنوات…</string>
+    <string name="live_tv_empty_title">لا توجد قوائم تشغيل</string>
+    <string name="live_tv_empty_message">أضف قائمة M3U لمشاهدة البث المباشر.</string>
+    <string name="live_tv_add_playlist">إضافة قائمة تشغيل</string>
+    <string name="live_tv_loading">جار تحميل القنوات…</string>
+    <string name="live_tv_no_channels">لم يتم العثور على قنوات</string>
+    <string name="live_tv_playlists">قوائم التشغيل</string>
+    <string name="live_tv_free_channels">قنوات مجانية حسب البلد</string>
+    <string name="live_tv_country_hint">رمز البلد (id, us, gb)</string>
+    <string name="live_tv_enable_live_tv">إظهار البث المباشر في الشريط الجانبي</string>
+</resources>

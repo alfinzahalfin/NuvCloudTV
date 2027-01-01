@@ -1,0 +1,13 @@
+<resources>
+    <string name="live_tv_title">Прямой эфир</string>
+    <string name="live_tv_search_hint">Поиск каналов…</string>
+    <string name="live_tv_empty_title">Нет плейлистов</string>
+    <string name="live_tv_empty_message">Добавьте плейлист M3U для просмотра прямого эфира.</string>
+    <string name="live_tv_add_playlist">Добавить плейлист</string>
+    <string name="live_tv_loading">Загрузка каналов…</string>
+    <string name="live_tv_no_channels">Каналы не найдены</string>
+    <string name="live_tv_playlists">Плейлисты</string>
+    <string name="live_tv_free_channels">Бесплатные каналы по странам</string>
+    <string name="live_tv_country_hint">Код страны (id, us, gb)</string>
+    <string name="live_tv_enable_live_tv">Показывать прямой эфир на боковой панели</string>
+</resources>

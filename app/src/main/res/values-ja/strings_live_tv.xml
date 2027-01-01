@@ -1,0 +1,13 @@
+<resources>
+    <string name="live_tv_title">ライブTV</string>
+    <string name="live_tv_search_hint">チャンネルを検索…</string>
+    <string name="live_tv_empty_title">プレイリストがありません</string>
+    <string name="live_tv_empty_message">M3Uプレイリストを追加してライブ放送を視聴できます。</string>
+    <string name="live_tv_add_playlist">プレイリストを追加</string>
+    <string name="live_tv_loading">チャンネルを読み込み中…</string>
+    <string name="live_tv_no_channels">チャンネルが見つかりません</string>
+    <string name="live_tv_playlists">プレイリスト</string>
+    <string name="live_tv_free_channels">国別の無料チャンネル</string>
+    <string name="live_tv_country_hint">国コード (id, us, gb)</string>
+    <string name="live_tv_enable_live_tv">サイドバーにライブTVを表示</string>
+</resources>

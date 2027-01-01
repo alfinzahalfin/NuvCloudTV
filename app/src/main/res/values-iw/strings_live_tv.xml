@@ -1,0 +1,13 @@
+<resources>
+    <string name="live_tv_title">שידור חי</string>
+    <string name="live_tv_search_hint">חיפוש ערוצים…</string>
+    <string name="live_tv_empty_title">אין רשימות השמעה</string>
+    <string name="live_tv_empty_message">יש להוסיף רשימת M3U לצפייה בשידור חי.</string>
+    <string name="live_tv_add_playlist">הוספת רשימה</string>
+    <string name="live_tv_loading">טעינת ערוצים…</string>
+    <string name="live_tv_no_channels">לא נמצאו ערוצים</string>
+    <string name="live_tv_playlists">רשימות השמעה</string>
+    <string name="live_tv_free_channels">ערוצים בחינם לפי מדינה</string>
+    <string name="live_tv_country_hint">קוד מדינה (id, us, gb)</string>
+    <string name="live_tv_enable_live_tv">הצגת שידור חי בסרגל הצד</string>
+</resources>

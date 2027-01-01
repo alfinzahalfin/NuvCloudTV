@@ -4,6 +4,12 @@ import com.nuvio.tv.domain.model.LiveChannel
 import com.nuvio.tv.domain.model.LivePlaylist
 import kotlinx.coroutines.flow.Flow
 
+data class LiveChannelState(
+    val channels: List<LiveChannel>,
+    val hasPlaylists: Boolean,
+    val isLoading: Boolean
+)
+
 /**
  * Provides Live TV channels aggregated from the user's enabled M3U playlists.
  *
@@ -15,7 +21,7 @@ import kotlinx.coroutines.flow.Flow
  */
 interface LiveTvRepository {
     val playlists: Flow<List<LivePlaylist>>
-    val channels: Flow<List<LiveChannel>>
+    val channels: Flow<LiveChannelState>
     val liveTvEnabled: Flow<Boolean>
 
     suspend fun setLiveTvEnabled(enabled: Boolean)

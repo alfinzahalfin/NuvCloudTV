@@ -1,0 +1,13 @@
+<resources>
+    <string name="live_tv_title">電視直播</string>
+    <string name="live_tv_search_hint">搜尋頻道…</string>
+    <string name="live_tv_empty_title">尚無播放清單</string>
+    <string name="live_tv_empty_message">新增 M3U 播放清單以觀看電視直播。</string>
+    <string name="live_tv_add_playlist">新增播放清單</string>
+    <string name="live_tv_loading">正在載入頻道…</string>
+    <string name="live_tv_no_channels">找不到頻道</string>
+    <string name="live_tv_playlists">播放清單</string>
+    <string name="live_tv_free_channels">依國家或地區瀏覽免費頻道</string>
+    <string name="live_tv_country_hint">國家或地區代碼 (id, us, gb)</string>
+    <string name="live_tv_enable_live_tv">在側邊欄顯示電視直播</string>
+</resources>

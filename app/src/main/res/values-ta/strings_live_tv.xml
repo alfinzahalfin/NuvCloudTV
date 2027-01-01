@@ -1,0 +1,13 @@
+<resources>
+    <string name="live_tv_title">நேரலை டிவி</string>
+    <string name="live_tv_search_hint">சேனல்களைத் தேடு…</string>
+    <string name="live_tv_empty_title">பிளேலிஸ்ட் இல்லை</string>
+    <string name="live_tv_empty_message">நேரலை டிவி பார்க்க M3U பிளேலிஸ்ட்டைச் சேர்க்கவும்.</string>
+    <string name="live_tv_add_playlist">பிளேலிஸ்ட்டைச் சேர்</string>
+    <string name="live_tv_loading">சேனல்கள் ஏற்றப்படுகின்றன…</string>
+    <string name="live_tv_no_channels">சேனல்கள் கிடைக்கவில்லை</string>
+    <string name="live_tv_playlists">பிளேலிஸ்ட்கள்</string>
+    <string name="live_tv_free_channels">நாடு வாரியாக இலவச சேனல்கள்</string>
+    <string name="live_tv_country_hint">நாட்டுக் குறியீடு (id, us, gb)</string>
+    <string name="live_tv_enable_live_tv">பக்கப்பட்டியில் நேரலை டிவியைக் காட்டு</string>
+</resources>

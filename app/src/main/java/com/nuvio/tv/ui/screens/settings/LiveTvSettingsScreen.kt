@@ -128,7 +128,7 @@ fun LiveTvSettingsContent(
         item {
             SettingsSectionLabel(
                 text = stringResource(R.string.live_tv_playlists),
-                description = stringResource(R.string.settings_live_tv_subtitle)
+                description = stringResource(R.string.live_tv_empty_message)
             )
         }
 
@@ -144,7 +144,7 @@ fun LiveTvSettingsContent(
 
         item {
             SettingsActionRow(
-                title = stringResource(R.string.live_tv_add_playlist_url),
+                title = stringResource(R.string.live_tv_add_playlist),
                 subtitle = null,
                 value = "",
                 onClick = { showAddUrlDialog = true },
@@ -165,7 +165,7 @@ fun LiveTvSettingsContent(
         if (state.playlists.isEmpty()) {
             item {
                 Text(
-                    text = stringResource(R.string.live_tv_no_playlists),
+                    text = stringResource(R.string.live_tv_empty_title),
                     style = MaterialTheme.typography.bodyMedium,
                     color = NuvioTheme.colors.TextTertiary,
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
@@ -246,7 +246,7 @@ private fun PlaylistRow(
         ) {
             Icon(
                 imageVector = Icons.Default.Delete,
-                contentDescription = stringResource(R.string.live_tv_remove)
+                contentDescription = stringResource(R.string.cd_remove)
             )
         }
     }
@@ -262,10 +262,10 @@ private fun AddPlaylistUrlDialog(
 
     NuvioDialog(
         onDismiss = onDismiss,
-        title = stringResource(R.string.live_tv_add_playlist_url)
+        title = stringResource(R.string.live_tv_add_playlist)
     ) {
         LabeledTextField(
-            label = stringResource(R.string.live_tv_playlist_name),
+            label = stringResource(R.string.stream_info_name),
             value = name,
             onValueChange = { name = it }
         )
@@ -276,13 +276,13 @@ private fun AddPlaylistUrlDialog(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = onDismiss) {
-                Text(stringResource(R.string.live_tv_cancel))
+                Text(stringResource(R.string.action_cancel))
             }
             Button(
                 onClick = { onAdd(name, url) },
                 enabled = name.isNotBlank() && url.isNotBlank()
             ) {
-                Text(stringResource(R.string.live_tv_add))
+                Text(stringResource(R.string.cd_add))
             }
         }
     }
@@ -307,13 +307,13 @@ private fun AddCountryDialog(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = onDismiss) {
-                Text(stringResource(R.string.live_tv_cancel))
+                Text(stringResource(R.string.action_cancel))
             }
             Button(
                 onClick = { onAdd(code) },
                 enabled = code.isNotBlank()
             ) {
-                Text(stringResource(R.string.live_tv_add_country))
+                Text(stringResource(R.string.cd_add))
             }
         }
     }

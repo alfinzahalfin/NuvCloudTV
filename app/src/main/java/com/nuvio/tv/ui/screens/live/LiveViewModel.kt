@@ -34,7 +34,6 @@ class LiveViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
-    private val refreshTick = MutableStateFlow(0L)
 
     fun setSearchQuery(query: String) {
         searchQuery.value = query
@@ -43,16 +42,14 @@ class LiveViewModel @Inject constructor(
     fun refresh() {
         viewModelScope.launch {
             repository.refreshChannels()
-            refreshTick.value += 1
         }
     }
 
     val uiState: StateFlow<LiveTvUiState> = combine(
         repository.channels,
-        repository.playlists,
-        searchQuery,
-        refreshTick
-    ) { channels, playlists, query, _ ->
+        searchQuery
+    ) { state, query ->
+        val channels = state.channels
         val filtered = if (query.isBlank()) {
             channels
         } else {
@@ -70,13 +67,13 @@ class LiveViewModel @Inject constructor(
             .filter { it.channels.isNotEmpty() }
         LiveTvUiState(
             groups = groups,
-            hasPlaylists = playlists.isNotEmpty(),
-            isLoading = channels.isEmpty() && playlists.any { it.enabled },
+            hasPlaylists = state.hasPlaylists,
+            isLoading = state.isLoading,
             searchQuery = query
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = LiveTvUiState()
+        initialValue = LiveTvUiState(isLoading = true)
     )
 }

@@ -1,0 +1,13 @@
+<resources>
+    <string name="live_tv_title">TV v živo</string>
+    <string name="live_tv_search_hint">Poišči kanale…</string>
+    <string name="live_tv_empty_title">Ni seznamov</string>
+    <string name="live_tv_empty_message">Dodajte seznam M3U za ogled TV v živo.</string>
+    <string name="live_tv_add_playlist">Dodaj seznam</string>
+    <string name="live_tv_loading">Nalaganje kanalov…</string>
+    <string name="live_tv_no_channels">Ni najdenih kanalov</string>
+    <string name="live_tv_playlists">Seznami kanalov</string>
+    <string name="live_tv_free_channels">Brezplačni kanali po državah</string>
+    <string name="live_tv_country_hint">Koda države (id, us, gb)</string>
+    <string name="live_tv_enable_live_tv">Prikaži TV v živo v stranski vrstici</string>
+</resources>

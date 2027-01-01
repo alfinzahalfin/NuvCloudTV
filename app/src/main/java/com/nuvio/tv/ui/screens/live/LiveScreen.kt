@@ -75,9 +75,11 @@ fun LiveScreen(
         )
 
         when {
-            !uiState.hasPlaylists -> LiveTvEmptyState(onNavigateToSettings = onNavigateToSettings)
             uiState.isLoading && uiState.groups.isEmpty() -> LiveTvLoadingState()
-            uiState.groups.isEmpty() -> LiveTvNoResults()
+            !uiState.hasPlaylists -> LiveTvEmptyState(onNavigateToSettings = onNavigateToSettings)
+            uiState.groups.isEmpty() -> LiveTvNoResults(
+                onRetry = if (uiState.searchQuery.isBlank()) viewModel::refresh else null
+            )
             else -> {
                 LazyColumn(
                     state = listState,
@@ -166,7 +168,7 @@ private fun LiveChannelGroupRow(
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(group.channels, key = { it.id }) { channel ->
+            items(group.channels) { channel ->
                 LiveChannelCard(channel = channel, onClick = { onPlayChannel(channel) })
             }
         }
@@ -290,15 +292,22 @@ private fun LiveTvLoadingState() {
 }
 
 @Composable
-private fun LiveTvNoResults() {
-    Box(
+private fun LiveTvNoResults(onRetry: (() -> Unit)?) {
+    Column(
         modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
         Text(
             text = stringResource(R.string.live_tv_no_channels),
             style = MaterialTheme.typography.bodyLarge,
             color = NuvioTheme.colors.TextSecondary
         )
+        if (onRetry != null) {
+            Spacer(Modifier.height(16.dp))
+            androidx.tv.material3.Button(onClick = onRetry) {
+                Text(stringResource(R.string.action_retry))
+            }
+        }
     }
 }

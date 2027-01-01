@@ -1,0 +1,13 @@
+<resources>
+    <string name="live_tv_title">TV en directo</string>
+    <string name="live_tv_search_hint">Buscar canales…</string>
+    <string name="live_tv_empty_title">Sin listas</string>
+    <string name="live_tv_empty_message">Añade una lista M3U para ver TV en directo.</string>
+    <string name="live_tv_add_playlist">Añadir lista</string>
+    <string name="live_tv_loading">Cargando canales…</string>
+    <string name="live_tv_no_channels">No se encontraron canales</string>
+    <string name="live_tv_playlists">Listas de reproducción</string>
+    <string name="live_tv_free_channels">Canales gratuitos por país</string>
+    <string name="live_tv_country_hint">Código de país (id, us, gb)</string>
+    <string name="live_tv_enable_live_tv">Mostrar TV en directo en la barra lateral</string>
+</resources>

@@ -5,6 +5,7 @@ import com.nuvio.tv.data.parser.M3UParser
 import com.nuvio.tv.domain.model.LiveChannel
 import com.nuvio.tv.domain.model.LivePlaylist
 import com.nuvio.tv.domain.model.LivePlaylistSource
+import com.nuvio.tv.domain.repository.LiveChannelState
 import com.nuvio.tv.domain.repository.LiveTvRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -36,6 +37,7 @@ class LiveTvRepositoryImpl @Inject constructor(
      * toggling a playlist does not refetch every URL. Cleared on [refreshChannels].
      */
     private val channelCache = MutableStateFlow<Map<String, List<LiveChannel>>>(emptyMap())
+    private val playlistDispatcher = Dispatchers.IO.limitedParallelism(3)
     private val refreshTrigger = MutableStateFlow(0L)
 
     override val playlists: Flow<List<LivePlaylist>> = store.playlists
@@ -50,28 +52,25 @@ class LiveTvRepositoryImpl @Inject constructor(
      * dropping the others, matching the agent.md rule that a failing source
      * must not cancel results from other sources.
      */
-    override val channels: Flow<List<LiveChannel>> = combine(
+    override val channels: Flow<LiveChannelState> = combine(
         store.playlists,
         refreshTrigger
     ) { playlistList, _ -> playlistList }
         .flatMapLatest { playlistList ->
             flow {
                 val enabled = playlistList.filter { it.enabled }
-                val cache = channelCache.value
+                val keepIds = enabled.map { it.id }.toSet()
+                val cache = channelCache.value.filterKeys { it in keepIds }
                 val missing = enabled.filter { it.id !in cache }
-                if (missing.isNotEmpty()) {
-                    val fetched = fetchPlaylistsConcurrently(missing)
-                    val updated = cache.toMutableMap().apply {
-                        putAll(fetched)
-                        val keepIds = enabled.map { it.id }.toSet()
-                        keys.retainAll(keepIds)
-                    }
-                    channelCache.value = updated
-                    emit(updated.values.flatten())
+                val hasPlaylists = playlistList.isNotEmpty()
+                val updated = if (missing.isEmpty()) {
+                    cache
                 } else {
-                    val keepIds = enabled.map { it.id }.toSet()
-                    emit(cache.filterKeys { it in keepIds }.values.flatten())
+                    emit(LiveChannelState(cache.values.flatten(), hasPlaylists, isLoading = true))
+                    cache + fetchPlaylistsConcurrently(missing).filterValues { it.isNotEmpty() }
                 }
+                channelCache.value = updated
+                emit(LiveChannelState(updated.values.flatten(), hasPlaylists, isLoading = false))
             }
         }
         .flowOn(Dispatchers.IO)
@@ -107,7 +106,7 @@ class LiveTvRepositoryImpl @Inject constructor(
         playlists: List<LivePlaylist>
     ): Map<String, List<LiveChannel>> = supervisorScope {
         playlists.map { playlist ->
-            async(Dispatchers.IO) {
+            async(playlistDispatcher) {
                 playlist.id to fetchPlaylist(playlist)
             }
         }.awaitAll().toMap()
