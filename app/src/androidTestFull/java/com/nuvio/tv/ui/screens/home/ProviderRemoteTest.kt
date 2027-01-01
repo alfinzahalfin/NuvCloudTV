@@ -4,7 +4,9 @@ import android.view.KeyEvent
 import com.lagradost.cloudstream3.MovieSearchResponse
 import com.lagradost.cloudstream3.TvType
 import com.nuvio.tv.ui.screens.search.CloudButton
+import com.nuvio.tv.ui.screens.search.CloudCastCard
 import com.nuvio.tv.ui.screens.search.CloudDetailPage
+import com.nuvio.tv.ui.screens.search.CloudEpisodeCard
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -45,6 +47,51 @@ class ProviderRemoteTest {
         compose.runOnIdle { org.junit.Assert.assertEquals(0, requests) }
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.runOnIdle { org.junit.Assert.assertEquals(1, requests) }
+    }
+
+    @Suppress("DEPRECATION", "DEPRECATION_ERROR")
+    @Test fun redesignedSeriesDetailFocusesEpisodeCardAndSelectsWithRemote() {
+        var picked = -1
+        compose.setContent {
+            com.nuvio.tv.ui.theme.NuvioTheme {
+                val hit = MovieSearchResponse(name = "Serial Demo", url = "opaque:series",
+                    apiName = "Test", type = TvType.TvSeries, posterUrl = null)
+                CloudDetailPage(
+                    hit = hit,
+                    info = null,
+                    plot = "Sinopsis demo",
+                    cast = emptyList(),
+                    poster = null,
+                    backdrop = null,
+                    caption = "Test",
+                    close = {},
+                    options = listOf("S1  E1  Pilot", "S1  E2  Next"),
+                    start = 0,
+                    id = true,
+                    progress = 40,
+                    related = null,
+                    showTrailer = false,
+                    controls = { play -> CloudButton("Lanjutkan", active = true, click = play) },
+                    select = { picked = it },
+                    genres = listOf("Drama", "Mystery"),
+                    yearText = "2026",
+                    runtimeText = "45m",
+                    ratingText = "8.4",
+                    providerName = "Test",
+                    typeLabel = "TvSeries",
+                    episodeCards = listOf(
+                        CloudEpisodeCard("S1  E1  Pilot", runtimeText = "45m", progress = 40),
+                        CloudEpisodeCard("S1  E2  Next", runtimeText = "42m", watched = true)
+                    ),
+                    castCards = listOf(CloudCastCard("Aktor Satu"))
+                )
+            }
+        }
+        compose.onNodeWithText("S1  E1  Pilot").assertIsDisplayed().assertIsFocused()
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        compose.onNodeWithText("S1  E2  Next").assertIsFocused()
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        compose.runOnIdle { org.junit.Assert.assertEquals(1, picked) }
     }
 
     @Test fun providerNextToClockCanReachTabsAndContent() {

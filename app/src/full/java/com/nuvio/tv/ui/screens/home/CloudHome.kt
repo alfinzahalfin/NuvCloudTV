@@ -55,8 +55,102 @@ import com.nuvio.tv.ui.components.LocalStartupLoadingState
 import com.nuvio.tv.ui.screens.search.*
 import com.nuvio.tv.ui.screens.player.CloudMark
 
-private val ice = Color(0xFF89E4F8)
-private val secondary = Color(0xFFACBBD3)
+private val cloudAccent: Color @Composable get() = NuvioTheme.colors.Secondary
+private val cloudSecondaryText: Color @Composable get() = NuvioTheme.colors.TextSecondary
+private val cloudCardBg: Color @Composable get() = NuvioTheme.colors.BackgroundCard
+
+private fun localizedTypeLabel(type: com.lagradost.cloudstream3.TvType?, id: Boolean): String? = when (type) {
+    com.lagradost.cloudstream3.TvType.Movie -> if (id) "Film" else "Movie"
+    com.lagradost.cloudstream3.TvType.TvSeries -> if (id) "Serial" else "Series"
+    com.lagradost.cloudstream3.TvType.Anime -> "Anime"
+    com.lagradost.cloudstream3.TvType.AnimeMovie -> if (id) "Film Anime" else "Anime Movie"
+    com.lagradost.cloudstream3.TvType.OVA -> "OVA"
+    com.lagradost.cloudstream3.TvType.Cartoon -> if (id) "Kartun" else "Cartoon"
+    com.lagradost.cloudstream3.TvType.AsianDrama -> if (id) "Drama Asia" else "Asian Drama"
+    com.lagradost.cloudstream3.TvType.Documentary -> if (id) "Dokumenter" else "Documentary"
+    com.lagradost.cloudstream3.TvType.Live -> "Live"
+    else -> type?.name
+}
+
+private fun formatQualityBadge(quality: com.lagradost.cloudstream3.SearchQuality?): String? = when (quality) {
+    null -> null
+    com.lagradost.cloudstream3.SearchQuality.FourK -> "4K"
+    com.lagradost.cloudstream3.SearchQuality.BlueRay -> "BluRay"
+    com.lagradost.cloudstream3.SearchQuality.WebRip -> "WEBRip"
+    com.lagradost.cloudstream3.SearchQuality.HD -> "HD"
+    com.lagradost.cloudstream3.SearchQuality.SD -> "SD"
+    else -> quality.name.takeIf { it.isNotBlank() && !it.equals("None", true) }
+}
+
+@Composable
+private fun CloudHomeChip(
+    text: String,
+    modifier: Modifier = Modifier,
+    active: Boolean = false,
+    onClick: () -> Unit
+) {
+    var focus by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(50)
+    val palette = NuvioTheme.palette
+    val focusRing = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs)
+    Box(
+        modifier
+            .clip(shape)
+            .background(
+                when {
+                    focus -> Color.White
+                    active -> palette.secondary.copy(alpha = 0.22f)
+                    else -> Color.White.copy(alpha = 0.08f)
+                }
+            )
+            .then(
+                when {
+                    focus -> Modifier.border(focusRing, shape)
+                    active -> Modifier.border(1.dp, palette.secondary.copy(alpha = 0.65f), shape)
+                    else -> Modifier.border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+                }
+            )
+            .onFocusChanged { focus = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp)
+    ) {
+        Text(
+            text = text,
+            style = androidx.tv.material3.MaterialTheme.typography.labelMedium,
+            fontWeight = if (active || focus) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = when {
+                focus -> Color.Black
+                active -> NuvioTheme.colors.TextPrimary
+                else -> NuvioTheme.colors.TextSecondary
+            }
+        )
+    }
+}
+
+@Composable
+private fun CloudHeroBadge(text: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .border(
+                androidx.compose.foundation.BorderStroke(
+                    NuvioTheme.spacing.hairline,
+                    NuvioTheme.colors.TextPrimary.copy(alpha = 0.45f)
+                ),
+                RoundedCornerShape(6.dp)
+            )
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = androidx.tv.material3.MaterialTheme.typography.labelSmall,
+            color = NuvioTheme.colors.TextPrimary,
+            maxLines = 1
+        )
+    }
+}
 
 @Composable
 internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (String) -> Unit,
@@ -127,14 +221,19 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
         val provider: @Composable () -> Unit = {
             var focus by remember { mutableStateOf(false) }
             val pill = RoundedCornerShape(50)
+            val palette = NuvioTheme.palette
+            val focusRing = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs)
             Row(Modifier.widthIn(max = 180.dp).clip(pill)
-                .background(if (focus) Color.White else Color(0x96122137))
-                .border(1.dp, if (focus) Color.White else Color(0xFF395978), pill)
+                .background(if (focus) Color.White else palette.surface.copy(alpha = 0.78f))
+                .border(
+                    if (focus) focusRing else androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                    pill
+                )
                 .onFocusChanged { focus = it.isFocused }.clickable { picker = true }
                 .padding(start = 6.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 ProviderLogo(source)
-                val ink = if (focus) Color.Black else Color.White
+                val ink = if (focus) Color.Black else NuvioTheme.colors.TextPrimary
                 if (source != null) {
                     val status = when (prefs.getInt("last_${source.id}", 0)) {
                         1 -> if (prefs.getLong("latency_${source.id}", 0) > 4000) Color(0xFFFFBB55) else Color(0xFF40CC96)
@@ -172,7 +271,7 @@ internal fun CloudHome(onSearch: () -> Unit, onManage: () -> Unit, onPlay: (Stri
             ReportDrawnWhen { loaded != null }
             if (api == null) {
                 Text(if (loaded == null) "CloudStream…" else if (id) "Katalog tidak tersedia. Pilih provider lain."
-                    else "Catalog unavailable. Choose another provider.", color = secondary, modifier = Modifier.align(Alignment.Center))
+                    else "Catalog unavailable. Choose another provider.", color = cloudSecondaryText, modifier = Modifier.align(Alignment.Center))
             } else androidx.compose.runtime.key(profile, source, api, index, retry) {
                 ProviderShelf(api, model, prefs, source, profile, index, id, onPlay, if (providerSlot == null) provider else null, hasMix, { mix = true }, { picker = true }, {
                     key = prefs.getString("home", "").orEmpty()
@@ -248,9 +347,11 @@ internal fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, Strin
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().padding(start = 30.dp, top = 38.dp, bottom = 30.dp)) {
-            Column(Modifier.width(320.dp).fillMaxHeight().clip(RoundedCornerShape(24.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF1C2C44), Color(0xFF10141F))))
-                .border(1.dp, Color(0xFF3D526B), RoundedCornerShape(24.dp)).padding(15.dp),
+            val drawerPalette = NuvioTheme.palette
+            val drawerFocusRing = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs)
+            Column(Modifier.width(328.dp).fillMaxHeight().clip(RoundedCornerShape(24.dp))
+                .background(Brush.verticalGradient(listOf(drawerPalette.modal, drawerPalette.background)))
+                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp)).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("CloudStream", Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
@@ -317,7 +418,14 @@ internal fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, Strin
                         val active = item?.id == current?.id
                         val ink = if (focus) Color.Black else Color.White
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                            .background(if (focus) Color.White else if (active) Color(0xFF284C71) else Color.Transparent)
+                            .background(if (focus) Color.White else if (active) drawerPalette.secondary.copy(alpha = 0.22f) else Color.Transparent)
+                            .then(
+                                when {
+                                    focus -> Modifier.border(drawerFocusRing, RoundedCornerShape(14.dp))
+                                    active -> Modifier.border(1.dp, drawerPalette.secondary.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                                    else -> Modifier
+                                }
+                            )
                             .focusRequester(remember(item?.id) { rows.getOrPut(item?.id.orEmpty()) { FocusRequester() } })
                             .onPreviewKeyEvent {
                                 val event = it.nativeKeyEvent
@@ -356,9 +464,9 @@ internal fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, Strin
                                     prefs.getLong("success:${item.id}", 0L).takeIf { it > 0L }?.let {
                                         java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(it))
                                     })
-                                    .joinToString("  ·  "), color = if (focus) Color.DarkGray else secondary, maxLines = 1, fontSize = 11.sp)
+                                    .joinToString("  ·  "), color = if (focus) Color.DarkGray else cloudSecondaryText, maxLines = 1, fontSize = 11.sp)
                             }
-                            Text(if (active) "✓" else "›", color = if (focus) Color.Black else ice)
+                            Text(if (active) "✓" else "›", color = if (focus) Color.Black else cloudAccent)
                         }
                     }
                 }
@@ -379,7 +487,7 @@ internal fun ProviderDrawer(sources: List<ScraperInfo>, repos: Map<String, Strin
                     crossing = null
                 }
                 if (selection != null) Text(if (names == null) "CloudStream…" else if (id) "Katalog tidak tersedia."
-                    else "Catalog unavailable.", color = ice, fontSize = 12.sp)
+                    else "Catalog unavailable.", color = cloudAccent, fontSize = 12.sp)
             }
         }
     }
@@ -464,19 +572,23 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
         prefs.registerOnSharedPreferenceChangeListener(observer)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(observer) }
     }
-    val (watchEntries, history) = remember(revision, prefs) {
+    val (watchEntries, history, historyPercent) = remember(revision, prefs) {
         val snapshot = prefs.all
         val latest = mutableMapOf<String, Long>()
+        val percents = mutableMapOf<String, Int>()
         val entries = mutableListOf<WatchEntry>()
         for ((key, value) in snapshot) {
             if (!key.startsWith("resume:")) continue
             val mark = CloudMark.parse(value as? String) ?: continue
             val prefix = key.substringBeforeLast(':').substringBeforeLast(':') + ":"
-            latest[prefix] = maxOf(latest[prefix] ?: 0L, mark.time)
+            if (mark.time >= (latest[prefix] ?: 0L)) {
+                latest[prefix] = mark.time
+                percents[prefix] = mark.percent.coerceIn(0, 100)
+            }
             val label = snapshot["label:$key"] as? String ?: continue
             if (label.isNotBlank()) entries += WatchEntry(key, label, mark)
         }
-        entries.sortedByDescending { it.mark.time } to latest
+        Triple(entries.sortedByDescending { it.mark.time }, latest, percents)
     }
     var savedTitle by remember { mutableStateOf<WatchEntry?>(null) }
     var resumeHit by remember { mutableStateOf<Pair<SearchResponse, String>?>(null) }
@@ -531,8 +643,9 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
     val hideMenu by remember { derivedStateOf { rails.firstVisibleItemIndex > 0 && onPoster } }
     LaunchedEffect(hideMenu) { menuHidden?.value = hideMenu }
     val hero = if (onPoster && focusedHit != null) focusedHit else highlights.getOrNull(slide)
-    val options = LocalContext.current.getSharedPreferences("tv_options", 0)
+    val options = remember(context) { context.getSharedPreferences("tv_options", 0) }
     val saver = options.getBoolean("saver", false)
+    val posterWidth = options.getInt("poster", 126).coerceIn(96, 160)
     val interval = options.getInt("interval", if (DeviceMemoryProfile.isLowRam) 14 else 9)
     val autoRotate = com.nuvio.tv.core.runtime.TvPerformance.current(context).autoRotate
     LaunchedEffect(highlights, onPoster, selected, customize, saver, autoRotate, interval) {
@@ -550,11 +663,32 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
         focusedHit = null
     }, reload)
     val inset = LocalTopBarHeight.current
+    val bgColor = NuvioTheme.palette.background
     val tabs = if (id) listOf("Semua", "★ Favorit", "Keluarga", "Untuk Anda", "Lanjut nonton")
         else listOf("All", "★ Favorites", "Family", "For you", "Continue watching")
-    Box(Modifier.fillMaxSize().background(NuvioTheme.palette.background)) {
+    val headlineLarge = androidx.tv.material3.MaterialTheme.typography.headlineLarge
+    val heroTitleStyle = remember(headlineLarge) {
+        headlineLarge.copy(
+            letterSpacing = (-0.4).sp,
+            shadow = androidx.compose.ui.graphics.Shadow(
+                color = Color.Black.copy(alpha = 0.55f),
+                offset = androidx.compose.ui.geometry.Offset(0f, 2f),
+                blurRadius = 8f
+            )
+        )
+    }
+    val heroMeta = remember(hero, api.name, id) {
+        buildList {
+            localizedTypeLabel(hero?.type, id)?.let(::add)
+            hero?.releaseYear()?.toString()?.let(::add)
+            hero?.score?.toString()?.takeIf { it.isNotBlank() && it != "0" && it != "0.0" }?.let { add("★ $it") }
+            add(api.name)
+        }.joinToString("  •  ")
+    }
+    val heroQuality = remember(hero) { formatQualityBadge(hero?.quality) }
+    Box(Modifier.fillMaxSize().background(bgColor)) {
         if (!saver && hero?.posterUrl != null) {
-            val art = Modifier.fillMaxWidth(0.69f).fillMaxHeight(0.75f).align(Alignment.TopEnd)
+            val art = Modifier.fillMaxWidth(0.74f).fillMaxHeight(0.80f).align(Alignment.TopEnd)
             if (DeviceMemoryProfile.isLowRam) {
                 AsyncImage(hero.posterUrl, null, art, contentScale = ContentScale.Crop)
             } else {
@@ -564,69 +698,113 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
                 }
             }
         }
+        // Standard Modern Home dual-gradient vignette fading backdrop smoothly into theme background.
         Box(Modifier.fillMaxSize()
-            .background(Brush.horizontalGradient(0f to NuvioTheme.palette.background, 0.32f to NuvioTheme.palette.background, 1f to NuvioTheme.palette.background.copy(alpha = .14f)))
-            .background(Brush.verticalGradient(0f to Color.Transparent, 0.37f to NuvioTheme.palette.background.copy(alpha = .34f),
-                0.68f to NuvioTheme.palette.background, 1f to NuvioTheme.palette.background)))
-        Column(Modifier.fillMaxSize().padding(top = inset + 4.dp)) {
-            Column(Modifier.fillMaxWidth(0.8f).padding(horizontal = 32.dp, vertical = 6.dp)) {
-                Text(hero?.type?.name ?: api.name, color = ice, fontSize = 12.sp, maxLines = 1)
-                Text(hero?.name ?: api.name, color = Color.White, fontWeight = FontWeight.Bold,
-                    fontSize = 25.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            .background(
+                Brush.horizontalGradient(
+                    0.0f to bgColor,
+                    0.28f to bgColor.copy(alpha = 0.94f),
+                    0.56f to bgColor.copy(alpha = 0.36f),
+                    1.0f to bgColor.copy(alpha = 0.08f)
+                )
+            )
+            .background(
+                Brush.verticalGradient(
+                    0.0f to bgColor.copy(alpha = 0.28f),
+                    0.22f to Color.Transparent,
+                    0.46f to bgColor.copy(alpha = 0.36f),
+                    0.70f to bgColor.copy(alpha = 0.90f),
+                    0.82f to bgColor,
+                    1.0f to bgColor
+                )
+            ))
+        Column(Modifier.fillMaxSize().padding(top = inset + 8.dp)) {
+            Column(
+                Modifier.fillMaxWidth(0.68f).padding(start = 36.dp, end = 36.dp, top = 8.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = hero?.name ?: api.name,
+                    style = heroTitleStyle,
+                    color = NuvioTheme.colors.TextPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = heroMeta,
+                        style = androidx.tv.material3.MaterialTheme.typography.labelMedium,
+                        color = NuvioTheme.colors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (heroQuality != null) {
+                        CloudHeroBadge(heroQuality)
+                    }
+                }
             }
-            Row(Modifier.fillMaxWidth().padding(start = 32.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = 36.dp), verticalAlignment = Alignment.CenterVertically) {
                 provider?.invoke()
                 val contentFocus = LocalContentFocusRequester.current
                 LazyRow(Modifier.weight(1f).then(if (contentFocus == FocusRequester.Default) Modifier
-                    else Modifier.focusRequester(contentFocus)), contentPadding = PaddingValues(start = 8.dp, end = 32.dp),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    if (hasMix) item { CloudButton("Mix", click = openMix) }
-                    itemsIndexed(tabs) { i, label -> CloudButton(label, active = shelf == i) {
+                    else Modifier.focusRequester(contentFocus)),
+                    contentPadding = PaddingValues(start = if (provider == null) 0.dp else 10.dp, end = 36.dp, top = 2.dp, bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (hasMix) item { CloudHomeChip("Mix", onClick = openMix) }
+                    itemsIndexed(tabs) { i, label -> CloudHomeChip(label, active = shelf == i) {
                         shelf = i; scope.launch { rails.scrollToItem(0) }
                     } }
-                    item { CloudButton(if (id) "Atur beranda" else "Customize") { customize = true } }
+                    item { CloudHomeChip(if (id) "Atur beranda" else "Customize") { customize = true } }
                     if (shelf == 2 && family.isNotEmpty() && active != null && locks[activeId] == true)
-                        item { CloudButton(if (id) "Mulai sesi anak" else "Start kids session") { kids = true } }
-                    item { CloudButton(if (id) "Muat ulang" else "Reload", click = reload) }
+                        item { CloudHomeChip(if (id) "Mulai sesi anak" else "Start kids session") { kids = true } }
+                    item { CloudHomeChip(if (id) "Muat ulang" else "Reload", onClick = reload) }
                 }
             }
             if (shelf == 4 && watchEntries.isNotEmpty()) {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 32.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 36.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     itemsIndexed(watchEntries, key = { _, entry -> entry.key }) { _, entry ->
                         CloudButton(entry.label(), Modifier.fillMaxWidth()) { savedTitle = entry }
                     }
                 }
             } else if (categoryError) {
                 Text(if (id) "Daftar kategori gagal dimuat." else "Could not load categories.",
-                    color = secondary, modifier = Modifier.padding(24.dp))
-                CloudButton(if (id) "Coba lagi" else "Retry") { categoryRetry++ }
+                    color = cloudSecondaryText, modifier = Modifier.padding(horizontal = 36.dp, vertical = 20.dp))
+                CloudButton(if (id) "Coba lagi" else "Retry", Modifier.padding(horizontal = 36.dp)) { categoryRetry++ }
             } else if (names.isEmpty()) {
                 Text(if (categories == null) "CloudStream…" else if (id) "Provider ini hanya mendukung pencarian. Gunakan Cari judul."
-                    else "No home catalog. Use Search titles.", color = secondary, modifier = Modifier.padding(32.dp))
-                if (categories != null) CloudButton(if (id) "Ganti provider" else "Switch provider", click = switch)
+                    else "No home catalog. Use Search titles.", color = cloudSecondaryText, modifier = Modifier.padding(36.dp))
+                if (categories != null) CloudButton(if (id) "Ganti provider" else "Switch provider",
+                    Modifier.padding(horizontal = 36.dp), click = switch)
             } else key(shelf) {
                 LazyColumn(state = rails, modifier = Modifier.fillMaxSize().onFocusChanged { onPoster = it.hasFocus },
-                    contentPadding = PaddingValues(top = 10.dp, bottom = 32.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    contentPadding = PaddingValues(top = 12.dp, bottom = 36.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     if (shelf != 0) {
                         item {
                             if (filtered.isEmpty()) Text(if (id) "Belum ada judul yang cocok dalam katalog yang dimuat."
-                                else "No matching titles in loaded catalogs.", color = secondary, modifier = Modifier.padding(32.dp))
-                            else MovieRail(ProviderRow(tabs[shelf], filtered), { focusedHit = it }, { selected = it })
+                                else "No matching titles in loaded catalogs.", color = cloudSecondaryText, modifier = Modifier.padding(36.dp))
+                            else MovieRail(ProviderRow(tabs[shelf], filtered), posterWidth, id, historyPercent,
+                                { focusedHit = it }, { selected = it })
                         }
                     } else {
                         if (options.getBoolean("featured", false) && highlights.isNotEmpty()) item(key = "featured") {
                             val picks = highlights.take(5)
-                            FeaturedCard(picks.map { FeatureSlide(it.name, it.posterUrl, it.type?.name ?: api.name) },
-                                Modifier.padding(horizontal = 32.dp).height(176.dp),
+                            FeaturedCard(picks.map { FeatureSlide(it.name, it.posterUrl, localizedTypeLabel(it.type, id) ?: api.name) },
+                                Modifier.padding(horizontal = 36.dp).height(176.dp),
                                 changed = { i, focused -> if (focused) focusedHit = picks[i] }) { selected = picks[it] }
                         }
                         if (continuing.isNotEmpty()) item(key = "resume") {
-                            MovieRail(ProviderRow(tabs[4], continuing), { focusedHit = it }, { selected = it })
+                            MovieRail(ProviderRow(tabs[4], continuing), posterWidth, id, historyPercent,
+                                { focusedHit = it }, { selected = it })
                         }
                         if (visible.isEmpty()) item {
-                            CloudButton(if (id) "Tampilkan kategori" else "Show categories") { customize = true }
+                            CloudButton(if (id) "Tampilkan kategori" else "Show categories",
+                                Modifier.padding(horizontal = 36.dp)) { customize = true }
                         }
                         visible.forEach { index ->
                             val label = names[index]
@@ -634,17 +812,20 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
                             if (section == null || section.rows.isEmpty()) {
                                 item(key = "placeholder-$index") {
                                     LaunchedEffect(index) { if (sections[index] == null) fetch(index) }
-                                    Column(Modifier.padding(horizontal = 32.dp).heightIn(min = 82.dp)) {
-                                        Text(label.ifBlank { api.name }, color = Color.White, fontSize = 16.sp, maxLines = 1)
+                                    Column(Modifier.padding(horizontal = 36.dp).heightIn(min = 82.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(label.ifBlank { api.name },
+                                            style = androidx.tv.material3.MaterialTheme.typography.titleMedium,
+                                            color = NuvioTheme.colors.TextPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                         when {
-                                            section?.loading == true -> Text(if (id) "Memuat…" else "Loading…", color = secondary)
+                                            section?.loading == true -> Text(if (id) "Memuat…" else "Loading…", color = cloudSecondaryText)
                                             section?.failed == true || section?.more == false -> {
                                                 val message = if (section?.failed == true) {
                                                     if (id) "Gagal memuat kategori" else "Category unavailable"
                                                 } else if (id) "Kategori kosong" else "Empty category"
                                                 CloudButton(message + if (id) "  ·  Coba lagi" else "  ·  Retry") { fetch(index) }
                                             }
-                                            else -> Text(if (id) "Memuat…" else "Loading…", color = secondary)
+                                            else -> Text(if (id) "Memuat…" else "Loading…", color = cloudSecondaryText)
                                         }
                                     }
                                 }
@@ -653,11 +834,11 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
                                     item(key = "$index/${row.name}") {
                                         if (section.stale && row === section.rows.first()) {
                                             if (section.loading) Text(if (id) "Memperbarui katalog…" else "Refreshing catalog…",
-                                                color = secondary, modifier = Modifier.padding(horizontal = 32.dp))
+                                                color = cloudSecondaryText, modifier = Modifier.padding(horizontal = 36.dp))
                                             else CloudButton(if (id) "Katalog tersimpan  ·  Coba lagi" else "Cached catalog  ·  Retry",
-                                                Modifier.padding(horizontal = 32.dp)) { fetch(index) }
+                                                Modifier.padding(horizontal = 36.dp)) { fetch(index) }
                                         }
-                                        MovieRail(row, { focusedHit = it }, { selected = it },
+                                        MovieRail(row, posterWidth, id, historyPercent, { focusedHit = it }, { selected = it },
                                             loading = section.loading, retry = section.failed && !section.stale,
                                             more = section.more && !section.stale, fetch = { fetch(index) })
                                     }
@@ -690,14 +871,40 @@ private fun ProviderShelf(api: MainAPI, model: CloudBrowserModel, prefs: android
 }
 
 @Composable
-private fun MovieRail(row: ProviderRow, focus: (SearchResponse) -> Unit, select: (SearchResponse) -> Unit,
-    loading: Boolean = false, retry: Boolean = false, more: Boolean = false, fetch: () -> Unit = {}) {
-    val width = LocalContext.current.getSharedPreferences("tv_options", 0).getInt("poster", 120).coerceIn(90, 154)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(row.name, fontSize = 16.sp, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 32.dp))
-        LazyRow(contentPadding = PaddingValues(horizontal = 32.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun MovieRail(
+    row: ProviderRow,
+    width: Int,
+    id: Boolean,
+    progressMap: Map<String, Int>,
+    focus: (SearchResponse) -> Unit,
+    select: (SearchResponse) -> Unit,
+    loading: Boolean = false,
+    retry: Boolean = false,
+    more: Boolean = false,
+    fetch: () -> Unit = {}
+) {
+    val focusRingBorder = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs)
+    val cardBg = cloudCardBg
+    val secondaryText = cloudSecondaryText
+    val accent = cloudAccent
+    val cardShape = remember { RoundedCornerShape(12.dp) }
+    val posterHeight = remember(width) { (width * 1.48f).dp }
+    val typography = androidx.tv.material3.MaterialTheme.typography
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = row.name,
+            style = typography.titleMedium,
+            color = NuvioTheme.colors.TextPrimary,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 36.dp)
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 36.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
             itemsIndexed(row.hits, key = { _, hit -> hit.url }) { index, hit ->
                 var focused by remember { mutableStateOf(false) }
                 LaunchedEffect(focused, hit.url) {
@@ -707,22 +914,96 @@ private fun MovieRail(row: ProviderRow, focus: (SearchResponse) -> Unit, select:
                     }
                 }
                 val scale by androidx.compose.animation.core.animateFloatAsState(
-                    if (focused) 1.045f else 1f, label = "posterFocus")
-                val shape = RoundedCornerShape(13.dp)
-                Box(Modifier.width(width.dp).height((width * 1.43f).dp).graphicsLayer { scaleX = scale; scaleY = scale }
-                    .clip(shape).background(Color(0xFF1B2A3F))
-                    .border(if (focused) 3.dp else 1.dp, if (focused) Color.White else Color(0x302F5273), shape)
-                    .onFocusChanged { focused = it.isFocused }.clickable { select(hit) }) {
-                    AsyncImage(hit.posterUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    Text(hit.name, modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFA040B15))))
-                        .padding(start = 9.dp, end = 9.dp, top = 26.dp, bottom = 10.dp),
-                        fontSize = 12.sp, color = if (focused) ice else Color.White, maxLines = 2,
-                        overflow = TextOverflow.Ellipsis)
+                    if (focused && !DeviceMemoryProfile.isLowRam) 1.05f else 1f,
+                    label = "posterFocus"
+                )
+                val progress = remember(progressMap, hit.url) { progressMap[hit.progressPrefix()] }
+                val quality = remember(hit.quality) { formatQualityBadge(hit.quality) }
+                val subtitle = remember(hit.type, hit.url, id) {
+                    listOfNotNull(hit.releaseYear()?.toString(), localizedTypeLabel(hit.type, id))
+                        .joinToString(" · ")
+                }
+                Column(
+                    Modifier.width(width.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(posterHeight)
+                            .graphicsLayer { scaleX = scale; scaleY = scale }
+                            .clip(cardShape)
+                            .background(cardBg)
+                            .border(
+                                if (focused) focusRingBorder
+                                else androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+                                cardShape
+                            )
+                            .onFocusChanged { focused = it.isFocused }
+                            .clickable { select(hit) }
+                    ) {
+                        AsyncImage(
+                            model = hit.posterUrl,
+                            contentDescription = hit.name,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                        if (quality != null) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(6.dp)
+                                    .clip(RoundedCornerShape(5.dp))
+                                    .background(Color.Black.copy(alpha = 0.72f))
+                                    .padding(horizontal = 5.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = quality,
+                                    color = Color.White,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        if (progress != null && progress > 0) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.BottomStart)
+                                    .fillMaxWidth()
+                                    .height(3.dp)
+                                    .background(Color.Black.copy(alpha = 0.55f))
+                            ) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth((progress / 100f).coerceIn(0f, 1f))
+                                        .fillMaxHeight()
+                                        .background(accent)
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = hit.name,
+                        style = typography.titleSmall,
+                        fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (focused) NuvioTheme.colors.TextPrimary else secondaryText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (subtitle.isNotEmpty()) {
+                        Text(
+                            text = subtitle,
+                            style = typography.labelSmall,
+                            color = NuvioTheme.extendedColors.textTertiary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
-            if (retry) item { CloudButton("↻", click = fetch) }
-            else if (loading) item { Text("…", color = secondary) }
+            if (retry) item { CloudButton("↻", Modifier.padding(top = posterHeight / 2 - 18.dp), click = fetch) }
+            else if (loading) item { Text("…", color = secondaryText, modifier = Modifier.padding(top = posterHeight / 2 - 8.dp)) }
         }
     }
 }

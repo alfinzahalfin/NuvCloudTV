@@ -3,6 +3,7 @@ package com.nuvio.tv.ui.screens.search
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -104,8 +105,30 @@ internal data class EpisodeKey(val season: Int, val number: Int, val track: Stri
 internal fun shouldAutoPlay(mode: String?, count: Int, busy: Boolean): Boolean =
     !busy && count > 0 && (mode == "auto" || (mode == "smart" && count == 1))
 
-internal data class Part(val data: String, val label: String, val season: Int? = null, val number: Int? = null,
-    val exact: EpisodeKey? = null)
+internal data class Part(
+    val data: String,
+    val label: String,
+    val season: Int? = null,
+    val number: Int? = null,
+    val exact: EpisodeKey? = null,
+    val posterUrl: String? = null,
+    val overview: String? = null,
+    val runtimeMinutes: Int? = null
+)
+
+internal data class CloudCastCard(
+    val name: String,
+    val photo: String? = null
+)
+
+internal data class CloudEpisodeCard(
+    val label: String,
+    val thumbnail: String? = null,
+    val overview: String? = null,
+    val runtimeText: String? = null,
+    val progress: Int? = null,
+    val watched: Boolean = false
+)
 private val resolution = Regex("""(?i)\b(2160|1440|1080|720|480|360)p?\b""")
 internal fun qualityHeight(label: String): Int =
     if (label.contains("4K", true)) 2160 else resolution.find(label)?.groupValues?.get(1)?.toIntOrNull() ?: 0
@@ -153,7 +176,16 @@ internal fun partsOf(response: LoadResponse): List<Part> {
     fun episode(e: Episode, index: Int, track: String = ""): Part {
         val label = listOfNotNull(track.takeIf { it.isNotEmpty() }, e.season?.let { "S$it" },
             "E${e.episode ?: index + 1}", e.name).joinToString("  ")
-        return Part(e.data, label, e.season, e.episode ?: index + 1, episodeKey(e.season, e.episode, track))
+        return Part(
+            data = e.data,
+            label = label,
+            season = e.season,
+            number = e.episode ?: index + 1,
+            exact = episodeKey(e.season, e.episode, track),
+            posterUrl = e.posterUrl,
+            overview = e.description,
+            runtimeMinutes = e.runTime
+        )
     }
     return when (response) {
         is MovieLoadResponse -> listOf(Part(response.dataUrl, response.name))
@@ -325,10 +357,25 @@ internal fun CloudProviderPanel(
 internal fun CloudButton(text: String, modifier: Modifier = Modifier, active: Boolean = false, click: () -> Unit) {
     var focus by remember { mutableStateOf(false) }
     val palette = com.nuvio.tv.ui.theme.NuvioTheme.palette
-    Box(modifier.clip(RoundedCornerShape(18.dp))
-        .background(if (focus) Color.White else if (active) palette.secondary else palette.surfaceVariant)
+    val focusRing = com.nuvio.tv.ui.theme.NuvioTheme.focusRing.border(com.nuvio.tv.ui.theme.NuvioTheme.spacing.xxs)
+    val shape = RoundedCornerShape(50)
+    Box(modifier.clip(shape)
+        .background(
+            when {
+                focus -> Color.White
+                active -> palette.secondary
+                else -> palette.surfaceVariant.copy(alpha = 0.85f)
+            }
+        )
+        .then(
+            when {
+                focus -> Modifier.border(focusRing, shape)
+                !active -> Modifier.border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+                else -> Modifier
+            }
+        )
         .onFocusChanged { focus = it.isFocused }.clickable(onClick = click)
-        .padding(horizontal = 14.dp, vertical = 9.dp)) {
+        .padding(horizontal = 15.dp, vertical = 9.dp)) {
         Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
             overflow = TextOverflow.Ellipsis, color = if (focus) Color.Black else if (active) palette.onSecondary else Color.White)
     }
@@ -410,8 +457,14 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
     val basic = enrichment?.takeIf { settings.useBasicInfo }
     val artwork = enrichment?.takeIf { settings.useArtwork }
     val plot = basic?.description?.takeIf { it.isNotBlank() } ?: info?.plot
-    val cast = enrichment?.takeIf { settings.useCredits }?.castMembers?.map { it.name }.orEmpty()
-        .ifEmpty { info?.actors.orEmpty().map { it.actor.name } }
+    val castCards = remember(enrichment, settings.useCredits, info) {
+        val fromTmdb = enrichment?.takeIf { settings.useCredits }?.castMembers
+            ?.map { CloudCastCard(it.name, it.photo) }.orEmpty()
+        fromTmdb.ifEmpty {
+            info?.actors.orEmpty().map { CloudCastCard(it.actor.name, it.actor.image) }
+        }
+    }
+    val cast = remember(castCards) { castCards.map { it.name } }
     LaunchedEffect(hit, retry) {
         if (part != null) return@LaunchedEffect
         parts = null
@@ -559,17 +612,49 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
     }
     key(hit, part, season, descending, titles == null) {
         val mark = (part ?: shown?.getOrNull(resume))?.let { prefs.cloudMark(markKey(it)) }
-        val caption = listOfNotNull(api.name,
-            links?.let { list -> "${list.size} " + (if (id) "sumber" else "sources") + if (searching) "…" else "" },
-            hit.type?.name, (info?.year ?: hit.releaseYear())?.toString(),
-            (enrichment?.takeIf { settings.useDetails }?.runtimeMinutes ?: info?.duration)?.takeIf { it > 0 }?.let { "$it min" },
-            basic?.rating?.takeIf { it > 0 }?.let { "★ %.1f".format(it) } ?: info?.score?.let { "★ $it" },
-            (basic?.genres?.takeIf { it.isNotEmpty() } ?: info?.tags)?.take(3)?.joinToString(" / "),
+        val detailGenres = (basic?.genres?.takeIf { it.isNotEmpty() } ?: info?.tags).orEmpty().take(5)
+        val detailYear = (info?.year ?: hit.releaseYear())?.toString()
+        val detailRuntime = (enrichment?.takeIf { settings.useDetails }?.runtimeMinutes ?: info?.duration)
+            ?.takeIf { it > 0 }?.let { com.nuvio.tv.core.util.formatRuntimeMinutes(it) }
+        val detailRating = basic?.rating?.takeIf { it > 0 }?.let {
+            String.format(java.util.Locale.US, "%.1f", it)
+        } ?: info?.score?.toString()?.takeIf { it.isNotBlank() && it != "0" && it != "0.0" }
+        val sourceCount = links?.let { list ->
+            "${list.size} " + (if (id) "sumber" else "sources") + if (searching) "…" else ""
+        }
+        val episodeCards = if (episodes && !movie && !shown.isNullOrEmpty() && !titles.isNullOrEmpty()) {
+            shown.mapIndexed { idx, item ->
+                val itemKey = markKey(item)
+                CloudEpisodeCard(
+                    label = titles[idx],
+                    thumbnail = item.posterUrl,
+                    overview = item.overview,
+                    runtimeText = item.runtimeMinutes?.takeIf { it > 0 }
+                        ?.let { com.nuvio.tv.core.util.formatRuntimeMinutes(it) },
+                    progress = prefs.cloudMark(itemKey)?.percent,
+                    watched = prefs.getBoolean("done:$itemKey", false)
+                )
+            }
+        } else emptyList()
+        val caption = listOfNotNull(api.name, sourceCount, hit.type?.name, detailYear, detailRuntime,
+            detailRating?.let { "★ $it" }, detailGenres.take(3).joinToString(" / "),
             part?.takeIf { it.number != null }?.label
         ).joinToString("   ·   ")
         CloudDetailPage(hit, info, plot, cast, artwork?.poster, artwork?.backdrop, caption, back,
             if (readyMovie) emptyList() else titles?.takeIf { it.isNotEmpty() } ?: listOf(message),
-            if (episodes) resume else 0, id, mark?.percent, related, related != null || sourcePicker != null, controls = { play ->
+            if (episodes) resume else 0, id, mark?.percent, related, related != null || sourcePicker != null,
+            logo = artwork?.logo,
+            genres = detailGenres,
+            yearText = detailYear,
+            runtimeText = detailRuntime,
+            ratingText = detailRating,
+            providerName = api.name,
+            typeLabel = hit.type?.name,
+            sourceCountText = sourceCount,
+            episodeCards = episodeCards,
+            castCards = castCards,
+            isSourcesStep = !episodes,
+            controls = { play ->
                 if (part != null && (searching || checking || requestBackup || titles == null)) {
                     CloudButton(if (id) "Batalkan" else "Cancel", click = back)
                 } else if (!titles.isNullOrEmpty()) {
@@ -615,81 +700,501 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
 }
 
 @Composable
-internal fun CloudDetailPage(hit: SearchResponse, info: LoadResponse?, plot: String?, cast: List<String>,
-    poster: String?, backdrop: String?, caption: String, close: () -> Unit,
-    options: List<String>, start: Int, id: Boolean, progress: Int?, related: ((SearchResponse) -> Unit)?, showTrailer: Boolean,
-    controls: @Composable (() -> Unit) -> Unit, select: (Int) -> Unit) {
+private fun DetailMetaBadge(text: String, contentColor: Color) {
+    Box(
+        Modifier
+            .border(
+                androidx.compose.foundation.BorderStroke(
+                    com.nuvio.tv.ui.theme.NuvioTheme.spacing.hairline,
+                    contentColor.copy(alpha = 0.50f)
+                ),
+                RoundedCornerShape(6.dp)
+            )
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = androidx.tv.material3.MaterialTheme.typography.labelSmall,
+            color = contentColor,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+internal fun CloudDetailPage(
+    hit: SearchResponse,
+    info: LoadResponse?,
+    plot: String?,
+    cast: List<String>,
+    poster: String?,
+    backdrop: String?,
+    caption: String,
+    close: () -> Unit,
+    options: List<String>,
+    start: Int,
+    id: Boolean,
+    progress: Int?,
+    related: ((SearchResponse) -> Unit)?,
+    showTrailer: Boolean,
+    controls: @Composable (() -> Unit) -> Unit,
+    select: (Int) -> Unit,
+    logo: String? = null,
+    genres: List<String> = emptyList(),
+    yearText: String? = null,
+    runtimeText: String? = null,
+    ratingText: String? = null,
+    providerName: String? = null,
+    typeLabel: String? = null,
+    sourceCountText: String? = null,
+    episodeCards: List<CloudEpisodeCard> = emptyList(),
+    castCards: List<CloudCastCard> = emptyList(),
+    isSourcesStep: Boolean = false
+) {
     val ctx = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
+    var logoFailed by remember(logo) { mutableStateOf(false) }
     val art = backdrop ?: info?.backgroundPosterUrl ?: poster ?: info?.posterUrl ?: hit.posterUrl
     val initial = remember { FocusRequester() }
-    val detailBackground = com.nuvio.tv.ui.theme.NuvioTheme.palette.background
-    val brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
-        listOf(detailBackground, detailBackground.copy(alpha = .94f), detailBackground.copy(alpha = .31f)))
+    val palette = com.nuvio.tv.ui.theme.NuvioTheme.palette
+    val colors = com.nuvio.tv.ui.theme.NuvioTheme.colors
+    val focusRing = com.nuvio.tv.ui.theme.NuvioTheme.focusRing.border(com.nuvio.tv.ui.theme.NuvioTheme.spacing.xxs)
+    val detailBackground = palette.background
+    val typography = androidx.tv.material3.MaterialTheme.typography
+    val horizontalBrush = remember(detailBackground) {
+        androidx.compose.ui.graphics.Brush.horizontalGradient(
+            0.0f to detailBackground,
+            0.34f to detailBackground.copy(alpha = 0.94f),
+            0.66f to detailBackground.copy(alpha = 0.36f),
+            1.0f to detailBackground.copy(alpha = 0.12f)
+        )
+    }
+    val verticalBrush = remember(detailBackground) {
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            0.0f to detailBackground.copy(alpha = 0.22f),
+            0.25f to Color.Transparent,
+            0.55f to detailBackground.copy(alpha = 0.55f),
+            0.80f to detailBackground,
+            1.0f to detailBackground
+        )
+    }
+    val resolvedCast = remember(castCards, cast) {
+        castCards.ifEmpty { cast.map { CloudCastCard(it) } }
+    }
+    val similar = remember(info, hit.url) {
+        info?.recommendations.orEmpty().filter { it.url != hit.url }.take(16)
+    }
+    val hasStructuredMeta = genres.isNotEmpty() || !yearText.isNullOrBlank() ||
+        !ratingText.isNullOrBlank() || !runtimeText.isNullOrBlank() || !typeLabel.isNullOrBlank() ||
+        !providerName.isNullOrBlank() || !sourceCountText.isNullOrBlank()
     Dialog(onDismissRequest = close, properties = androidx.compose.ui.window.DialogProperties(
         usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize().background(detailBackground)) {
-            AsyncImage(art, null, Modifier.fillMaxWidth(.74f).fillMaxHeight().align(Alignment.CenterEnd),
-                contentScale = ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(brush).background(androidx.compose.ui.graphics.Brush.verticalGradient(
-                listOf(Color.Transparent, detailBackground.copy(alpha = .24f), detailBackground))))
-            Column(Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    AsyncImage(poster ?: info?.posterUrl ?: hit.posterUrl, null,
-                        Modifier.width(91.dp).height(134.dp).clip(RoundedCornerShape(12.dp)),
-                        contentScale = ContentScale.Crop)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(caption, color = Color(0xFF99E2FF), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(info?.name ?: hit.name, color = Color.White, fontWeight = FontWeight.Bold,
-                            fontSize = 28.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        plot?.takeIf { it.isNotBlank() }?.let {
-                            Text(it, Modifier.fillMaxWidth(.85f), color = Color(0xFFE6EAF2),
-                                fontSize = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (!art.isNullOrBlank()) {
+                AsyncImage(
+                    model = art,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxWidth(0.78f).fillMaxHeight(0.84f).align(Alignment.TopEnd),
+                    contentScale = ContentScale.Crop
+                )
+            }
+            Box(Modifier.fillMaxSize().background(horizontalBrush).background(verticalBrush))
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 28.dp, bottom = 44.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp)
+            ) {
+                // Cinematic hero block matching standard MetaDetailsScreen HeroContentSection.
+                item(key = "hero") {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 40.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        if (!logo.isNullOrBlank() && !logoFailed) {
+                            AsyncImage(
+                                model = logo,
+                                contentDescription = info?.name ?: hit.name,
+                                onError = { logoFailed = true },
+                                modifier = Modifier.height(84.dp).fillMaxWidth(0.40f),
+                                contentScale = ContentScale.Fit,
+                                alignment = Alignment.CenterStart
+                            )
+                        } else {
+                            Text(
+                                text = info?.name ?: hit.name,
+                                style = typography.displayMedium,
+                                color = colors.TextPrimary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        if (progress != null) Box(Modifier.fillMaxWidth(.6f).height(4.dp).background(Color.DarkGray)) {
-                            Box(Modifier.fillMaxWidth(progress / 100f).fillMaxHeight().background(Color(0xFF72DBFF)))
+                        // A horizontal scroller needs a bounded width. Keep it directly in the hero column.
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(if (options.isEmpty()) Modifier.focusRequester(initial) else Modifier) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    controls { select(start) }
+                                }
+                            }
+                            if (!plot.isNullOrBlank()) CloudButton(if (id) "Sinopsis" else "Synopsis") { expanded = true }
+                            if (showTrailer) info?.trailers?.firstOrNull { it.extractorUrl.startsWith("https://") }?.let { trailer ->
+                                CloudButton("Trailer") {
+                                    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                                        android.net.Uri.parse(trailer.extractorUrl))) }.onFailure {
+                                        android.widget.Toast.makeText(ctx, "Trailer unavailable", android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
+                            CloudButton(if (id) "Kembali" else "Back", click = close)
+                        }
+                        if (progress != null && progress > 0) {
+                            Box(
+                                Modifier.fillMaxWidth(0.48f).height(4.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(Color.White.copy(alpha = 0.22f))
+                            ) {
+                                Box(
+                                    Modifier.fillMaxWidth((progress / 100f).coerceIn(0f, 1f))
+                                        .fillMaxHeight()
+                                        .background(colors.Secondary)
+                                )
+                            }
+                        }
+                        if (resolvedCast.isNotEmpty()) {
+                            Text(
+                                text = resolvedCast.take(6).joinToString(", ") { it.name },
+                                style = typography.labelLarge,
+                                color = com.nuvio.tv.ui.theme.NuvioTheme.extendedColors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth(0.65f)
+                            )
+                        }
+                        plot?.takeIf { it.isNotBlank() }?.let {
+                            Text(
+                                text = it,
+                                modifier = Modifier.fillMaxWidth(0.64f),
+                                style = typography.bodyMedium,
+                                color = colors.TextPrimary.copy(alpha = 0.88f),
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (hasStructuredMeta) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val primaryRow = buildList {
+                                    if (genres.isNotEmpty()) add(genres.joinToString(" / "))
+                                    yearText?.takeIf { it.isNotBlank() }?.let(::add)
+                                    ratingText?.takeIf { it.isNotBlank() }?.let { add("★ $it") }
+                                }.joinToString("  •  ")
+                                if (primaryRow.isNotEmpty()) {
+                                    Text(
+                                        text = primaryRow,
+                                        style = typography.labelLarge,
+                                        color = com.nuvio.tv.ui.theme.NuvioTheme.extendedColors.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    typeLabel?.takeIf { it.isNotBlank() }?.let {
+                                        DetailMetaBadge(it.uppercase(), colors.TextPrimary)
+                                    }
+                                    runtimeText?.takeIf { it.isNotBlank() }?.let {
+                                        DetailMetaBadge(it, colors.TextSecondary)
+                                    }
+                                    providerName?.takeIf { it.isNotBlank() }?.let {
+                                        DetailMetaBadge(it, colors.TextSecondary)
+                                    }
+                                    sourceCountText?.takeIf { it.isNotBlank() }?.let {
+                                        DetailMetaBadge(it, colors.Secondary)
+                                    }
+                                }
+                            }
+                        } else if (caption.isNotBlank()) {
+                            Text(
+                                text = caption,
+                                style = typography.labelMedium,
+                                color = colors.TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
-                // A horizontal scroller needs a bounded width. Keep it directly in the detail column.
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Box(if (options.isEmpty()) Modifier.focusRequester(initial) else Modifier) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            controls { select(start) }
-                        }
-                    }
-                    if (!plot.isNullOrBlank()) CloudButton(if (id) "Sinopsis" else "Synopsis") { expanded = true }
-                    if (showTrailer) info?.trailers?.firstOrNull { it.extractorUrl.startsWith("https://") }?.let { trailer ->
-                        CloudButton("Trailer") {
-                            runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
-                                android.net.Uri.parse(trailer.extractorUrl))) }.onFailure {
-                                android.widget.Toast.makeText(ctx, "Trailer unavailable", android.widget.Toast.LENGTH_SHORT).show()
+                // Modern horizontal episode cards when showing episodes with metadata.
+                if (!isSourcesStep && episodeCards.isNotEmpty()) {
+                    item(key = "episodes") {
+                        val episodeListState = androidx.compose.foundation.lazy.rememberLazyListState(start)
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                text = if (id) "Episode" else "Episodes",
+                                style = typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.TextPrimary,
+                                modifier = Modifier.padding(horizontal = 40.dp)
+                            )
+                            LazyRow(
+                                state = episodeListState,
+                                contentPadding = PaddingValues(horizontal = 40.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                itemsIndexed(episodeCards) { index, ep ->
+                                    var focused by remember { mutableStateOf(false) }
+                                    val cardShape = RoundedCornerShape(12.dp)
+                                    val req = if (index == start) Modifier.focusRequester(initial) else Modifier
+                                    Box(
+                                        req
+                                            .width(248.dp)
+                                            .height(140.dp)
+                                            .clip(cardShape)
+                                            .background(colors.BackgroundCard)
+                                            .then(
+                                                if (focused) Modifier.border(focusRing, cardShape)
+                                                else Modifier.border(1.dp, Color.White.copy(alpha = 0.10f), cardShape)
+                                            )
+                                            .onFocusChanged { focused = it.isFocused }
+                                            .clickable { select(index) }
+                                    ) {
+                                        val thumb = ep.thumbnail ?: art
+                                        if (!thumb.isNullOrBlank()) {
+                                            AsyncImage(
+                                                model = thumb,
+                                                contentDescription = ep.label,
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentScale = ContentScale.Crop
+                                            )
+                                        }
+                                        Box(
+                                            Modifier.fillMaxSize().background(
+                                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                                    0.0f to Color.Transparent,
+                                                    0.35f to Color.Black.copy(alpha = 0.25f),
+                                                    0.72f to Color.Black.copy(alpha = 0.78f),
+                                                    1.0f to Color.Black.copy(alpha = 0.94f)
+                                                )
+                                            )
+                                        )
+                                        if (ep.watched || !ep.runtimeText.isNullOrBlank()) {
+                                            Row(
+                                                Modifier.align(Alignment.TopEnd).padding(8.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                ep.runtimeText?.let { rt ->
+                                                    Box(
+                                                        Modifier.clip(RoundedCornerShape(5.dp))
+                                                            .background(Color.Black.copy(alpha = 0.72f))
+                                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    ) {
+                                                        Text(rt, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                                                    }
+                                                }
+                                                if (ep.watched) {
+                                                    Box(
+                                                        Modifier.clip(RoundedCornerShape(5.dp))
+                                                            .background(colors.Secondary)
+                                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    ) {
+                                                        Text("✓", color = palette.onSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        Column(
+                                            Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text(
+                                                text = ep.label,
+                                                style = typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (focused) Color.White else colors.TextPrimary,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            ep.overview?.takeIf { it.isNotBlank() }?.let { ov ->
+                                                Text(
+                                                    text = ov,
+                                                    style = typography.labelSmall,
+                                                    color = Color.White.copy(alpha = 0.78f),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                        if (ep.progress != null && ep.progress > 0) {
+                                            Box(
+                                                Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp)
+                                                    .background(Color.White.copy(alpha = 0.2f))
+                                            ) {
+                                                Box(
+                                                    Modifier.fillMaxWidth((ep.progress / 100f).coerceIn(0f, 1f))
+                                                        .fillMaxHeight()
+                                                        .background(colors.Secondary)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
-                    CloudButton(if (id) "Kembali" else "Back", click = close)
-                }
-                val actors = cast.take(8)
-                if (actors.isNotEmpty()) Text(actors.joinToString("   ·   "),
-                    color = Color(0xFFCCD6E9), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(.75f),
-                    state = androidx.compose.foundation.lazy.rememberLazyListState(start),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    itemsIndexed(options) { index, label ->
-                        val focus = if (index == start) Modifier.focusRequester(initial) else Modifier
-                        CloudButton(label, focus.fillMaxWidth()) { select(index) }
+                } else if (options.isNotEmpty()) {
+                    if (isSourcesStep) {
+                        item(key = "sources-heading") {
+                            Text(
+                                text = if (id) "Pilih sumber" else "Choose source",
+                                style = typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.TextPrimary,
+                                modifier = Modifier.padding(horizontal = 40.dp)
+                            )
+                        }
                     }
-                    val similar = info?.recommendations.orEmpty().filter { it.url != hit.url }.take(14)
-                    if (related != null && similar.isNotEmpty()) item {
-                        Column {
-                            Text(if (id) "Serupa" else "More like this", color = Color.White, fontSize = 16.sp)
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    itemsIndexed(options) { index, label ->
+                        var focused by remember { mutableStateOf(false) }
+                        val req = if (index == start) Modifier.focusRequester(initial) else Modifier
+                        val rowShape = RoundedCornerShape(14.dp)
+                        Box(
+                            req
+                                .padding(horizontal = 40.dp)
+                                .fillMaxWidth(0.78f)
+                                .clip(rowShape)
+                                .background(if (focused) Color.White else palette.surface.copy(alpha = 0.85f))
+                                .then(
+                                    if (focused) Modifier.border(focusRing, rowShape)
+                                    else Modifier.border(1.dp, Color.White.copy(alpha = 0.10f), rowShape)
+                                )
+                                .onFocusChanged { focused = it.isFocused }
+                                .clickable { select(index) }
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                        ) {
+                            Text(
+                                text = label,
+                                style = typography.labelLarge,
+                                color = if (focused) Color.Black else colors.TextPrimary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                // Cast row matching standard CastSection.
+                if (resolvedCast.isNotEmpty()) {
+                    item(key = "cast") {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                text = if (id) "Pemeran" else "Cast",
+                                style = typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.TextPrimary,
+                                modifier = Modifier.padding(horizontal = 40.dp)
+                            )
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 40.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                itemsIndexed(resolvedCast.take(14)) { _, member ->
+                                    Column(
+                                        Modifier.width(78.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Box(
+                                            Modifier.size(68.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                                .background(colors.BackgroundCard)
+                                                .border(1.dp, Color.White.copy(alpha = 0.10f), androidx.compose.foundation.shape.CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = member.name.take(1).uppercase(),
+                                                style = typography.titleMedium,
+                                                color = colors.TextSecondary
+                                            )
+                                            if (!member.photo.isNullOrBlank()) {
+                                                AsyncImage(
+                                                    model = member.photo,
+                                                    contentDescription = member.name,
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    contentScale = ContentScale.Crop
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = member.name,
+                                            style = typography.labelSmall,
+                                            color = colors.TextSecondary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                // More like this row matching standard poster card style.
+                if (related != null && similar.isNotEmpty()) {
+                    item(key = "similar") {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                text = if (id) "Serupa" else "More like this",
+                                style = typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.TextPrimary,
+                                modifier = Modifier.padding(horizontal = 40.dp)
+                            )
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 40.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
                                 itemsIndexed(similar) { _, film ->
-                                    Column(Modifier.width(108.dp).padding(vertical = 4.dp)) {
-                                        AsyncImage(film.posterUrl, null, Modifier.fillMaxWidth().height(136.dp)
-                                            .clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
-                                        CloudButton(film.name, Modifier.fillMaxWidth()) { related(film) }
+                                    var focused by remember { mutableStateOf(false) }
+                                    val posterShape = RoundedCornerShape(12.dp)
+                                    Column(
+                                        Modifier.width(118.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Box(
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .height(174.dp)
+                                                .clip(posterShape)
+                                                .background(colors.BackgroundCard)
+                                                .then(
+                                                    if (focused) Modifier.border(focusRing, posterShape)
+                                                    else Modifier.border(1.dp, Color.White.copy(alpha = 0.08f), posterShape)
+                                                )
+                                                .onFocusChanged { focused = it.isFocused }
+                                                .clickable { related(film) }
+                                        ) {
+                                            AsyncImage(
+                                                model = film.posterUrl,
+                                                contentDescription = film.name,
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentScale = ContentScale.Crop
+                                            )
+                                        }
+                                        Text(
+                                            text = film.name,
+                                            style = typography.titleSmall,
+                                            fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (focused) colors.TextPrimary else colors.TextSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             }
@@ -700,12 +1205,24 @@ internal fun CloudDetailPage(hit: SearchResponse, info: LoadResponse?, plot: Str
         }
         LaunchedEffect(Unit) { withFrameNanos { }; runCatching { initial.requestFocus() } }
         if (expanded) Dialog(onDismissRequest = { expanded = false }) {
-            LazyColumn(Modifier.fillMaxWidth().background(Color(0xFF101927), RoundedCornerShape(16.dp))
-                .padding(18.dp)) {
-                item { CloudButton(if (id) "Tutup" else "Close") { expanded = false } }
-                itemsIndexed(plot.orEmpty().chunked(320)) { _, paragraph ->
-                    Text(paragraph, color = Color.White, fontSize = 15.sp)
+            LazyColumn(
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(palette.modal)
+                    .padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                item {
+                    Text(
+                        text = info?.name ?: hit.name,
+                        style = typography.titleLarge,
+                        color = colors.TextPrimary
+                    )
                 }
+                itemsIndexed(plot.orEmpty().chunked(320)) { _, paragraph ->
+                    Text(paragraph, style = typography.bodyMedium, color = colors.TextPrimary.copy(alpha = 0.9f))
+                }
+                item { CloudButton(if (id) "Tutup" else "Close") { expanded = false } }
             }
         }
     }
