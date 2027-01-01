@@ -688,14 +688,14 @@ internal fun CloudDetails(hit: SearchResponse, api: MainAPI, runner: ExternalExt
                 if (episodes && shown.orEmpty().size > 1) CloudButton(if (descending) "↓  9–1" else "↑  1–9") {
                     descending = !descending
                 }
-            }) { i ->
+            }, select = { i ->
             when {
                 titles == null -> Unit
                 titles.isEmpty() -> if (!checking && !requestBackup) retry++
                 episodes -> part = shown?.getOrNull(i)
                 else -> launchSource(i)
             }
-        }
+        })
     }
 }
 
