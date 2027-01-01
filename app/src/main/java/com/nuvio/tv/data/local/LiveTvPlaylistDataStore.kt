@@ -9,7 +9,6 @@ import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -43,7 +42,6 @@ class LiveTvPlaylistDataStore @Inject constructor(
     private fun store() = factory.get(profileManager.activeProfileId.value, FEATURE)
 
     private val profilePlaylists: Flow<List<LivePlaylist>> = profileManager.activeProfileId
-        .distinctUntilChanged()
         .flatMapLatest { pid ->
             factory.get(pid, FEATURE).data.map { prefs ->
                 prefs[playlistsKey]?.let { json ->
@@ -59,7 +57,6 @@ class LiveTvPlaylistDataStore @Inject constructor(
     val playlists: Flow<List<LivePlaylist>> = profilePlaylists
 
     val liveTvEnabled: Flow<Boolean> = profileManager.activeProfileId
-        .distinctUntilChanged()
         .flatMapLatest { pid ->
             factory.get(pid, FEATURE).data.map { p ->
                 p[liveTvEnabledKey] ?: true

@@ -181,7 +181,7 @@ private fun LiveChannelCard(
     Card(
         onClick = onClick,
         modifier = Modifier.size(width = 200.dp, height = 120.dp),
-        shape = RoundedCornerShape(12.dp),
+        shape = CardDefaults.shape(RoundedCornerShape(12.dp)),
         colors = CardDefaults.colors(
             containerColor = NuvioTheme.palette.backgroundCard,
             focusedContainerColor = NuvioTheme.palette.backgroundCard
