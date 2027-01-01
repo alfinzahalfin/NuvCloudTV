@@ -51,6 +51,10 @@ object M3UParser {
                 val scanLine = lines[scan].trim()
                 when {
                     scanLine.isEmpty() -> { /* skip blank lines between metadata and url */ }
+                    scanLine.startsWith("#EXTINF", ignoreCase = true) -> {
+                        // Another entry starts here, so the current one has no URL.
+                        break
+                    }
                     scanLine.startsWith("#EXTVLCOPT:", ignoreCase = true) -> {
                         // Format: #EXTVLCOPT:key=value  (e.g. http-referrer=https://site/)
                         val pair = scanLine.substringAfter(":")
