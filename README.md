@@ -1,68 +1,77 @@
 <div align="center">
   <img src="assets/brand/nuvcloudtv.png" alt="NuvCloudTV" width="320" />
   <h1>NuvCloudTV</h1>
-  <p>Jelajahi beberapa katalog CloudStream dari satu beranda Android TV.</p>
-  <p><a href="https://github.com/alfinzahalfin/NuvCloudTV/releases/latest"><strong>Unduh APK terbaru</strong></a> · <a href="https://github.com/alfinzahalfin/NuvCloudTV/tree/v2.1.0">Kode sumber 2.1.0</a> · <a href="#pilih-apk">Pilih APK</a></p>
+  <p>Satu beranda Android TV untuk menjelajah katalog CloudStream dari banyak provider sekaligus.</p>
+  <p>
+    <a href="https://github.com/alfinzahalfin/NuvCloudTV/releases/latest"><strong>Unduh APK stabil</strong></a> ·
+    <a href="https://github.com/alfinzahalfin/NuvCloudTV/releases"><strong>Semua rilis</strong></a> ·
+    <a href="#pilih-apk">Pilih APK</a>
+  </p>
 </div>
 
-## Yang baru di 2.1.0
+## Tentang NuvCloudTV
 
-Pilih provider di samping kategori, tepat di bawah judul. **Cari** dan **Pengaturan** tetap berupa teks. Titik berwarna menunjukkan hasil pemeriksaan terakhir. Buka daftar provider untuk melihat waktu respons atau tes pencarian dengan kata “home”.
+NuvCloudTV adalah fork independen dari [Nuvio TV](https://github.com/NuvioMedia/NuvioTV) yang dirancang khusus untuk **Android TV**. Aplikasi menggabungkan beberapa katalog CloudStream ke dalam satu beranda, dengan navigasi penuh remote, manajemen memori hemat untuk TV RAM kecil, serta alur pemutaran yang lebih tenang: metadata dimuat lebih dulu, sumber dicari hanya saat pengguna menekan **Putar**.
 
-**Mix progresif** menampilkan hasil yang sudah siap sambil menunggu sumber lain. Untuk serial dan anime, cadangan memerlukan judul, tahun, jenis, musim, nomor episode dan jalur audio yang sesuai. Jika data tidak lengkap, pilih sumber secara manual.
+- 🎯 Dirancang untuk remote TV (D-pad), tanpa membutuhkan layar sentuh atau mouse.
+- 📦 Mendukung Android 7.0 (API 24) ke atas, ARM 32-bit & 64-bit.
+- 🧠 Ramah perangkat RAM 1–2 GB dengan mode performa dan pembatalan pekerjaan yang tidak relevan.
+- 🔒 ID aplikasi `com.nuvcloud.tv` — dapat dipasang berdampingan dengan Nuvio TV.
 
-**Mode performa** menawarkan Auto, Ultra Lite, Balanced dan Quality. Snapshot katalog mempercepat tampilan saat membuka kembali beranda. Safe Mode menonaktifkan ekstensi saat pemulihan. Cadangan TV menyimpan mode performa dan menyertakan daftar Keluarga bila katalog disertakan.
+> Aplikasi tidak menyertakan konten apa pun. Tambahkan hanya repositori ekstensi yang tepercaya, karena berkas `.cs3` menjalankan kode di dalam aplikasi.
 
-## Satu beranda untuk provider favorit
+## Fitur utama
 
-**★ Mix** menggabungkan hasil dari halaman pertama hingga delapan ekstensi favorit. Pada TV dengan RAM terbatas, batasnya tiga ekstensi. Gunakan **★ Cari bersama** untuk mencari judul di beberapa sumber sekaligus.
+**Beranda terpadu & Mix**
+Jelajah beberapa katalog CloudStream dari satu layar. **Mix** menggabungkan hasil dari beberapa provider favorit, dan **Cari bersama** mencari satu judul di banyak sumber sekaligus.
 
-**Pindah repositori tanpa kehilangan posisi.** Saat fokus ada di baris kelima, tekan **←** atau **→** untuk langsung menuju baris kelima di repositori sebelah. Jika daftarnya lebih pendek, fokus mendarat di baris terakhir.
+**Alur Putar sesuai permintaan**
+Membuka detail film/serial hanya memuat metadata. Sumber dicari setelah menekan **Putar** atau memilih episode — lebih cepat, lebih hemat jaringan, dan mengurangi risiko tautan kedaluwarsa.
 
-**Sorotan dari provider pilihan.** Aktifkan **Featured carousels** untuk menampilkan hingga lima judul dari katalog CloudStream di atas Lanjutkan Menonton. Geser dengan remote dan tekan **OK** untuk membuka detail. Pilih gaya navigasi **Tabs** jika ingin menu atas tanpa latar kapsul.
-
-## Spotlight untuk layar TV
-
-Spotlight menempatkan judul, sisa waktu, dan garis progres merah di bagian bawah video. Tekan tombol maju atau mundur di layar untuk melompat sesuai durasi pilihan. Tahan tombol yang sama untuk berpindah bab jika video menyediakannya.
-
-Tahan **OK** saat kontrol tersembunyi untuk berganti tema. Cinema dan Glass menyediakan opasitas **0% dan 10%**. Pilihan tema tersimpan per profil.
-
-Atur tampilan di **Pengaturan → Tampilan → NuvCloudTV → Pemutar dan beranda**.
-
-## Ketika katalog kosong
-
-| Yang ingin diperiksa | Fitur NuvCloudTV |
+| Mode | Perilaku |
 | --- | --- |
-| Provider mana yang merespons? | **Tes provider** memeriksa kategori pertama secara berurutan dan menampilkan waktu respons. |
-| Hanya satu domain yang bermasalah? | Pilih **DNS per domain** dari hasil tes tanpa mengubah DNS seluruh TV. Berlaku untuk koneksi yang memakai klien bersama aplikasi. |
-| Ekstensi bermasalah setelah diperbarui? | **Pulihkan versi sebelumnya** jika salinan lokal masih tersedia. |
+| **Cerdas** (default) | Satu sumber langsung diputar; beberapa sumber ditampilkan untuk dipilih. |
+| **Manual** | Selalu meminta pengguna memilih sumber. |
+| **Otomatis** | Memilih sumber dengan peringkat tertgi. |
 
-## Cadangan tanpa aplikasi pengelola berkas
+**Pemutar & sumber**
+Perpindahan otomatis **ExoPlayer → MPV** menjaga header, subtitle, posisi, dan status jeda. Pencarian ulang sumber tersedia langsung dari pemutar, dengan prioritas server yang berhasil dan cooldown sementara untuk server yang gagal.
 
-Simpan hingga lima cadangan per profil di TV. Untuk memindahkan cadangan ke HP, pindai QR dan selesaikan transfer dalam dua menit. Gunakan Wi-Fi pribadi tepercaya karena transfer memakai HTTP lokal tanpa enkripsi. Akun, PIN, dan berkas ekstensi tidak disertakan.
+**Pemilih provider di pojok kiri atas**
+Ditempatkan di samping jam agar navigasi remote lebih fleksibel — kanan menuju tab, bawah menuju konten, lengkap dengan indikator status dan waktu respons.
+
+**DNS per domain & diagnostik**
+Pilih DNS per domain dari hasil tes tanpa mengubah DNS seluruh TV. Menu diagnostik menampilkan format video, codec, dan player aktif. Ekspor log diagnostik menutup otomatis token, cookie, header autentikasi, dan tautan bertanda tangan.
+
+**Cadangan & pembaruan di TV**
+- Saluran pembaruan **Stabil** dan **Beta** langsung dari GitHub.
+- **Other Version** menawarkan versi lama sesuai kanal, ABI, dan edisi (diverifikasi sebelum disimpan).
+- Cadangan per profil di TV, dengan transfer ke HP lewat QR dalam dua menit.
+- **Safe Mode** menonaktifkan ekstensi bermasalah dan memulihkan versi sebelumnya bila tersedia.
+
+**Spotlight & beranda sinematik**
+Hero sinematik dengan backdrop penuh dan metadata bersih, kartu poster dengan indikator progres dan badge kualitas, serta kartu episode horizontal bergaya thumbnail. Spotlight menempatkan judul, sisa waktu, dan garis progres di bagian bawah video.
 
 ## Pilih APK
 
-Sudah memakai versi sebelumnya? Periksa pembaruan di TV untuk memasang 2.1.0 tanpa menghapus aplikasi. Pilih Spotlight, Tabs, dan Featured carousels di **Pengaturan → Tampilan → NuvCloudTV → Pemutar dan beranda**.
+Sudah memasang versi sebelumnya? Periksa pembaruan langsung di TV untuk memperbarui tanpa menghapus aplikasi.
 
 | Sistem Android TV | Small | Compact |
 | --- | --- | --- |
-| ARM 64-bit | [Unduh Small](https://github.com/alfinzahalfin/NuvCloudTV/releases/download/v2.1.0/NuvCloudTV-arm64-v8a-small.apk) | [Unduh Compact](https://github.com/alfinzahalfin/NuvCloudTV/releases/download/v2.1.0/NuvCloudTV-arm64-v8a-compact.apk) |
-| ARM 32-bit | [Unduh Small](https://github.com/alfinzahalfin/NuvCloudTV/releases/download/v2.1.0/NuvCloudTV-armeabi-v7a-small.apk) | [Unduh Compact](https://github.com/alfinzahalfin/NuvCloudTV/releases/download/v2.1.0/NuvCloudTV-armeabi-v7a-compact.apk) |
+| ARM 64-bit | [Unduh Small](https://github.com/alfinzahalfin/NuvCloudTV/releases/latest/download/NuvCloudTV-arm64-v8a-small.apk) | [Unduh Compact](https://github.com/alfinzahalfin/NuvCloudTV/releases/latest/download/NuvCloudTV-arm64-v8a-compact.apk) |
+| ARM 32-bit | [Unduh Small](https://github.com/alfinzahalfin/NuvCloudTV/releases/latest/download/NuvCloudTV-armeabi-v7a-small.apk) | [Unduh Compact](https://github.com/alfinzahalfin/NuvCloudTV/releases/latest/download/NuvCloudTV-armeabi-v7a-compact.apk) |
 
-Pilih **Small** untuk menghemat ruang atau **Compact** jika Anda menggunakan sinkronisasi subtitle berbasis suara. NuvCloudTV memakai ID `com.nuvcloud.tv` sehingga bisa dipasang berdampingan dengan Nuvio TV.
+Pilih **Small** untuk menghemat ruang, atau **Compact** jika Anda menggunakan sinkronisasi subtitle berbasis suara (pustaka pengenalan ucara). Kedua varian memakai sertifikat dan ID aplikasi yang sama.
 
-Aplikasi tidak menyertakan konten. Tambahkan hanya repositori tepercaya karena ekstensi `.cs3` menjalankan kode di dalam aplikasi.
+## Membangun dari kode sumber
 
 <details>
-<summary>Membangun dari kode sumber</summary>
+<summary>Lihat petunjuk build</summary>
 
-Kode aplikasi NuvCloudTV berada di branch [`feat/lite-appletv-ui`](https://github.com/alfinzahalfin/NuvCloudTV/tree/feat/lite-appletv-ui). Gunakan branch ini untuk mendapatkan fitur di atas.
-
-Untuk build lokal, gunakan JDK 17, Android SDK 36, dan NDK 29.0.14206865. Lihat [contoh konfigurasi](local.example.properties) untuk layanan opsional. Contoh berikut menggunakan Bash dan kunci debug untuk pengujian.
+Fitur NuvCloudTV terbaru berada di branch [`beta/2.2.0`](https://github.com/alfinzahalfin/NuvCloudTV/tree/beta/2.2.0). Gunakan JDK 17, Android SDK 36, dan NDK 29.0.14206865. Lihat [contoh konfigurasi](local.example.properties) untuk layanan opsional. Contoh berikut menggunakan Bash dan kunci debug untuk pengujian.
 
 ```bash
-git clone -b feat/lite-appletv-ui https://github.com/alfinzahalfin/NuvCloudTV.git
+git clone -b beta/2.2.0 https://github.com/alfinzahalfin/NuvCloudTV.git
 cd NuvCloudTV
 # Untuk checkout baru tanpa local.properties
 python3 scripts/configure_tv_login.py
@@ -71,10 +80,10 @@ python3 native/usenet/scripts/check_prebuilts.py
 CI_USE_DEBUG_SIGNING=true ./gradlew -PcompactTv=true :app:assembleFullRelease
 ```
 
-APK berada di `app/build/outputs/apk/full/release/`. Tambahkan `-PomitSpeechSync=true` untuk paket kecil. Hapus `-PcompactTv=true` untuk membangun seluruh pilihan bahasa, x86, dan APK universal. Untuk distribusi, gunakan kunci rilis sendiri secara konsisten.
+APK berada di `app/build/outputs/apk/full/release/`. Tambahkan `-PomitSpeechSync=true` untuk paket kecil (Small). Hapus `-PcompactTv=true` untuk membangun seluruh pilihan bahasa, x86, dan APK universal. Untuk distribusi, gunakan kunci rilis sendiri secara konsisten.
 
 </details>
 
 ## Asal proyek dan lisensi
 
-NuvCloudTV merupakan fork independen dari [Nuvio TV](https://github.com/NuvioMedia/NuvioTV) dengan perubahan pada antarmuka, penggunaan memori, dan dukungan repositori ekstensi. Terima kasih kepada para kontributor proyek asal. Kode sumber tersedia di bawah [GNU GPL v3](LICENSE).
+NuvCloudTV merupakan fork independen dari [Nuvio TV](https://github.com/NuvioMedia/NuvioTV) dengan perubahan pada antarmuka, penggunaan memori, alur pemutaran, dan dukungan repositori ekstensi. Terima kasih kepada para kontributor proyek asal. Kode sumber tersedia di bawah [GNU GPL v3](LICENSE).
