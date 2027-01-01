@@ -104,7 +104,7 @@ jobs:
             --tests '*DeviceMemoryProfileTest' --tests '*CloudStreamUrlTest' --tests '*CloudBrowserTest' --tests '*CloudToolsTest' --tests '*ContainerProbeTest' --tests '*ProviderLinkSessionTest' --tests '*TvUpdateTest' --tests '*ReleaseSelectorTest' --tests '*VersionUtilsTest' --tests '*ProviderRowsTest' --tests '*ProviderSourcesTest' --tests '*CloudCatalogTest' --tests '*PluginManagerRefreshTest.*DEX*' \
             --tests '*PluginMediaTypeTest' --tests '*PluginEpisodeRequestRulesTest' --tests '*AddonEventDispatcherTest' --tests '*StreamRepositoryPluginIsolationTest' \
             --tests '*CloudMixIndexTest' --tests '*CloudMetadataTest' --tests '*CatalogDiskCacheTest' --tests '*PluginSafeModeTest' --tests '*TvPerformanceTest' \
-            --tests '*TvArchiveTest' --tests '*CatalogDnsTest' --tests '*ProviderChecksTest' --tests '*QrCodeGeneratorTest' --tests '*ServerDiscoveryPolicyTest' --tests '*FocusRingStyleTest'
+            --tests '*TvArchiveTest' --tests '*CatalogDnsTest' --tests '*ProviderChecksTest' --tests '*QrCodeGeneratorTest' --tests '*ServerDiscoveryPolicyTest' --tests '*FocusRingStyleTest' --tests '*M3UParserTest'
       # Keep the two Kotlin compilations out of the same worker pool.
       - name: Build ARM packages
         run: bash "$RUNNER_TEMP/compact-build.sh" :app:assembleFullRelease
