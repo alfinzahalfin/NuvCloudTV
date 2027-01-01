@@ -16,6 +16,9 @@ internal object AbiSelector {
                 assets.firstOrNull { it.name.equals("app-full-$abi-release.apk", true) }?.let { return it }
             }
         }
+        if (small && supported.any { it == "arm64-v8a" || it == "armeabi-v7a" }) {
+            return assets.firstOrNull { it.name.equals("NuvCloudTV-universal-compact.apk", true) }
+        }
         return null
     }
 }

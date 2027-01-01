@@ -58,6 +58,16 @@ class TvUpdateTest {
         assertNull(AbiSelector.choose(choices.takeLast(1), listOf("armeabi-v7a"), true))
     }
 
+    @Test fun universalTvApkUpdatesBothArmEditions() {
+        val apk = GitHubAssetDto("NuvCloudTV-universal-compact.apk", "https://example.org")
+        for (abi in listOf("arm64-v8a", "armeabi-v7a")) {
+            for (small in listOf(true, false)) {
+                assertEquals(apk, AbiSelector.choose(listOf(apk), listOf(abi), small))
+            }
+        }
+        assertNull(AbiSelector.choose(listOf(apk), listOf("x86"), true))
+    }
+
     @Test fun corruptedDownloadsAreRejected() {
         val file = File.createTempFile("update", ".apk")
         try {

@@ -110,7 +110,9 @@ jobs:
         run: bash "$RUNNER_TEMP/compact-build.sh" :app:assembleFullRelease
       - name: Verify external extension APIs after shrinking
         run: |
-          for abi in arm64-v8a armeabi-v7a; do
+          packages=(arm64-v8a armeabi-v7a)
+          if [[ "$ORG_GRADLE_PROJECT_omitSpeechSync" == false ]]; then packages+=(universal); fi
+          for abi in "${packages[@]}"; do
             python3 scripts/check_cloud_compat.py "app/build/outputs/apk/full/release/app-full-$abi-release.apk" --require-host-api
           done
       - name: Summarize Gradle failure
@@ -126,7 +128,7 @@ jobs:
               for line in details[:10]:
                   print("::error::" + line[:600].replace("%", "%25"))
           PY
-      - name: Sign and verify both TV packages
+      - name: Sign and verify TV packages
         if: github.event_name != 'pull_request'
         env:
           SIGNING_STORE: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
@@ -145,17 +147,23 @@ jobs:
           variant=compact
           if [[ "$ORG_GRADLE_PROJECT_omitSpeechSync" == true ]]; then variant=small; fi
           cd app/build/outputs/apk/full/release
-          for abi in arm64-v8a armeabi-v7a; do
+          packages=(arm64-v8a armeabi-v7a)
+          if [[ "$ORG_GRADLE_PROJECT_omitSpeechSync" == false ]]; then packages+=(universal); fi
+          for abi in "${packages[@]}"; do
             package=$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest application-id "app-full-$abi-release.apk")
             echo "Checking $abi $variant application ID: $package"
             test "$package" = com.nuvcloud.tv
             unzip -Z1 "app-full-$abi-release.apk" > "$RUNNER_TEMP/libs.txt"
-            for lib in libonnxruntime.so libsherpa-onnx-jni.so; do
-              if [[ "$ORG_GRADLE_PROJECT_omitSpeechSync" == "true" ]]; then
-                if grep -Fxq "lib/$abi/$lib" "$RUNNER_TEMP/libs.txt"; then exit 1; fi
-              else
-                grep -Fxq "lib/$abi/$lib" "$RUNNER_TEMP/libs.txt"
-              fi
+            arches=("$abi")
+            if [[ "$abi" == universal ]]; then arches=(arm64-v8a armeabi-v7a); fi
+            for arch in "${arches[@]}"; do
+              for lib in libonnxruntime.so libsherpa-onnx-jni.so; do
+                if [[ "$variant" == small ]]; then
+                  if grep -Fxq "lib/$arch/$lib" "$RUNNER_TEMP/libs.txt"; then exit 1; fi
+                else
+                  grep -Fxq "lib/$arch/$lib" "$RUNNER_TEMP/libs.txt"
+                fi
+              done
             done
             out="NuvCloudTV-$abi-$variant.apk"
             echo "Signing $out"
