@@ -48,6 +48,8 @@ import com.nuvio.tv.ui.screens.addon.AddonManagerScreen
 import com.nuvio.tv.ui.screens.addon.CatalogOrderScreen
 import com.nuvio.tv.ui.screens.calendar.CalendarScreen
 import com.nuvio.tv.ui.screens.library.LibraryScreen
+import com.nuvio.tv.ui.screens.live.LiveScreen
+import com.nuvio.tv.domain.model.LiveChannel
 import com.nuvio.tv.ui.screens.player.PlayerExitReason
 import com.nuvio.tv.ui.screens.player.PlayerScreen
 import com.nuvio.tv.ui.screens.player.PostPlayRecommendation
@@ -1401,6 +1403,26 @@ private fun PlaybackNavHost(
                         )
                     )
                 }
+            )
+        }
+
+        rootComposable(Screen.Live.route) {
+            LiveScreen(
+                onPlayChannel = { channel: LiveChannel ->
+                    navController.navigate(
+                        Screen.Player.createRoute(
+                            streamUrl = channel.url,
+                            title = channel.name,
+                            headers = channel.headers.takeIf { it.isNotEmpty() },
+                            contentId = channel.contentId,
+                            contentType = "channel",
+                            contentName = channel.name,
+                            logo = channel.logo,
+                            addonName = channel.group
+                        )
+                    )
+                },
+                onNavigateToSettings = { navController.navigate(Screen.Settings.route) }
             )
         }
 
