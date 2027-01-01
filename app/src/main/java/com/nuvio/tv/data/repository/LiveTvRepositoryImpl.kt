@@ -11,6 +11,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -41,30 +43,38 @@ class LiveTvRepositoryImpl @Inject constructor(
     override val liveTvEnabled: Flow<Boolean> = store.liveTvEnabled
 
     /**
-     * Aggregates channels from every enabled playlist. Each playlist is fetched
-     * concurrently inside a [supervisorScope] so a failing playlist is logged and
-     * skipped without dropping the others.
+     * Aggregates channels from every enabled playlist. When the playlist list
+     * changes or [refreshChannels] is called, [flatMapLatest] cancels any
+     * in-flight fetch and starts fresh. Each playlist is fetched concurrently
+     * inside a [supervisorScope] so a failing playlist is skipped without
+     * dropping the others, matching the agent.md rule that a failing source
+     * must not cancel results from other sources.
      */
     override val channels: Flow<List<LiveChannel>> = combine(
         store.playlists,
-        channelCache,
         refreshTrigger
-    ) { playlistList, cache, _ ->
-        val enabled = playlistList.filter { it.enabled }
-        // Fetch playlists whose channels are not yet cached.
-        val missing = enabled.filter { it.id !in cache }
-        if (missing.isNotEmpty()) {
-            val fetched = fetchPlaylistsConcurrently(missing)
-            val updated = cache.toMutableMap().apply { putAll(fetched) }
-            // Drop cached playlists that were removed or disabled.
-            val keepIds = enabled.map { it.id }.toSet()
-            updated.keys.retainAll(keepIds)
-            channelCache.value = updated
-            updated.values.flatten()
-        } else {
-            cache.values.flatten()
+    ) { playlistList, _ -> playlistList }
+        .flatMapLatest { playlistList ->
+            flow {
+                val enabled = playlistList.filter { it.enabled }
+                val cache = channelCache.value
+                val missing = enabled.filter { it.id !in cache }
+                if (missing.isNotEmpty()) {
+                    val fetched = fetchPlaylistsConcurrently(missing)
+                    val updated = cache.toMutableMap().apply {
+                        putAll(fetched)
+                        val keepIds = enabled.map { it.id }.toSet()
+                        keys.retainAll(keepIds)
+                    }
+                    channelCache.value = updated
+                    emit(updated.values.flatten())
+                } else {
+                    val keepIds = enabled.map { it.id }.toSet()
+                    emit(cache.filterKeys { it in keepIds }.values.flatten())
+                }
+            }
         }
-    }.flowOn(Dispatchers.IO)
+        .flowOn(Dispatchers.IO)
 
     override suspend fun setLiveTvEnabled(enabled: Boolean) = store.setLiveTvEnabled(enabled)
 
