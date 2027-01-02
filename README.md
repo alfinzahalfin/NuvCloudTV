@@ -3,24 +3,14 @@
   <h1>NuvCloudTV</h1>
   <p>Aplikasi streaming untuk Android TV yang mendukung plugin Nuvio dan ekstensi CloudStream.</p>
   <p>
-    <a href="https://github.com/alfinzahalfin/NuvCloudTV/releases/latest"><strong>Unduh APK stabil</strong></a> ·
-    <a href="https://github.com/alfinzahalfin/NuvCloudTV/releases"><strong>Semua rilis</strong></a> ·
-    <a href="#pilih-apk">Pilih APK</a>
+    <a href="https://github.com/alfinzahalfin/NuvCloudTV/releases/download/v2.2.1-beta.2/NuvCloudTV-universal-compact.apk"><strong>Unduh APK Universal · 2.2.1 Beta 2</strong></a> ·
+    <a href="https://github.com/alfinzahalfin/NuvCloudTV/releases/latest">Versi stabil</a>
   </p>
 </div>
 
-Cari dan putar film atau serial dari berbagai sumber dengan remote TV. NuvCloudTV tidak menyediakan konten bawaan. Gunakan hanya plugin dan ekstensi tepercaya.
+Satu APK untuk Android TV 7.0 ke atas, baik ARM 32-bit maupun 64-bit. Pasang langsung tanpa mencopot versi lama agar profil tetap tersimpan.
 
-## Pilih APK
-
-Mendukung Android 7.0 ke atas. Sudah memasang versi sebelumnya? Periksa pembaruan langsung di TV untuk memperbarui tanpa menghapus aplikasi.
-
-| Sistem Android TV | Small | Compact |
-| --- | --- | --- |
-| ARM 64-bit | [Unduh Small](https://github.com/alfinzahalfin/NuvCloudTV/releases/latest/download/NuvCloudTV-arm64-v8a-small.apk) | [Unduh Compact](https://github.com/alfinzahalfin/NuvCloudTV/releases/latest/download/NuvCloudTV-arm64-v8a-compact.apk) |
-| ARM 32-bit | [Unduh Small](https://github.com/alfinzahalfin/NuvCloudTV/releases/latest/download/NuvCloudTV-armeabi-v7a-small.apk) | [Unduh Compact](https://github.com/alfinzahalfin/NuvCloudTV/releases/latest/download/NuvCloudTV-armeabi-v7a-compact.apk) |
-
-Pilih **Small** untuk menghemat ruang, atau **Compact** jika Anda menggunakan sinkronisasi subtitle berbasis suara. Kedua varian memakai sertifikat dan ID aplikasi yang sama.
+Aplikasi tidak menyediakan konten bawaan. Gunakan hanya plugin dan ekstensi tepercaya.
 
 ## Membangun dari kode sumber
 
@@ -39,7 +29,7 @@ python3 native/usenet/scripts/check_prebuilts.py
 CI_USE_DEBUG_SIGNING=true ./gradlew -PcompactTv=true :app:assembleFullRelease
 ```
 
-APK berada di `app/build/outputs/apk/full/release/`. Tambahkan `-PomitSpeechSync=true` untuk paket kecil (Small). Hapus `-PcompactTv=true` untuk membangun seluruh pilihan bahasa, x86, dan APK universal. Untuk distribusi, gunakan kunci rilis sendiri secara konsisten.
+APK berada di `app/build/outputs/apk/full/release/`. Pilih `app-full-universal-release.apk` untuk paket universal. Untuk distribusi, gunakan kunci rilis sendiri secara konsisten.
 
 </details>
 
